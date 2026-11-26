@@ -24,7 +24,7 @@ import { indexDeclarations, resolveReference, suggestDeclaredIds } from "./ref-r
 import { goalRelationFindings } from "./goal-relations.mjs";
 import { idSliceWarnings } from "./id-slice.mjs";
 import { migrationPlacementFindings } from "./migration-placement.mjs";
-import { detectSchemaType } from "./schema-types.mjs";
+import { detectSchemaType, FILENAME_TO_SCHEMA } from "./schema-types.mjs";
 import {
   collectIds,
   collectKeyedIds,
@@ -307,7 +307,9 @@ export function resolveModelReferences(documents, refKeys, bandTable, declaredBa
     for (const conflict of collectEnvelopeConflicts(data, [], [relFile])) {
       envelopeConflicts.push({ ...conflict, file: relFile });
     }
-    for (const ref of collectRefs(data, [], [relFile], refKeys)) {
+    const schemaType = detectSchemaType(relFile);
+    const schemaFile = schemaType ? (FILENAME_TO_SCHEMA[schemaType] ?? null) : null;
+    for (const ref of collectRefs(data, [], [relFile], refKeys, "", [], schemaFile)) {
       allRefs.push({ ...ref, file: relFile, source: { relFile, ...ref.source } });
     }
   }

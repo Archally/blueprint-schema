@@ -1,0 +1,7 @@
+version: "1.0.0"
+schemaVersion: "2.8.0"
+name: Order Events
+description: >-
+  A shop whose order service publishes an event that takes message traits in three layers: the
+  orders context, the channel it travels on, and the operation itself. Its order query returns a
+  reusable response header.

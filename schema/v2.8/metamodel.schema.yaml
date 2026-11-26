@@ -440,6 +440,25 @@ $defs:
         pattern: "^\\.\\/.*#/components/.+$"
         description: "File-relative JSON Pointer (e.g. ./models.yaml#/components/schemas/Order)."
 
+  message_trait_ref:
+    type: string
+    pattern: "^([a-z][a-z0-9-]*\\.)?MDL\\d{3,}$"
+    description: >
+      Reference to a message trait by its typed model id (MDL013 or orders.MDL013): the
+      `x-model-id` of an entry in a models file's `components.messageTraits`. The id must belong to
+      that section; an id declared under `components.schemas` or any other section is rejected.
+      A referenced trait must have the shape of the models layer's `message_trait` definition.
+    examples: [orders.MDL011]
+
+  header_ref:
+    type: string
+    pattern: "^([a-z][a-z0-9-]*\\.)?MDL\\d{3,}$"
+    description: >
+      Reference to a reusable HTTP header by its typed model id (MDL021 or orders.MDL021): the
+      `x-model-id` of an entry in a models file's `components.headers`, the counterpart of an
+      OpenAPI 3.1 Header Object. The id must belong to that section.
+    examples: [orders.MDL021]
+
   # ---------------------------------------------------------------------------
   # Typed ID References (v2.2)
   # New refs for concept attributes, UI, org, stories, and model IDs.

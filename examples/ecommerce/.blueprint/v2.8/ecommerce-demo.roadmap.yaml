@@ -290,6 +290,7 @@ work_items:
         owned_by:
           team: TM001
         realizes_decisions: [orders.DC001]
+        delivers_migrations: [MIG005]
         tags: [as-is, shipped]
 
   - id: WI006
@@ -404,6 +405,7 @@ work_items:
         owned_by:
           team: TM001
         realizes_decisions: [orders.DC001]
+        delivers_migrations: [MIG006]
         tags: [to-be, model-only]
 
       - id: WI012
@@ -422,6 +424,7 @@ work_items:
         owned_by:
           team: TM003
         realizes_decisions: [customers.DC003]
+        delivers_migrations: [MIG007]
         # customers.RSK002 closed on 2026-09-25 when an operator sign-in landed. The risk this
         # work still reduces is the residual one: a role nothing reads over endpoints nothing
         # gates (customers.RSK004).
@@ -508,6 +511,7 @@ work_items:
     buffer_end_sprint: 30
     owned_by:
       team: TM001
+    delivers_migrations: [MIG009, MIG008]
     depends_on: [WI013, WI014]
     blockers:
       - text: >

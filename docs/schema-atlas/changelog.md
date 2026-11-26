@@ -11,9 +11,9 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 | Impact | Count |
 | --- | --- |
 | Breaking (major) | 34 |
-| Additive (minor) | 321 |
+| Additive (minor) | 329 |
 | Clarification (patch) | 0 |
-| **Total changes** | 355 |
+| **Total changes** | 363 |
 
 ## ⚠ Breaking changes
 
@@ -121,7 +121,7 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
   - _Note: Renamed org.schema.yaml → organization.schema.yaml for naming consistency._
   - _Sources: `schema/v2.6/governance/org.schema.yaml`, `schema/v2.8/governance/organization.schema.yaml`_
 
-## Requiredness changed (10)
+## Requiredness changed (11)
 
 - [additive] `design/arch.schema.yaml#/$defs/channel_contract/properties/output` - Property `output` became optional.
   - _Sources: `schema/v2.8/design/arch.schema.yaml#/$defs/channel_contract/properties/output`, `schema/v2.6/design/arch.schema.yaml#/$defs/channel_contract/properties/output`_
@@ -146,6 +146,9 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 
 - [additive] `design/arch.schema.yaml#/properties/parties` - Property `parties` became optional.
   - _Sources: `schema/v2.8/design/arch.schema.yaml#/properties/parties`, `schema/v2.6/design/arch.schema.yaml#/properties/parties`_
+
+- [additive] `design/domain.schema.yaml#/$defs/response_header/properties/schema` - Property `schema` became optional.
+  - _Sources: `schema/v2.8/design/domain.schema.yaml#/$defs/response_header/properties/schema`, `schema/v2.6/design/domain.schema.yaml#/$defs/response_header/properties/schema`_
 
 - **[breaking]** `design/models.schema.yaml#/$defs/model_schema/properties/description` - Property `description` became required (breaking).
   - _Sources: `schema/v2.8/design/models.schema.yaml#/$defs/model_schema/properties/description`, `schema/v2.6/design/models.schema.yaml#/$defs/model_schema/properties/description`_
@@ -247,7 +250,7 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - [additive] `migration.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values added: `2.8.0`, `2.7.0`.
   - _Sources: `schema/v2.8/migration.schema.yaml#/properties/schemaVersion`, `schema/v2.6/migration.schema.yaml#/properties/schemaVersion`_
 
-## Added (296)
+## Added (303)
 
 - [additive] `blueprint.schema.yaml#/$defs/change_stream` - New definition `change_stream` added to `blueprint.schema.yaml`.
   - _Source: `schema/v2.8/blueprint.schema.yaml#/$defs/change_stream`_
@@ -579,6 +582,9 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - [additive] `design/domain.schema.yaml#/$defs/operation/properties/implementation` - Property `implementation` added (optional).
   - _Source: `schema/v2.8/design/domain.schema.yaml#/$defs/operation/properties/implementation`_
 
+- [additive] `design/domain.schema.yaml#/$defs/operation/properties/message_traits` - Property `message_traits` added (optional).
+  - _Source: `schema/v2.8/design/domain.schema.yaml#/$defs/operation/properties/message_traits`_
+
 - [additive] `design/domain.schema.yaml#/$defs/operation/properties/provenance` - Property `provenance` added (optional).
   - _Source: `schema/v2.8/design/domain.schema.yaml#/$defs/operation/properties/provenance`_
 
@@ -597,6 +603,9 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - [additive] `design/domain.schema.yaml#/$defs/queue/properties/link_provenance` - Property `link_provenance` added (optional).
   - _Source: `schema/v2.8/design/domain.schema.yaml#/$defs/queue/properties/link_provenance`_
 
+- [additive] `design/domain.schema.yaml#/$defs/response_header/properties/header` - Property `header` added (optional).
+  - _Source: `schema/v2.8/design/domain.schema.yaml#/$defs/response_header/properties/header`_
+
 - [additive] `design/domain.schema.yaml#/$defs/topic/properties/channel_ref` - Property `channel_ref` added (optional).
   - _Source: `schema/v2.8/design/domain.schema.yaml#/$defs/topic/properties/channel_ref`_
 
@@ -606,6 +615,9 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - [additive] `design/domain.schema.yaml#/properties/domain_ref` - Property `domain_ref` added (optional).
   - _Source: `schema/v2.8/design/domain.schema.yaml#/properties/domain_ref`_
 
+- [additive] `design/domain.schema.yaml#/properties/message_traits` - Property `message_traits` added (optional).
+  - _Source: `schema/v2.8/design/domain.schema.yaml#/properties/message_traits`_
+
 - [additive] `design/dynamics.schema.yaml#/$defs/ordering_constraint/properties/implementation` - Property `implementation` added (optional).
   - _Source: `schema/v2.8/design/dynamics.schema.yaml#/$defs/ordering_constraint/properties/implementation`_
 
@@ -614,6 +626,12 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 
 - [additive] `design/dynamics.schema.yaml#/$defs/race_condition/properties/implementation` - Property `implementation` added (optional).
   - _Source: `schema/v2.8/design/dynamics.schema.yaml#/$defs/race_condition/properties/implementation`_
+
+- [additive] `design/models.schema.yaml#/$defs/header_component` - New definition `header_component` added to `design/models.schema.yaml`.
+  - _Source: `schema/v2.8/design/models.schema.yaml#/$defs/header_component`_
+
+- [additive] `design/models.schema.yaml#/$defs/message_trait` - New definition `message_trait` added to `design/models.schema.yaml`.
+  - _Source: `schema/v2.8/design/models.schema.yaml#/$defs/message_trait`_
 
 - [additive] `design/models.schema.yaml#/$defs/model_property` - New definition `model_property` added to `design/models.schema.yaml`.
   - _Source: `schema/v2.8/design/models.schema.yaml#/$defs/model_property`_
@@ -975,6 +993,9 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - [additive] `metamodel.schema.yaml#/$defs/gateway_kind` - New definition `gateway_kind` added to `metamodel.schema.yaml`.
   - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/gateway_kind`_
 
+- [additive] `metamodel.schema.yaml#/$defs/header_ref` - New definition `header_ref` added to `metamodel.schema.yaml`.
+  - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/header_ref`_
+
 - [additive] `metamodel.schema.yaml#/$defs/id_band` - New definition `id_band` added to `metamodel.schema.yaml`.
   - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/id_band`_
 
@@ -1004,6 +1025,9 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 
 - [additive] `metamodel.schema.yaml#/$defs/message_channel_ref` - New definition `message_channel_ref` added to `metamodel.schema.yaml`.
   - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/message_channel_ref`_
+
+- [additive] `metamodel.schema.yaml#/$defs/message_trait_ref` - New definition `message_trait_ref` added to `metamodel.schema.yaml`.
+  - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/message_trait_ref`_
 
 - [additive] `metamodel.schema.yaml#/$defs/migration_business_case` - New definition `migration_business_case` added to `metamodel.schema.yaml`.
   - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/migration_business_case`_

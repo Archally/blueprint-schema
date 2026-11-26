@@ -2,9 +2,20 @@ import type { Entity } from '../../model/types.js';
 import { ENTITY_TYPE } from '../../model/entityTypes.js';
 import { resolveRefDetailed, createPlaceholder } from './resolver.js';
 import type { RefResolution } from './refResolution.js';
-import { matchesModelRef, parseModelPointer, type ModelComponentRef } from './modelRefMatch.js';
+import { matchesModelRef, parseModelPointer, SECTION_TO_CATEGORY, type ModelComponentRef } from './modelRefMatch.js';
 
 export { parseModelPointer } from './modelRefMatch.js';
+
+const MODEL_REF_CATEGORIES = new Set(Object.values(SECTION_TO_CATEGORY));
+
+function isModelRefComponent(model: Entity): boolean {
+  const data = model.data as Record<string, unknown> | undefined;
+  const category = typeof data?._modelCategory === 'string' ? data._modelCategory : '';
+  if (category === '') {
+    return true;
+  }
+  return MODEL_REF_CATEGORIES.has(category);
+}
 
 /**
  * Resolution for `model_ref`, the ref type with FOUR documented forms.
@@ -55,7 +66,10 @@ export function resolveModelRefDetailed(ref: string, entities: Entity[], models:
 
   // 2, 3 & 4. Name, pointer and file-relative pointer - one definition, in `modelRefMatch.ts`,
   // because the zero-build validator answers the same question from the same rules.
-  const candidates = [...new Set(models.filter((m) => matchesModelRef(ref, asComponent(m))).map((m) => m.id))].sort();
+  // Restrict non-ID lookups to model_ref sections (schemas, x-field, x-parameter) so reusable
+  // headers and messageTraits never shadow a schema bare component name.
+  const eligibleModels = models.filter(isModelRefComponent);
+  const candidates = [...new Set(eligibleModels.filter((model) => matchesModelRef(ref, asComponent(model))).map((model) => model.id))].sort();
   if (candidates.length === 0) return { status: 'unresolved' };
   if (candidates.length === 1) return { status: 'resolved', handle: candidates[0]! };
   return { status: 'ambiguous', handles: candidates };

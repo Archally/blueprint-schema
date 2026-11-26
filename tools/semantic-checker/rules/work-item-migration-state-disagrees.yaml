@@ -1,0 +1,18 @@
+engineVersion: "0.1"
+rules:
+  - id: work-item-migration-state-disagrees
+    severity: warn
+    description: >-
+      The lifecycle state of a migration and the roadmap work items naming it in
+      `delivers_migrations` disagree: either the migration is `applied` or `completed` while a
+      delivering work item is still `planned`, or every active delivering work item is `achieved`
+      while the migration is still `draft`, `pending` or `planned`. A migration with no delivering
+      work items is not reported. One finding per migration. Override per project via
+      .blueprint-lint.yaml (e.g. `work-item-migration-state-disagrees: off`).
+    find:
+      entity_type: Migration
+    check:
+      custom:
+        module: ./work-item-migration.mjs
+        export: workItemMigrationStateDisagrees
+    message: 'Migration "{displayId}" ({name|''unnamed''}) {finding}'

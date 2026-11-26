@@ -123,4 +123,67 @@ describe('extractRoadmapRelations', () => {
     expect(rels.find((r) => r.type === RELATION_TYPE.RoadmapAdvancesGoal)!.source_entity_id).toBe('default-roadmap.yaml-MS001');
     expect(rels.find((r) => r.type === RELATION_TYPE.RoadmapRealizesDecision)!.source_entity_id).toBe('default-roadmap.yaml-WI001');
   });
+
+  it('creates work_item_delivers_migration relations for work items and placeholders for missing ids', () => {
+    const entities: Entity[] = [
+      makeEntity({
+        id: 'default-roadmap.yaml-WI041',
+        displayId: 'WI041',
+        type: ENTITY_TYPE.WorkItem,
+        data: { id: 'WI041', delivers_migrations: ['MIG020', 'MIG099'] },
+      }),
+      makeEntity({
+        id: 'default-roadmap.yaml-WI042',
+        displayId: 'WI042',
+        type: ENTITY_TYPE.WorkItem,
+        data: { id: 'WI042', delivers_migrations: ['MIG021'] },
+      }),
+      makeEntity({
+        id: 'default-roadmap.yaml-MS001',
+        displayId: 'MS001',
+        type: ENTITY_TYPE.Milestone,
+        data: { id: 'MS001', delivers_migrations: ['MIG020'] },
+      }),
+      makeEntity({
+        id: '.migrations-020-api.migration.yaml-MIG020',
+        displayId: 'MIG020',
+        type: ENTITY_TYPE.Migration,
+        layer: 'migrations',
+        fileOrigin: '.migrations/020-api.migration.yaml',
+        data: { id: 'MIG020' },
+      }),
+      makeEntity({
+        id: 'default-migrations.yaml-MIG021',
+        displayId: 'MIG021',
+        type: ENTITY_TYPE.Migration,
+        layer: 'migrations',
+        fileOrigin: 'migrations.yaml',
+        data: { id: 'MIG021' },
+      }),
+    ];
+    const placeholders = new Map<string, Entity>();
+    const rels = extractRoadmapRelations(entities, placeholders).filter(
+      (r) => r.type === RELATION_TYPE.WorkItemDeliversMigration
+    );
+    expect(rels).toHaveLength(3);
+    expect(rels[0]).toEqual({
+      id: 'default-roadmap.yaml-WI041--work_item_delivers_migration--.migrations-020-api.migration.yaml-MIG020',
+      source_entity_id: 'default-roadmap.yaml-WI041',
+      target_entity_id: '.migrations-020-api.migration.yaml-MIG020',
+      type: RELATION_TYPE.WorkItemDeliversMigration,
+    });
+    expect(rels[1]).toEqual({
+      id: 'default-roadmap.yaml-WI041--work_item_delivers_migration--missing-MIG099',
+      source_entity_id: 'default-roadmap.yaml-WI041',
+      target_entity_id: 'missing-MIG099',
+      type: RELATION_TYPE.WorkItemDeliversMigration,
+    });
+    expect(rels[2]).toEqual({
+      id: 'default-roadmap.yaml-WI042--work_item_delivers_migration--default-migrations.yaml-MIG021',
+      source_entity_id: 'default-roadmap.yaml-WI042',
+      target_entity_id: 'default-migrations.yaml-MIG021',
+      type: RELATION_TYPE.WorkItemDeliversMigration,
+    });
+    expect(placeholders.has('missing-MIG099')).toBe(true);
+  });
 });

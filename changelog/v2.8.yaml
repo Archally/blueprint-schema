@@ -5,6 +5,112 @@
 #
 # The index, with every line and its status, is ../CHANGELOG.md.
 entries:
+  - version: "2.8.110"
+    date: "2026-11-26"
+    step: "message traits compose in three layers and HTTP response headers are reusable"
+    summary: |
+      Asynchronous messages take reusable message traits in three layers, after the AsyncAPI 3
+      Message Trait Object. A domain document's root, an architecture channel and an operation each
+      accept an optional ordered `message_traits` list of typed ids (`MDL###`) naming entries of a
+      models file's `components.messageTraits`. Traits apply in the order context, channel,
+      operation, and in the order written inside each list; a header an applied trait lists as
+      required stays required. A referenced trait has the shape of the new `message_trait`
+      definition: `x-model-id`, a description, `headers` naming an object schema of
+      `components.schemas`, and optionally `correlationId` and `contentType`. The trait map stays
+      open, so an entry no list references is accepted with any content.
+
+      Reusable HTTP response headers are declared in the new `components.headers` section using a
+      closed Blueprint subset of the OpenAPI 3.1 Header Object (`x-model-id`, `schema` as a
+      `model_ref`, plus optional `description`, `required`, `deprecated`, and `example`; no inline
+      Schema Object, `style`, `explode`, `content`, or `examples`). A response header references one
+      through `header` in place of `schema`. Request headers remain `x-parameter` entries with
+      `in: header`.
+
+      Cross-reference validation scopes the new `header` and `message_traits` reference checks to
+      their exact schema paths so open `components.messageTraits` and `components.operationTraits`
+      maps keep their 2.8.109 verdict while bare ids resolve at all three `message_traits`
+      attachment sites (domain root, operation, and architecture channel, including receiving
+      subscription channels). It rejects a trait id or a header id declared in another components
+      section, a referenced trait without a headers model or outside the `message_trait` shape, a
+      headers model that is not an object schema, a reusable header whose `schema` does not resolve
+      to a supported value-model section, and two domain documents of one bounded context that both
+      state a root `message_traits` list. An undeclared id is a missing reference.
+
+      BACKWARD, PATCH: every document valid under 2.8.109 remains valid under 2.8.110, and no
+      instance migration is needed. Not FORWARD: validators predating 2.8.110 reject documents that
+      state `message_traits`, `components.headers` or a response header's `header`.
+    changes:
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/metamodel.schema.yaml#/$defs/message_trait_ref"
+        notes: "Typed MDL id of a components.messageTraits entry."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/metamodel.schema.yaml#/$defs/header_ref"
+        notes: "Typed MDL id of a components.headers entry."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/models.schema.yaml#/$defs/message_trait"
+        notes: "Closed definition a referenced message trait is checked against."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/models.schema.yaml#/properties/components/properties/headers"
+        notes: "Reusable HTTP response headers, each a closed header_component entry."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/models.schema.yaml#/$defs/header_component"
+        notes: "Counterpart of the OpenAPI 3.1 Header Object, without a name."
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/design/models.schema.yaml#/properties/components/properties/messageTraits/description"
+        notes: "States that referenced entries have the message_trait shape and unreferenced entries stay open."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/domain.schema.yaml#/properties/message_traits"
+        notes: "Optional context default trait list, one per bounded context."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/domain.schema.yaml#/$defs/operation/properties/message_traits"
+        notes: "Optional operation trait list, applied last."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/domain.schema.yaml#/$defs/response_header/properties/header"
+        notes: "References a components.headers entry; exactly one of schema and header."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/arch.schema.yaml#/$defs/message_channel/properties/message_traits"
+        notes: "Optional channel trait list, applied after the context's."
+  - version: "2.8.109"
+    date: "2026-11-25"
+    step: "roadmap work items name the migrations they deliver in delivers_migrations"
+    summary: |
+      Roadmap work items accept optional `delivers_migrations`, a unique list of `MIG###`
+      references naming the migrations the work item carries out, wholly or in part. The link is
+      stated once on the roadmap; the reverse ("delivered by") is derived from the
+      `work_item_delivers_migration` graph relation (WorkItem -> Migration). A large change made
+      of parts is modeled as a change stream whose migrations are the parts ordered by
+      `depends_on`, and a work item names migrations only, never a change stream. Cross-reference
+      validation rejects any undeclared migration id. Two semantic rules warn when a non-cancelled
+      work item names a cancelled or rolled-back migration (`work-item-delivers-closed-migration`)
+      and when a migration's status disagrees with the status of its delivering work items
+      (`work-item-migration-state-disagrees`).
+
+      BACKWARD, PATCH: every document valid under 2.8.108 remains valid under 2.8.109, and no
+      instance migration is needed. Not FORWARD: validators predating 2.8.109 reject work items
+      that state `delivers_migrations`.
+    changes:
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/governance/roadmap.schema.yaml#/$defs/work_item/properties/delivers_migrations"
+        notes: "Optional unique list of migration_ref ids naming the migrations this work item delivers."
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/blueprint.schema.yaml#/$defs/change_stream/description"
+        notes: "Clarifies that a large change described in parts is one change stream whose migrations are the parts ordered by depends_on."
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/migration.schema.yaml#/x-gdsm"
+        notes: "Adds two competency questions and one modeling guidance entry for change streams, migration parts and work_item.delivers_migrations."
   - version: "2.8.108"
     date: "2026-11-25"
     step: "prose fields accept any length in schema validation; length guidance lives in the quality gate"

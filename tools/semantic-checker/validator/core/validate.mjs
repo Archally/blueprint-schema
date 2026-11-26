@@ -22,6 +22,7 @@ import { rootScopeFindings, rootScopeMessage } from "./root-scope.mjs";
 import { modelTextFindings, modelTextMessage } from "./model-text-paragraphs.mjs";
 import { isIdentityOrReferenceViolation } from "./references.mjs";
 import { SECTION_TO_CATEGORY, resolvesAgainst } from "./model-ref-match.mjs";
+import { messageTraitFindings } from "./message-traits.mjs";
 
 /**
  * v2.7.7 typed-id conventions, warned about below v2.8 and enforced by the schema from v2.8.
@@ -806,6 +807,9 @@ export function validateModelTexts(args) {
       `Service '${conflict.service}' names system '${conflict.declared}' but is declared under party '${conflict.envelope}' at ${conflict.loc}`,
     );
   }
+  // A trait or a reusable header is checked where it is used: the maps that declare them stay open
+  // to entries nothing references, so the schema alone cannot hold a referenced entry to its shape.
+  crossErrors.push(...messageTraitFindings(parsedFiles, ajv, references.missing));
 
   // Gap warnings and typed-id warnings are emitted in ONE per-file pass, so all findings for a
   // file appear together and in file order. Consumers render this array verbatim, which makes

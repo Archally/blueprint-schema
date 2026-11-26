@@ -1,0 +1,17 @@
+engineVersion: "0.1"
+rules:
+  - id: work-item-delivers-closed-migration
+    severity: warn
+    description: >-
+      A roadmap work item that is not `cancelled` names a migration whose status is `cancelled`
+      (register) or `rolled-back` (document) in `delivers_migrations`. Either remove the closed
+      migration from the work item or cancel the work item if it is no longer planned. One finding
+      per work item. Override per project via .blueprint-lint.yaml
+      (e.g. `work-item-delivers-closed-migration: off`).
+    find:
+      entity_type: WorkItem
+    check:
+      custom:
+        module: ./work-item-migration.mjs
+        export: workItemDeliversClosedMigration
+    message: 'Work item "{displayId}" ({name|''unnamed''}) delivers {count} closed migration(s): {migrations}.'

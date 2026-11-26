@@ -38,7 +38,7 @@ npm run check -- <blueprint-dir> --config .blueprint-lint.yaml
 | `contract-operation-missing-exchange` | warn | every Operation wired to a service contract (`expose`/`call`/`send`/`receive`) declares an `exchange` |
 | `contract-operation-missing-channel-address` | warn | every Operation wired into a contract's `send`/`receive` list names a channel - `exchange.topic.name` or `exchange.queue.name`, or a declared message channel through `exchange.topic.channel_ref` or `exchange.queue.channel_ref`; one that declares no `exchange` at all is left to the rule above |
 | `event-transport-without-contract` | warn | an event whose `exchange` names a messaging protocol and a channel is listed under some service contract's `send` or `receive`, so the architecture says who publishes it and who is entitled to hear it. The reverse direction of the two `contract-operation-*` rules above: those start from the contract and ask about the transport, this one starts from the transport and asks about the contract |
-| `exchange-missing-payload` | warn | every Operation with an `exchange` also declares a `payload.schema` (the data model on the wire) |
+| `exchange-missing-payload` | warn | an operation with an exchange declares a request payload or a success response model, except for queue exchanges where the payload is optional |
 | `events-with-produces` | warn | no event Operation is the source of a `produces` edge (anti-pattern) |
 | `untested-rules` | warn | every business rule has an incoming `validated-by` edge (a test validates it) |
 | `activity-steps-reverse-causal-edge` | warn |
@@ -72,7 +72,8 @@ npm run check -- <blueprint-dir> --config .blueprint-lint.yaml
 | `user-story-without-acceptance-criteria` | info | every UserStory has `acceptance_criteria` — without them nothing can be derived into a test case |
 | `model-without-purpose` | info | every model declares its CQRS `purpose` (`command-payload` \| `event-payload` \| `read-model` \| `shared` \| `dto`) |
 | `model-without-represents` | info | every model maps to the concept(s) it carries via `represents[]`; omit only for envelopes/wrappers |
-| `payload-model-unbound` | info | every payload model (`command-payload` \| `event-payload` \| `read-model`) is referenced by some Operation's `payload:`; `shared`/`dto` are exempt, being referenced by models rather than operations |
+| `payload-model-unbound` | info | a command or event payload model is referenced by an operation through `payload_model` |
+| `read-model-unbound` | info | a read model is tied to an operation through `response_model` or `payload_model` |
 | `payload-schema-unresolved` | warn | every Operation's `payload.schema` resolves to a model component that exists - a reference naming nothing becomes a `Missing` placeholder, which no other rule reports; the sibling `payload-model-unbound` asks the reverse question, whether an authored model is referenced at all |
 | `story-without-event` | info | every Story names at least one event among its operations, or names a command that `produces` one - a story whose steps neither are nor produce an event states an intent with no observable outcome; info because a read-only journey is a legitimate story |
 | `service-without-system` | warn | every Service is placed in a system: nested under a party by position, or under a root-declared context that names `system_ref` (or inherits the document's `system_ref` default). A service with neither renders in no system's box, and the context it belongs to spans one system fewer than it should; advisory because silence is not contradiction - a `system_ref` naming a party nothing declares is reported as an error instead |
@@ -116,6 +117,8 @@ npm run check -- <blueprint-dir> --config .blueprint-lint.yaml
 | `use-case-step-order` | error | A use case's main scenario must have unique local step ids and acyclic precedence. Omitted after uses the preceding source occurrence; an explicit array replaces that edge. All explicit targets must name steps of this scenario. Optional participation and repetition never remove graph errors. Rule references are checked by the existing reference validator. |
 | `leverage-point-migration-back-reference` | warn | A leverage point names migrations through the deprecated `migration_refs` list instead of stating the link on the migration in `leverage_refs`. Each warning names the migration and whether to add the leverage point there before removing its entry. Override per project via .blueprint-lint.yaml. |
 | `operation-supersedes-cycle` | warn | An operation names itself in `supersedes`, or a chain of `supersedes` entries returns to the operation it started from, including operations retained in a removal's `before` data. The finding names the cycle once from its lowest id and attaches history-only cycles to their migration. Override per project via .blueprint-lint.yaml. |
+| `work-item-delivers-closed-migration` | warn | an active work item names a cancelled or rolled-back migration in `delivers_migrations` |
+| `work-item-migration-state-disagrees` | warn | a migration and the active work items that deliver it have conflicting lifecycle states |
 
 The adapter maps `BlueprintModel → CheckableModel` (`term`→`name`, plane derived from the layer
 prefix, `validates`→`validated-by`, `question_answered_by`→`answered-by`). Output is now ordered

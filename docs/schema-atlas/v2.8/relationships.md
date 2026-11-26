@@ -43,6 +43,8 @@ Metamodel `*_ref` definitions turn a model into a navigable graph - each entity 
 | `KPI` | `kpi_ref` | Reference to a quality KPI (e.g. KPI001 or billing.KPI001). |
 | `LP` | `leverage_ref` | Reference to a leverage point - a prioritized cross-cutting intervention that bundles findings / risks / decisions / fitness-functions and is delivered via mig… |
 | `MCH` | `message_channel_ref` | Reference to a message channel by its typed id (e.g. MCH001 or orders.MCH001): a topic producers publish to, or a queue a consumer reads from, declared once in… |
+| `MDL` | `header_ref` | Reference to a reusable HTTP header by its typed model id (MDL021 or orders.MDL021): the `x-model-id` of an entry in a models file's `components.headers`, the… |
+| `MDL` | `message_trait_ref` | Reference to a message trait by its typed model id (MDL013 or orders.MDL013): the `x-model-id` of an entry in a models file's `components.messageTraits`. The i… |
 | `MDL` | `model_ref` | Reference to a model component. Four forms supported: (1) Typed ID: MDL + digits with optional context prefix (MDL001, billing.MDL003). (2) PascalCase name mat… |
 | `MIG` | `migration_ref` | Reference to a blueprint model migration (e.g. MIG001 or billing.MIG001). |
 | `MS` | `milestone_ref` | Reference to a roadmap milestone (MS + 3+ digits, optional context prefix). |
@@ -92,7 +94,7 @@ Aggregated `$ref` edges between schema files. The metamodel is the shared hub - 
 
 | Schema file | Inbound refs |
 | --- | --- |
-| [`metamodel.schema.yaml`](./entity-catalog.md#metamodel) | 973 |
+| [`metamodel.schema.yaml`](./entity-catalog.md#metamodel) | 982 |
 | [`design/arch.schema.yaml`](./entity-catalog.md#design-arch) | 1 |
 | [`design/concepts.schema.yaml`](./entity-catalog.md#design-concepts) | 1 |
 | [`design/domain.schema.yaml`](./entity-catalog.md#design-domain) | 1 |
@@ -125,13 +127,13 @@ Aggregated `$ref` edges between schema files. The metamodel is the shared hub - 
 | `blueprint.schema.yaml` | `governance/value-stream.schema.yaml` | 1 |
 | `blueprint.schema.yaml` | `metamodel.schema.yaml` | 22 |
 | `blueprint.schema.yaml` | `migration.schema.yaml` | 1 |
-| `design/arch.schema.yaml` | `metamodel.schema.yaml` | 157 |
+| `design/arch.schema.yaml` | `metamodel.schema.yaml` | 158 |
 | `design/concepts.schema.yaml` | `metamodel.schema.yaml` | 44 |
-| `design/domain.schema.yaml` | `metamodel.schema.yaml` | 63 |
+| `design/domain.schema.yaml` | `metamodel.schema.yaml` | 66 |
 | `design/dynamics.schema.yaml` | `metamodel.schema.yaml` | 29 |
 | `design/infrastructure.schema.yaml` | `metamodel.schema.yaml` | 37 |
 | `design/interactions.schema.yaml` | `metamodel.schema.yaml` | 33 |
-| `design/models.schema.yaml` | `metamodel.schema.yaml` | 15 |
+| `design/models.schema.yaml` | `metamodel.schema.yaml` | 19 |
 | `design/quality.schema.yaml` | `metamodel.schema.yaml` | 88 |
 | `design/rules.schema.yaml` | `metamodel.schema.yaml` | 26 |
 | `design/story.schema.yaml` | `metamodel.schema.yaml` | 84 |
@@ -140,7 +142,7 @@ Aggregated `$ref` edges between schema files. The metamodel is the shared hub - 
 | `governance/leverage.schema.yaml` | `metamodel.schema.yaml` | 29 |
 | `governance/motivation.schema.yaml` | `metamodel.schema.yaml` | 115 |
 | `governance/organization.schema.yaml` | `metamodel.schema.yaml` | 21 |
-| `governance/roadmap.schema.yaml` | `metamodel.schema.yaml` | 38 |
+| `governance/roadmap.schema.yaml` | `metamodel.schema.yaml` | 39 |
 | `governance/test-cases.schema.yaml` | `metamodel.schema.yaml` | 40 |
 | `governance/value-stream.schema.yaml` | `metamodel.schema.yaml` | 19 |
 | `migration.schema.yaml` | `metamodel.schema.yaml` | 16 |

@@ -1,0 +1,6 @@
+version: "1.0.0"
+schemaVersion: "2.8.0"
+name: Legacy Open Trait Maps
+description: >-
+  A 2.8.109-shaped model whose unused messageTraits and operationTraits maps carry bare MDL-shaped
+  values under a headers/header key pair. Must keep its prior clean verdict under 2.8.110.

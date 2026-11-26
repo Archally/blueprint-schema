@@ -1,0 +1,74 @@
+version: "1.0.0"
+scope: orders
+components:
+  schemas:
+    OrderPlaced:
+      x-model-id: orders.MDL001
+      description: Payload of the order placed event.
+      type: object
+      properties:
+        orderId: { type: string, description: Identifier of the placed order. }
+      required: [orderId]
+    TraceHeaders:
+      x-model-id: orders.MDL002
+      description: Trace headers shared by every message of the orders context.
+      type: object
+      properties:
+        traceId: { type: string, description: Trace identifier propagated across services. }
+      required: [traceId]
+    TenantHeaders:
+      x-model-id: orders.MDL003
+      description: Tenant header of messages on the order event channel.
+      type: object
+      properties:
+        tenantId: { type: string, description: Tenant the message belongs to. }
+      required: [tenantId]
+    OrderOriginHeaders:
+      x-model-id: orders.MDL004
+      description: Origin of the order placed event.
+      type: object
+      properties:
+        orderSource: { type: string, description: Channel the order was placed through. }
+      required: [orderSource]
+    Order:
+      x-model-id: orders.MDL005
+      description: An order as the order query returns it.
+      type: object
+      properties:
+        orderId: { type: string, description: Identifier of the order. }
+  x-field:
+    TraceId:
+      x-model-id: orders.MDL006
+      type: string
+      description: Trace identifier of a request or a message.
+  x-parameter:
+    RequestTraceId:
+      x-model-id: orders.MDL007
+      name: X-Trace-Id
+      in: header
+      required: true
+      description: Trace identifier the caller sends with the request.
+      $ref: "#/components/x-field/TraceId"
+  headers:
+    ResponseTraceId:
+      x-model-id: orders.MDL021
+      description: Trace identifier returned with the response.
+      required: true
+      schema: orders.MDL006
+      example: 4bf92f3577b34da6a3ce929d0e0e4736
+  messageTraits:
+    Tracing:
+      x-model-id: orders.MDL011
+      description: Trace identity shared by every message of the orders context.
+      headers: orders.MDL002
+      correlationId:
+        location: "$message.header#/traceId"
+    Tenant:
+      x-model-id: orders.MDL012
+      description: Tenant identity of messages on the order event channel.
+      headers: orders.MDL003
+    OrderOrigin:
+      x-model-id: orders.MDL013
+      description: Origin of the order on the order placed event.
+      headers: orders.MDL004
+      contentType: application/json

@@ -4,6 +4,7 @@ import { extractConceptRelations } from './concepts.js';
 import { extractRuleRelations } from './rules.js';
 import { extractDomainRelations } from './domain.js';
 import { extractPayloadModelRelations } from './payloadModel.js';
+import { extractResponseModelRelations } from './responseModel.js';
 import { extractDecisionRelations } from './decisions.js';
 import { extractTestCaseRelations } from './testCases.js';
 import { extractArchRelations, extractPackageVendorRelations, extractServiceDependencyRelations } from './arch.js';
@@ -79,6 +80,7 @@ export function buildRelations(
     ...extractRuleRelations(entities, placeholders),
     ...extractDomainRelations(entities, placeholders),
     ...extractPayloadModelRelations(entities, placeholders),
+    ...extractResponseModelRelations(entities, placeholders),
     ...extractDecisionRelations(entities, placeholders),
     ...extractTestCaseRelations(entities, placeholders),
     ...extractArchRelations(entities),

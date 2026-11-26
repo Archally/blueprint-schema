@@ -574,6 +574,8 @@ x-gdsm:
     - "Into which slice and file does migration M add entity E?"
     - "Which entities does migration M move, and from where to where?"
     - "At a point in time after migration M, which file is entity E read from?"
+    - "Which roadmap work items deliver migration M, and in which state is each?"
+    - "Which parts make up the large change of change stream S, and in which order do they apply?"
   non_goals:
     - "Recording that a leverage point or finding is done: completion is its own authored status."
     - "Placing migrations in time: dates, durations and sprints belong to a roadmap, and a migration states only what it waits for."
@@ -587,3 +589,12 @@ x-gdsm:
       category: semantics
       date: "2026-11-18"
       schema_version: "2.8.105"
+    - lesson: >
+        Describe a large change as a change stream and its parts as migrations of that stream, each
+        leaving the model in a state worth drawing, ordered by `depends_on`. Name the delivering work
+        on the roadmap with `work_item.delivers_migrations`, never on the migration. A step that
+        changes no model state, such as characterisation tests or a parallel run, is a work item
+        with no migration.
+      category: semantics
+      date: "2026-11-25"
+      schema_version: "2.8.109"

@@ -63,6 +63,8 @@ export const RELATION_TYPE = {
   ErrorRelatedRule: 'error_related_rule',
   // domain.schema: operation payload references a data model (operation.payload.schema → Models)
   PayloadModel: 'payload_model',
+  // domain.schema: operation success response references a data model (operation.responses[].schema -> Models)
+  ResponseModel: 'response_model',
   // decisions.schema: decision motivated by goal/risk/assumption/trade_off
   MotivationRefs: 'motivation_refs',
   // decisions.schema: decision enabling/supporting capabilities (decision.capability_refs[])
@@ -516,6 +518,8 @@ export const RELATION_TYPE = {
   WorkItemDependency: 'work_item_dependency',
   // roadmap.schema (v2.7.2): work item blocked by work item / milestone / inquiry (work_item.blockers[].blocked_by[])
   WorkItemBlockedBy: 'work_item_blocked_by',
+  // roadmap.schema (v2.8.109): work item delivers migration (work_item.delivers_migrations[])
+  WorkItemDeliversMigration: 'work_item_delivers_migration',
   // roadmap.schema (v2.7.2): roadmap item (milestone|work_item) advances goal (advances_goals[])
   RoadmapAdvancesGoal: 'roadmap_advances_goal',
   // roadmap.schema (v2.7.2): roadmap item mitigates risk (mitigates_risks[])

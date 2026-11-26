@@ -8,9 +8,9 @@ A blueprint connects what the system does, why it works that way, and what prove
 Teams can trace rules, operations, and decisions in the same model and generate contracts,
 diagrams, and other documents from it.
 
-**Current version: 2.8.108** · [Changelog](CHANGELOG.md) · [v2.8 changes](changelog/v2.8.yaml)
+**Current version: 2.8.110** · [Changelog](CHANGELOG.md) · [v2.8 changes](changelog/v2.8.yaml)
 
-[![version](https://img.shields.io/badge/version-2.8.108-blue)](./CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-2.8.110-blue)](./CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-Apache--2.0%20%2B%20FSL--1.1-blue)](./LICENSE)
 [![CI](https://github.com/archally/blueprint-schema/actions/workflows/validate.yml/badge.svg)](https://github.com/archally/blueprint-schema/actions)
 

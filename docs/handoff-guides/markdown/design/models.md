@@ -17,6 +17,11 @@ structures and data representations**.
 - `schema` - a reusable data shape inside `components.schemas`.
 - `x-field` - a reusable single field definition used in many shapes.
 - `x-parameter` - a reusable operation parameter, such as a path, query, or header input.
+- `headers` - a reusable HTTP response header, after the OpenAPI Header Object. A response names it
+  and supplies the header's wire name; request headers stay `x-parameter` entries with `in: header`.
+- `messageTraits` - a reusable set of message headers, after the AsyncAPI Message Trait Object. A trait
+  names an object schema whose properties are the headers, and is applied by listing its id in
+  `message_traits` on a context's domain document, a channel, or an operation, in that order.
 - `represents` - an optional mapping that says which business `concept` a model shape stands for.
   - Often confused with: `concept` in the Concepts guide. Models describe the information shape;
     concepts describe the business meaning.
@@ -28,6 +33,7 @@ structures and data representations**.
 - read models shown to users
 - shared data transfer objects
 - reusable fields or parameters when they have stable meaning
+- headers that every message of a context, a channel or one operation carries
 
 ## What does not belong here
 

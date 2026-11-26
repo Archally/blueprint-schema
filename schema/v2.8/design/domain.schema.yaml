@@ -40,6 +40,17 @@ properties:
       Where the header is absent, the domain is the one whose name matches the document's slice
       folder; a folder matching no declared domain, or matching two, leaves the operation with no
       domain rather than a guessed one.
+  message_traits:
+    type: array
+    description: >
+      Message traits every asynchronous message of this bounded context takes first, in the order
+      written, before the traits of its channel and of its operation. It applies to the operations
+      of every domain document of the same context, so only one domain document of a context may
+      state it. Each entry is the typed id of a `components.messageTraits` entry.
+    items:
+      $ref: "../metamodel.schema.yaml#/$defs/message_trait_ref"
+    examples:
+      - [orders.MDL011]
   operations:
     type: object
     description: >
@@ -182,6 +193,16 @@ $defs:
       payload:
         $ref: "#/$defs/payload"
         description: "Message payload schema and content type."
+      message_traits:
+        type: array
+        description: >
+          Message traits the asynchronous message of this operation takes last, after its context's
+          and its channel's, in the order written; a repeated reference applies again. Each entry is
+          the typed id of a `components.messageTraits` entry.
+        items:
+          $ref: "../metamodel.schema.yaml#/$defs/message_trait_ref"
+        examples:
+          - [orders.MDL013]
       responses:
         type: array
         items:
@@ -924,11 +945,15 @@ $defs:
         description: "Whether the system raises this error yet. Absent means unclear."
   response_header:
     type: object
-    description: "HTTP response header definition."
+    description: >
+      HTTP response header definition. It states the value type in `schema`, or references a
+      reusable `components.headers` entry in `header`; exactly one of the two.
     additionalProperties: false
     required:
       - name
-      - schema
+    oneOf:
+      - required: [schema]
+      - required: [header]
     properties:
       name:
         type: string
@@ -937,6 +962,13 @@ $defs:
       schema:
         $ref: "../metamodel.schema.yaml#/$defs/model_ref"
         description: "Model schema reference for the header value type."
+      header:
+        $ref: "../metamodel.schema.yaml#/$defs/header_ref"
+        description: >
+          Typed id of a `components.headers` entry that describes this header, in place of `schema`.
+          The entry supplies the value type, description and requiredness; `name` supplies the wire
+          name.
+        examples: [orders.MDL021]
 
   reason:
     type: object

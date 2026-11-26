@@ -3,17 +3,24 @@ rules:
   - id: exchange-missing-payload
     severity: warn
     description: >-
-      An operation that declares an `exchange` (transport binding) should also declare a `payload`
-      whose `schema` names the data model carried over that transport. A transport with no payload
-      model is an incomplete contract - the wire is known, the message is not. EXEMPTION: queue-based
-      transports (a non-empty `exchange.queue`, whatever the protocol names - `amqp`, or a vendor
-      extension) carry an OPTIONAL argument/message payload - recurring or no-argument jobs
-      legitimately have none - so they are not flagged. Override per-project via .blueprint-lint.yaml.
-    # Subjects: every Operation. Healthy = the op has NO exchange, OR it declares a payload model
-    # (payload.schema is a model_ref), OR its exchange is queue-based (payload optional — `exchange.queue`
-    # non-empty). Emits only when a payload-expecting exchange (http / rpc / graphql / topic) is present
-    # but the model is not. Note: `exchange.queue` resolves only for a single exchange object, not a
-    # multi-channel array — a payload-less array exchange still emits (author a payload or split it).
+      An operation that declares an `exchange` (transport binding) should also declare a data
+      model carried over that transport: either `payload.schema` or at least one success response
+      with a non-empty `responses[].schema` (selected by the model-builder's `response_model`
+      relation: excludes error refs and explicit failure/error outcomes, accepts explicit success
+      outcomes or 2xx/2XX HTTP codes). A transport with neither a request payload nor a success
+      response model is an incomplete contract - the wire is known, the message is not. EXEMPTION:
+      queue-based transports (a non-empty `exchange.queue`, whatever the protocol names - `amqp`,
+      or a vendor extension) carry an OPTIONAL argument/message payload - recurring or no-argument
+      jobs legitimately have none - so they are not flagged. Override per-project via
+      .blueprint-lint.yaml.
+    # Subjects: every Operation. Healthy = the operation has NO exchange, OR it declares a payload
+    # model (payload.schema is a model_ref), OR its exchange is queue-based (payload optional -
+    # `exchange.queue` non-empty), OR it has at least one outgoing `response_model` relation
+    # (emitted by the model-builder for each QRM-D1 success response with a non-empty schema).
+    # Emits only when a payload-expecting exchange (http / rpc / graphql / topic) is present with
+    # neither a payload model nor a success response model. Note: `exchange.queue` resolves only
+    # for a single exchange object, not a multi-channel array - a payload-less array exchange still
+    # emits (author a payload, a success response model, or split it).
     find:
       entity_type: Operation
     check:
@@ -25,4 +32,8 @@ rules:
             - data.payload.schema
         - any_non_empty:
             - data.exchange.queue
-    message: 'Operation "{displayId}" ({name|''unnamed''}) declares an exchange but no payload model — define `payload.schema` (the data model carried over the transport).'
+        - has_relation:
+            direction: out
+            type: response_model
+            exists: true
+    message: 'Operation "{displayId}" ({name|''unnamed''}) declares an exchange but no payload or success response model - define `payload.schema` or a success response `responses[].schema` (the data model carried over the transport).'

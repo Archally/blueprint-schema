@@ -1,0 +1,33 @@
+version: "1.0.0"
+name: Orders domain
+scope: orders
+message_traits: [orders.MDL011]
+operations:
+  orderPlaced:
+    id: orders.EVT001
+    kind: event
+    name: Order Placed
+    exchange:
+      protocol: kafka
+      topic:
+        name: orders.placed
+        channel_ref: MCH001
+    payload:
+      schema: orders.MDL001
+    message_traits: [orders.MDL013]
+  getOrder:
+    id: orders.QRY001
+    kind: query
+    name: Get Order
+    exchange:
+      protocol: http
+      endpoint:
+        path: /orders/{orderId}
+        method: GET
+    responses:
+      - code: "200"
+        description: The order was found.
+        schema: orders.MDL005
+        headers:
+          - name: X-Trace-Id
+            header: orders.MDL021

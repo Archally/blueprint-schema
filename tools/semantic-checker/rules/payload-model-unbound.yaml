@@ -18,9 +18,12 @@ rules:
       outgoing `represents[]` edge to a concept, so it already counts as reachable and never
       surfaces - a model can have every payload unbound and no orphan reported.
 
-      Scoped to the three purposes that describe an operation's wire shape. `shared` and `dto` are
-      excluded on purpose - a reusable scalar or an envelope is referenced by other models rather
-      than by an operation, so requiring an operation edge would report correct modelling as a gap.
+      Scoped to `command-payload` and `event-payload`, which describe an operation's inbound or
+      published payload wire shape and must bind via `payload_model`. Read models are covered by the
+      sibling `read-model-unbound` rule below so eligible `response_model` bindings satisfy them
+      without relaxing payload requirements on commands or events. `shared` and `dto` remain excluded
+      on purpose - a reusable scalar or an envelope is referenced by other models rather than by an
+      operation, so requiring an operation edge would report correct modelling as a gap.
 
       Info, not warn: a payload authored before its binding is a normal intermediate state, and the
       rule's job is to stop that state from becoming permanent silently. The count is a progress
@@ -39,10 +42,32 @@ rules:
       entity_type: Models
     filter:
       field_in:
-        data.purpose: [command-payload, event-payload, read-model]
+        data.purpose: [command-payload, event-payload]
     check:
       has_relation:
         direction: in
         type: payload_model
         exists: true
     message: 'Payload model "{displayId}" ({name|''unnamed''}) is referenced by no operation - bind it via the operation''s `payload:` so the contract it describes reaches a reader.'
+
+  - id: read-model-unbound
+    severity: info
+    description: >-
+      A read model exists to describe what an operation returns (or carries in legacy query payload
+      models). This one is authored, classified as `read-model` and generated into `components:`,
+      and no operation points at it through `response_model` or `payload_model`.
+
+      Split from `payload-model-unbound` so an eligible success response (`operation.responses[].schema`,
+      materialized as `response_model`) satisfies a read model while `command-payload` and
+      `event-payload` still require an inbound `payload_model` edge.
+    find:
+      entity_type: Models
+    filter:
+      field_eq:
+        data.purpose: read-model
+    check:
+      has_relation:
+        direction: in
+        type: [payload_model, response_model]
+        exists: true
+    message: 'Read model "{displayId}" ({name|''unnamed''}) is referenced by no operation - bind it via an operation''s `responses[].schema` (or `payload:`) so the contract it describes reaches a reader.'

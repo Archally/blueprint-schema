@@ -26,6 +26,8 @@ Examples are illustrative projections, **not validation authority**. Schema-nati
 
 - `schema/v2.8/design/arch.schema.yaml#/$defs/package_license/properties/expires_on/examples/0`: `"2027-03-31"`
 
+- `schema/v2.8/design/arch.schema.yaml#/$defs/message_channel/properties/message_traits/examples/0`: `["orders.MDL012"]`
+
 - `schema/v2.8/design/arch.schema.yaml#/$defs/service/properties/role/examples/0`: `"gateway"`
 
 - `schema/v2.8/design/arch.schema.yaml#/$defs/service/properties/role/examples/1`: `"bff"`
@@ -40,9 +42,15 @@ Examples are illustrative projections, **not validation authority**. Schema-nati
 
 - `schema/v2.8/design/arch.schema.yaml#/$defs/service/properties/routes_to/examples/1`: `["orders.SVC001","catalog.SVC002"]`
 
+- `schema/v2.8/design/domain.schema.yaml#/properties/message_traits/examples/0`: `["orders.MDL011"]`
+
+- `schema/v2.8/design/domain.schema.yaml#/$defs/operation/properties/message_traits/examples/0`: `["orders.MDL013"]`
+
 - `schema/v2.8/design/domain.schema.yaml#/$defs/operation/properties/supersedes/examples/0`: `["billing.QRY001"]`
 
 - `schema/v2.8/design/domain.schema.yaml#/$defs/operation/properties/supersedes/examples/1`: `["billing.CMD001","billing.CMD002"]`
+
+- `schema/v2.8/design/domain.schema.yaml#/$defs/response_header/properties/header/examples/0`: `"orders.MDL021"`
 
 - `schema/v2.8/design/domain.schema.yaml#/$defs/question/properties/owner/examples/0`: `"ACT001"`
 
@@ -51,6 +59,24 @@ Examples are illustrative projections, **not validation authority**. Schema-nati
 - `schema/v2.8/design/infrastructure.schema.yaml#/$defs/infra_relation_edge/properties/target/examples/0`: `"IR002"`
 
 - `schema/v2.8/design/infrastructure.schema.yaml#/$defs/infra_relation_edge/properties/target/examples/1`: `"orders.SVC001"`
+
+- `schema/v2.8/design/models.schema.yaml#/$defs/message_trait/properties/x-model-id/examples/0`: `"orders.MDL011"`
+
+- `schema/v2.8/design/models.schema.yaml#/$defs/message_trait/properties/description/examples/0`: `"Trace identity shared by every message of the orders context"`
+
+- `schema/v2.8/design/models.schema.yaml#/$defs/message_trait/properties/headers/examples/0`: `"orders.MDL002"`
+
+- `schema/v2.8/design/models.schema.yaml#/$defs/message_trait/properties/correlationId/properties/location/examples/0`: `"$message.header#/traceId"`
+
+- `schema/v2.8/design/models.schema.yaml#/$defs/message_trait/properties/contentType/examples/0`: `"application/json"`
+
+- `schema/v2.8/design/models.schema.yaml#/$defs/header_component/properties/x-model-id/examples/0`: `"orders.MDL021"`
+
+- `schema/v2.8/design/models.schema.yaml#/$defs/header_component/properties/description/examples/0`: `"Trace identifier returned with the response"`
+
+- `schema/v2.8/design/models.schema.yaml#/$defs/header_component/properties/schema/examples/0`: `"TraceId"`
+
+- `schema/v2.8/design/models.schema.yaml#/$defs/header_component/properties/example/examples/0`: `"4bf92f3577b34da6a3ce929d0e0e4736"`
 
 - `schema/v2.8/design/quality.schema.yaml#/$defs/kpi/properties/owner/examples/0`: `"ACT001"`
 
@@ -80,33 +106,7 @@ Examples are illustrative projections, **not validation authority**. Schema-nati
 
 - `schema/v2.8/governance/decisions.schema.yaml#/$defs/decision_participants/properties/consulted/examples/1`: `[]`
 
-- `schema/v2.8/governance/decisions.schema.yaml#/$defs/decision_participants/properties/informed/examples/0`: `["ACT002"]`
-
-- `schema/v2.8/governance/decisions.schema.yaml#/$defs/decision_participants/properties/informed/examples/1`: `[]`
-
-- `schema/v2.8/governance/decisions.schema.yaml#/$defs/decision_participants/examples/0`: `{"decision_makers":["ACT001"],"consulted":["TM001"],"informed":["ACT002"]}`
-
-- `schema/v2.8/governance/decisions.schema.yaml#/$defs/decision_participants/examples/1`: `{"decision_makers":["ACT001"],"consulted":[]}`
-
-- `schema/v2.8/governance/decisions.schema.yaml#/$defs/impact_declaration/properties/direct/properties/bounded_contexts/examples/0`: `["BC001"]`
-
-- `schema/v2.8/governance/decisions.schema.yaml#/$defs/impact_declaration/properties/direct/properties/services/examples/0`: `["SVC001","shop.SVC002"]`
-
-- `schema/v2.8/governance/decisions.schema.yaml#/$defs/impact_declaration/properties/direct/properties/packages/examples/0`: `["PKG001","platform.PKG002"]`
-
-- `schema/v2.8/governance/motivation.schema.yaml#/$defs/goal/properties/affects/properties/bounded_context_refs/examples/0`: `["BC001","shop.BC002"]`
-
-- `schema/v2.8/governance/motivation.schema.yaml#/$defs/goal/properties/affects/properties/service_refs/examples/0`: `["SVC001"]`
-
-- `schema/v2.8/governance/motivation.schema.yaml#/$defs/goal/properties/affects/properties/package_refs/examples/0`: `["PKG001"]`
-
-- `schema/v2.8/governance/motivation.schema.yaml#/$defs/goal_relation/examples/0`: `{"target_goal":"GL001","kind":"contributes_to","contribution":"help","rationale":"Lower checkout waiting removes one ca…`
-
-- `schema/v2.8/governance/motivation.schema.yaml#/$defs/risk/properties/owner/examples/0`: `"ACT001"`
-
-- `schema/v2.8/governance/motivation.schema.yaml#/$defs/risk/properties/owner/examples/1`: `"TM002"`
-
-_… and 147 more (listed first 50 for readability)._
+_… and 164 more (listed first 50 for readability)._
 
 ## Reference example models
 

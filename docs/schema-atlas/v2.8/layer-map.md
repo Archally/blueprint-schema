@@ -82,11 +82,11 @@ What & how: domain model, behavior, contracts, and quality attributes.
 | --- | --- | --- | --- | --- |
 | [`design/arch.schema.yaml`](./entity-catalog.md#design-arch) | Blueprint Architecture | 16 | 26 | Design Plane - L0: Bounded context topology. Parties, contexts, services with contracts (interfaces), enriched dependen… |
 | [`design/concepts.schema.yaml`](./entity-catalog.md#design-concepts) | Blueprint Concepts | 10 | 7 | Design Plane - Layer 2: Domain vocabulary. Defines concepts (entities, value objects, aggregates), actors, enumerations… |
-| [`design/domain.schema.yaml`](./entity-catalog.md#design-domain) | Blueprint Domain Operations | 11 | 18 | Design Plane - Layer 3: Domain operations with protocol bindings, rule governance, pre/postconditions, and side effects… |
+| [`design/domain.schema.yaml`](./entity-catalog.md#design-domain) | Blueprint Domain Operations | 12 | 18 | Design Plane - Layer 3: Domain operations with protocol bindings, rule governance, pre/postconditions, and side effects… |
 | [`design/dynamics.schema.yaml`](./entity-catalog.md#design-dynamics) | Blueprint Dynamics | 10 | 8 | Design Plane: Runtime concurrency and execution behavior. Covers execution model, parallelism, ordering constraints, ra… |
 | [`design/infrastructure.schema.yaml`](./entity-catalog.md#design-infrastructure) | Blueprint Infrastructure Resources | 12 | 22 | Design Plane: Infrastructure resource definitions and deployment topology. Declares platform resources (databases, queu… |
 | [`design/interactions.schema.yaml`](./entity-catalog.md#design-interactions) | Blueprint UI | 9 | 3 | Design Plane: User interface screens, actions, and navigation. Cross-links to models, operations, goals, decisions, tes… |
-| [`design/models.schema.yaml`](./entity-catalog.md#design-models) | Blueprint Models | 6 | 6 | Design Plane: Reusable data model definitions (schemas, fields, parameters) with optional concept back-references. Foll… |
+| [`design/models.schema.yaml`](./entity-catalog.md#design-models) | Blueprint Models | 6 | 8 | Design Plane: Reusable data model definitions (schemas, fields, parameters) with optional concept back-references. Foll… |
 | [`design/quality.schema.yaml`](./entity-catalog.md#design-quality) | Blueprint Quality | 14 | 11 | Design Plane: Non-functional requirements as first-class entities. Covers metrics, KPIs, SLOs, SLAs, security, complian… |
 | [`design/rules.schema.yaml`](./entity-catalog.md#design-rules) | Blueprint Rules | 11 | 3 | Design Plane - Layer 2: Business rules. Structural invariants, classification, derivation, equivalence, validation, and… |
 | [`design/story.schema.yaml`](./entity-catalog.md#design-story) | Blueprint Process | 11 | 12 | Design Plane - Layer 4: Business processes expressing logical operation sequences, actor interactions, and side effects… |
@@ -108,13 +108,13 @@ graph LR
         design_story_schema_yaml["story"]
     end
     metamodel_schema_yaml(["metamodel"])
-    design_arch_schema_yaml -->|157| metamodel_schema_yaml
+    design_arch_schema_yaml -->|158| metamodel_schema_yaml
     design_concepts_schema_yaml -->|44| metamodel_schema_yaml
-    design_domain_schema_yaml -->|63| metamodel_schema_yaml
+    design_domain_schema_yaml -->|66| metamodel_schema_yaml
     design_dynamics_schema_yaml -->|29| metamodel_schema_yaml
     design_infrastructure_schema_yaml -->|37| metamodel_schema_yaml
     design_interactions_schema_yaml -->|33| metamodel_schema_yaml
-    design_models_schema_yaml -->|15| metamodel_schema_yaml
+    design_models_schema_yaml -->|19| metamodel_schema_yaml
     design_quality_schema_yaml -->|88| metamodel_schema_yaml
     design_rules_schema_yaml -->|26| metamodel_schema_yaml
     design_story_schema_yaml -->|84| metamodel_schema_yaml
@@ -155,7 +155,7 @@ graph LR
     governance_leverage_schema_yaml -->|29| metamodel_schema_yaml
     governance_motivation_schema_yaml -->|115| metamodel_schema_yaml
     governance_organization_schema_yaml -->|21| metamodel_schema_yaml
-    governance_roadmap_schema_yaml -->|38| metamodel_schema_yaml
+    governance_roadmap_schema_yaml -->|39| metamodel_schema_yaml
     governance_test_cases_schema_yaml -->|40| metamodel_schema_yaml
     governance_value_stream_schema_yaml -->|19| metamodel_schema_yaml
 ```

@@ -1,0 +1,22 @@
+version: "1.0.0"
+name: Shop architecture
+channels:
+  - id: MCH001
+    name: orders.placed
+    kind: topic
+    message_traits: [orders.MDL012]
+contexts:
+  - id: BC001
+    name: Orders
+    kind: core
+    services:
+      - id: SVC001
+        name: order-service
+        kind: service
+        contracts:
+          asyncapi:
+            contract_name: order-events
+            send: [orders.EVT001]
+          openapi:
+            contract_name: orders-api
+            expose: [orders.QRY001]

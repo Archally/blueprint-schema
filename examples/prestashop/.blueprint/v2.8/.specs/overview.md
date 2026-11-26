@@ -1,6 +1,6 @@
 # PrestaShop-v9
 
-> Generated from blueprint model. 3888 entities, 9452 relations.
+> Generated from blueprint model. 3888 entities, 9520 relations.
 
 ## Context Map
 
@@ -6931,6 +6931,74 @@ graph TD
     shop_QRY008 -.->|"payload_model"| MDL907
     shop_CMD018 -.->|"payload_model"| MDL1811
     shop_QRY010 -.->|"payload_model"| MDL1811
+    admin_CMD021 -.->|"response_model"| MDL805
+    admin_CMD022 -.->|"response_model"| MDL805
+    admin_QRY005 -.->|"response_model"| MDL805
+    admin_CMD025 -.->|"response_model"| MDL807
+    admin_CMD026 -.->|"response_model"| MDL807
+    admin_QRY006 -.->|"response_model"| MDL807
+    admin_CMD041 -.->|"response_model"| MDL1705
+    admin_CMD042 -.->|"response_model"| MDL1705
+    admin_QRY011 -.->|"response_model"| MDL1705
+    admin_CMD009 -.->|"response_model"| MDL803
+    admin_QRY003 -.->|"response_model"| MDL803
+    catalog_CMD025 -.->|"response_model"| MDL013
+    catalog_CMD026 -.->|"response_model"| MDL013
+    catalog_CMD029 -.->|"response_model"| MDL013
+    catalog_QRY300 -.->|"response_model"| MDL013
+    catalog_CMD032 -.->|"response_model"| MDL016
+    catalog_CMD306 -.->|"response_model"| MDL016
+    catalog_QRY302 -.->|"response_model"| MDL016
+    catalog_CMD030 -.->|"response_model"| MDL018
+    catalog_CMD313 -.->|"response_model"| MDL018
+    catalog_QRY304 -.->|"response_model"| MDL018
+    catalog_QRY003 -.->|"response_model"| MDL010
+    catalog_QRY004 -.->|"response_model"| MDL009
+    catalog_CMD001 -.->|"response_model"| MDL003
+    catalog_CMD002 -.->|"response_model"| MDL003
+    catalog_QRY001 -.->|"response_model"| MDL004
+    catalog_QRY002 -.->|"response_model"| MDL003
+    catalog_CMD106 -.->|"response_model"| MDL003
+    content_QRY001 -.->|"response_model"| MDL601
+    content_QRY007 -.->|"response_model"| MDL605
+    customers_CMD012 -.->|"response_model"| MDL304
+    customers_CMD013 -.->|"response_model"| MDL304
+    customers_CMD023 -.->|"response_model"| MDL1400
+    customers_CMD024 -.->|"response_model"| MDL1400
+    customers_CMD025 -.->|"response_model"| MDL1401
+    customers_CMD026 -.->|"response_model"| MDL1402
+    customers_QRY009 -.->|"response_model"| MDL304
+    customers_QRY014 -.->|"response_model"| MDL1400
+    customers_CMD001 -.->|"response_model"| MDL302
+    customers_CMD002 -.->|"response_model"| MDL302
+    customers_CMD007 -.->|"response_model"| MDL1406
+    customers_QRY001 -.->|"response_model"| MDL302
+    customers_QRY002 -.->|"response_model"| MDL302
+    customers_QRY003 -.->|"response_model"| MDL1407
+    customers_QRY007 -.->|"response_model"| MDL1406
+    customers_CMD009 -.->|"response_model"| MDL306
+    customers_CMD010 -.->|"response_model"| MDL306
+    customers_QRY008 -.->|"response_model"| MDL306
+    customers_CMD020 -.->|"response_model"| MDL1408
+    customers_CMD021 -.->|"response_model"| MDL1408
+    customers_QRY013 -.->|"response_model"| MDL1408
+    international_QRY001 -.->|"response_model"| MDL501
+    international_QRY005 -.->|"response_model"| MDL505
+    international_QRY004 -.->|"response_model"| MDL506
+    international_QRY010 -.->|"response_model"| MDL503
+    modules_CMD001 -.->|"response_model"| MDL700
+    modules_CMD003 -.->|"response_model"| MDL700
+    modules_CMD006 -.->|"response_model"| MDL700
+    modules_CMD007 -.->|"response_model"| MDL700
+    modules_CMD008 -.->|"response_model"| MDL700
+    modules_QRY001 -.->|"response_model"| MDL700
+    modules_CMD009 -.->|"response_model"| MDL702
+    modules_QRY002 -.->|"response_model"| MDL702
+    modules_QRY003 -.->|"response_model"| MDL1900
+    orders_CMD023 -.->|"response_model"| orders_MDL002
+    shipping_QRY003 -.->|"response_model"| MDL402
+    shop_QRY003 -.->|"response_model"| MDL903
+    shop_CMD016 -.->|"response_model"| MDL907
     DC001 -.->|"motivation_refs"| orders_GL003
     DC001 -.->|"motivation_refs"| orders_RSK001
     DC001 -.->|"capability_refs"| CAP001
@@ -18684,7 +18752,7 @@ graph TD
 
 ## Relations
 
-**9452 relations** discovered.
+**9520 relations** discovered.
 
 | Source | Type | Target |
 |--------|------|--------|
@@ -26845,6 +26913,74 @@ graph TD
 | orders.CN009 (Concept) | relationship | orders.CN002 (Concept) |
 | catalog.CMD112 (Operation) | requires | catalog.CMD111 (Operation) |
 | catalog.CMD113 (Operation) | requires | catalog.CMD111 (Operation) |
+| admin.CMD021 (Operation) | response_model | MDL805 (Models) |
+| admin.CMD022 (Operation) | response_model | MDL805 (Models) |
+| admin.QRY005 (Operation) | response_model | MDL805 (Models) |
+| admin.CMD025 (Operation) | response_model | MDL807 (Models) |
+| admin.CMD026 (Operation) | response_model | MDL807 (Models) |
+| admin.QRY006 (Operation) | response_model | MDL807 (Models) |
+| admin.CMD041 (Operation) | response_model | MDL1705 (Models) |
+| admin.CMD042 (Operation) | response_model | MDL1705 (Models) |
+| admin.QRY011 (Operation) | response_model | MDL1705 (Models) |
+| admin.CMD009 (Operation) | response_model | MDL803 (Models) |
+| admin.QRY003 (Operation) | response_model | MDL803 (Models) |
+| catalog.CMD025 (Operation) | response_model | MDL013 (Models) |
+| catalog.CMD026 (Operation) | response_model | MDL013 (Models) |
+| catalog.CMD029 (Operation) | response_model | MDL013 (Models) |
+| catalog.QRY300 (Operation) | response_model | MDL013 (Models) |
+| catalog.CMD032 (Operation) | response_model | MDL016 (Models) |
+| catalog.CMD306 (Operation) | response_model | MDL016 (Models) |
+| catalog.QRY302 (Operation) | response_model | MDL016 (Models) |
+| catalog.CMD030 (Operation) | response_model | MDL018 (Models) |
+| catalog.CMD313 (Operation) | response_model | MDL018 (Models) |
+| catalog.QRY304 (Operation) | response_model | MDL018 (Models) |
+| catalog.QRY003 (Operation) | response_model | MDL010 (Models) |
+| catalog.QRY004 (Operation) | response_model | MDL009 (Models) |
+| catalog.CMD001 (Operation) | response_model | MDL003 (Models) |
+| catalog.CMD002 (Operation) | response_model | MDL003 (Models) |
+| catalog.QRY001 (Operation) | response_model | MDL004 (Models) |
+| catalog.QRY002 (Operation) | response_model | MDL003 (Models) |
+| catalog.CMD106 (Operation) | response_model | MDL003 (Models) |
+| content.QRY001 (Operation) | response_model | MDL601 (Models) |
+| content.QRY007 (Operation) | response_model | MDL605 (Models) |
+| customers.CMD012 (Operation) | response_model | MDL304 (Models) |
+| customers.CMD013 (Operation) | response_model | MDL304 (Models) |
+| customers.CMD023 (Operation) | response_model | MDL1400 (Models) |
+| customers.CMD024 (Operation) | response_model | MDL1400 (Models) |
+| customers.CMD025 (Operation) | response_model | MDL1401 (Models) |
+| customers.CMD026 (Operation) | response_model | MDL1402 (Models) |
+| customers.QRY009 (Operation) | response_model | MDL304 (Models) |
+| customers.QRY014 (Operation) | response_model | MDL1400 (Models) |
+| customers.CMD001 (Operation) | response_model | MDL302 (Models) |
+| customers.CMD002 (Operation) | response_model | MDL302 (Models) |
+| customers.CMD007 (Operation) | response_model | MDL1406 (Models) |
+| customers.QRY001 (Operation) | response_model | MDL302 (Models) |
+| customers.QRY002 (Operation) | response_model | MDL302 (Models) |
+| customers.QRY003 (Operation) | response_model | MDL1407 (Models) |
+| customers.QRY007 (Operation) | response_model | MDL1406 (Models) |
+| customers.CMD009 (Operation) | response_model | MDL306 (Models) |
+| customers.CMD010 (Operation) | response_model | MDL306 (Models) |
+| customers.QRY008 (Operation) | response_model | MDL306 (Models) |
+| customers.CMD020 (Operation) | response_model | MDL1408 (Models) |
+| customers.CMD021 (Operation) | response_model | MDL1408 (Models) |
+| customers.QRY013 (Operation) | response_model | MDL1408 (Models) |
+| international.QRY001 (Operation) | response_model | MDL501 (Models) |
+| international.QRY005 (Operation) | response_model | MDL505 (Models) |
+| international.QRY004 (Operation) | response_model | MDL506 (Models) |
+| international.QRY010 (Operation) | response_model | MDL503 (Models) |
+| modules.CMD001 (Operation) | response_model | MDL700 (Models) |
+| modules.CMD003 (Operation) | response_model | MDL700 (Models) |
+| modules.CMD006 (Operation) | response_model | MDL700 (Models) |
+| modules.CMD007 (Operation) | response_model | MDL700 (Models) |
+| modules.CMD008 (Operation) | response_model | MDL700 (Models) |
+| modules.QRY001 (Operation) | response_model | MDL700 (Models) |
+| modules.CMD009 (Operation) | response_model | MDL702 (Models) |
+| modules.QRY002 (Operation) | response_model | MDL702 (Models) |
+| modules.QRY003 (Operation) | response_model | MDL1900 (Models) |
+| orders.CMD023 (Operation) | response_model | orders.MDL002 (Models) |
+| shipping.QRY003 (Operation) | response_model | MDL402 (Models) |
+| shop.QRY003 (Operation) | response_model | MDL903 (Models) |
+| shop.CMD016 (Operation) | response_model | MDL907 (Models) |
 | admin.RSK001 (Risk) | risk_affects | admin.CMD009 (Operation) |
 | admin.RSK001 (Risk) | risk_affects | admin.CMD010 (Operation) |
 | admin.RSK001 (Risk) | risk_affects | admin.CMD013 (Operation) |
@@ -28167,6 +28303,7 @@ graph TD
 | use_case_operation | 77 |
 | action_on_screen | 73 |
 | question_about | 69 |
+| response_model | 68 |
 | user_story_actor | 68 |
 | action_triggers_operation | 66 |
 | inquiry_affects | 57 |
@@ -28279,7 +28416,7 @@ graph TD
 
 ## Coverage Gaps
 
-### Orphan Entities (103)
+### Orphan Entities (100)
 
 Entities with no incoming or outgoing relations:
 
@@ -28333,9 +28470,6 @@ Entities with no incoming or outgoing relations:
 - **international.ERR007** (Error) - TaxNotFound
 - **orders.ERR002** (Error) - PaymentDeclined
 - **MDL014** (Models) - Recursive tree node for category hierarchy display.
-- **MDL016** (Models) - Full attribute group with its values for editing.
-- **MDL018** (Models) - Full feature with its values for product form display.
-- **MDL010** (Models) - Lightweight combination summary for paginated lists.
 - **MDL108** (Models) - Request body for issuing a partial refund on specific order lines.
 - **MDL106** (Models) - Order pricing summary - products total, shipping, discounts, tax, and grand total.
 - **admin.NG001** (NonGoal) - No LDAP/Active Directory integration for employee authentication

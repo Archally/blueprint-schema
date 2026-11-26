@@ -471,6 +471,8 @@ $defs:
       A named line of planned change that groups migrations for a reader, such as a module being
       separated or a platform effort. It states no team and no scope: its teams are the owners of
       its migrations, and the contexts and domains it reaches are those its migrations change.
+      A large change described in parts is one change stream: each part that leaves the model in a
+      state of its own is a migration of the stream, ordered by `depends_on`.
     additionalProperties: false
     required:
       - id

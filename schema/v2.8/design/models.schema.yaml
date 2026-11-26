@@ -42,13 +42,33 @@ properties:
         description: "Reusable parameter definitions for operations. Equivalent to OpenAPI components/parameters."
         additionalProperties:
           $ref: "#/$defs/parameter_definition"
+      headers:
+        type: object
+        description: >
+          Reusable HTTP response headers, keyed by a component name, modeled after a closed
+          Blueprint subset of OpenAPI 3.1 components/headers: each `header_component` entry carries
+          `x-model-id` and `schema` (a `model_ref`, not an inline Schema Object), plus optional
+          `description`, `required`, `deprecated`, and `example` (no OpenAPI `style`, `explode`,
+          `content`, or `examples`). Its wire name is supplied where it is used, by a response
+          header's `name` that references it through `header`. Request headers are not declared
+          here: they are `x-parameter` entries with `in: header`, the counterpart of OpenAPI
+          components/parameters. Application headers of an asynchronous message are an object schema
+          in `components.schemas`, applied through a message trait.
+        additionalProperties:
+          $ref: "#/$defs/header_component"
       operationTraits:
         type: object
         description: "Optional. Reusable operation-level traits (AsyncAPI convention). Common bindings, security, or protocol settings."
         additionalProperties: true
       messageTraits:
         type: object
-        description: "Optional. Reusable message-level traits (AsyncAPI convention). Common headers, metadata, or envelope structures."
+        description: >
+          Optional. Reusable message-level traits, after the AsyncAPI 3 Message Trait Object, keyed by
+          a component name. An entry that a `message_traits` list references (on a domain document's
+          root, on an operation, or on an architecture channel) must have the shape of the
+          `message_trait` definition: a typed `x-model-id`, a description, and `headers` naming an
+          object schema in `components.schemas`. An entry no list references is accepted with any
+          content.
         additionalProperties: true
 
 $defs:
@@ -297,6 +317,96 @@ $defs:
             type: string
             format: uri
             description: "External docs URL."
+
+  message_trait:
+    type: object
+    description: >
+      A reusable set of message properties applied to asynchronous messages, after the AsyncAPI 3
+      Message Trait Object, with the subset of fields Blueprint types. It is checked wherever a
+      `message_traits` list references it. Traits apply in this order: the list on the domain
+      document's root (the default of its bounded context), the list on the architecture channel
+      the operation's topic or queue names (and on a receiving subscription channel when the
+      consuming contract names one), then the operation's own list; inside a list, in the
+      order written, and a repeated reference applies again. Later traits add header properties and
+      replace a value an earlier trait set; a header an applied trait lists as required stays
+      required, so each trait's headers model lists only its own required headers.
+    additionalProperties: false
+    required:
+      - x-model-id
+      - description
+      - headers
+    properties:
+      x-model-id:
+        $ref: "../metamodel.schema.yaml#/$defs/x_model_id"
+        description: "Typed id (MDL###) that `message_traits` lists reference this trait by."
+        examples: [orders.MDL011]
+      description:
+        type: string
+        pattern: "\\S"
+        description: "What the trait adds to a message and why messages carry it."
+        examples: ["Trace identity shared by every message of the orders context"]
+      headers:
+        $ref: "../metamodel.schema.yaml#/$defs/model_ref"
+        description: >
+          The application headers this trait adds: a reference to an entry of `components.schemas`
+          whose `type` is `object`, each property being one header. Broker metadata belongs in the
+          protocol binding, not here.
+        examples: [orders.MDL002]
+      correlationId:
+        type: object
+        description: "Where the message carries the value that correlates it with other messages, after the AsyncAPI Correlation ID Object."
+        additionalProperties: false
+        required:
+          - location
+        properties:
+          location:
+            type: string
+            pattern: "^\\$message\\.(header|payload)#(/.*)?$"
+            description: "Runtime expression naming the value, such as `$message.header#/traceId`."
+            examples: ["$message.header#/traceId"]
+          description:
+            type: string
+            description: "What the correlation value identifies."
+      contentType:
+        type: string
+        pattern: "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*$"
+        description: "Media type of the payload of a message carrying this trait, such as application/json."
+        examples: [application/json]
+
+  header_component:
+    type: object
+    description: >
+      A reusable HTTP response header in the closed Blueprint subset of the OpenAPI 3.1 Header
+      Object (`x-model-id`, `schema` as a `model_ref`, and optional `description`, `required`,
+      `deprecated`, and `example`; no inline Schema Object, `style`, `explode`, `content`, or
+      `examples`). It carries no name: the response header that references it states the wire name.
+    additionalProperties: false
+    required:
+      - x-model-id
+      - schema
+    properties:
+      x-model-id:
+        $ref: "../metamodel.schema.yaml#/$defs/x_model_id"
+        description: "Typed id (MDL###) that a response header's `header` references this entry by."
+        examples: [orders.MDL021]
+      description:
+        type: string
+        pattern: "\\S"
+        description: "What the header tells the caller."
+        examples: ["Trace identifier returned with the response"]
+      required:
+        type: boolean
+        description: "Whether every response that carries this header must include it."
+      deprecated:
+        type: boolean
+        description: "Whether the header is being phased out."
+      schema:
+        $ref: "../metamodel.schema.yaml#/$defs/model_ref"
+        description: "Model reference for the header value, usually an `x-field` entry or a scalar `components.schemas` entry."
+        examples: [TraceId]
+      example:
+        description: "A sample header value."
+        examples: ["4bf92f3577b34da6a3ce929d0e0e4736"]
 
   parameter_definition:
     type: object

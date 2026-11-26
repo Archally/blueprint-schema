@@ -194,53 +194,86 @@ export function isPartyRedeclaration(locations) {
  * `source.path` keeps raw keys and numeric indices beside the legacy `loc` display string;
  * `source.target` distinguishes a reference map key from the value at that path.
  */
-export function collectRefs(node, refs = [], pathStack = [], refKeys, parent = "", sourcePath = []) {
-  if (!refKeys) throw new Error("collectRefs needs the derived reference keys; see reference-keys.mjs");
+export function collectRefs(node, refs = [], pathStack = [], refKeys, parent = "", sourcePath = [], schemaFile = null) {
+  if (!refKeys) {
+    throw new Error("collectRefs needs the derived reference keys; see reference-keys.mjs");
+  }
   if (Array.isArray(node)) {
-    node.forEach((item, idx) => collectRefs(item, refs, [...pathStack, `[${idx}]`], refKeys, parent, [...sourcePath, idx]));
+    node.forEach((item, index) => {
+      collectRefs(item, refs, [...pathStack, `[${index}]`], refKeys, parent, [...sourcePath, index], schemaFile);
+    });
     return refs;
   }
-  if (!node || typeof node !== "object") return refs;
+  if (!node || typeof node !== "object") {
+    return refs;
+  }
 
-  for (const [k, v] of Object.entries(node)) {
+  for (const [key, value] of Object.entries(node)) {
     // A map whose KEYS the schema types as references - per-environment configuration is the one
     // shape that has them. Same admission rule as a value: id-shaped is a reference, anything else
     // is a name, and a name is checked by nothing here.
-    if (refKeys.isKeyReference?.(parent, k) && v && typeof v === "object" && !Array.isArray(v)) {
-      for (const entryKey of Object.keys(v)) {
-        if (ID_RE.test(entryKey)) refs.push({ key: k, value: entryKey, loc: [...pathStack, k, entryKey].join("."),
-          source: { path: [...sourcePath, k, entryKey], target: "key" } });
+    if (refKeys.isKeyReference?.(parent, key) && value && typeof value === "object" && !Array.isArray(value)) {
+      for (const entryKey of Object.keys(value)) {
+        if (ID_RE.test(entryKey)) {
+          refs.push({
+            key,
+            value: entryKey,
+            loc: [...pathStack, key, entryKey].join("."),
+            source: { path: [...sourcePath, key, entryKey], target: "key" },
+          });
+        }
       }
     }
-    if (refKeys.isReference(parent, k)) {
-      const keyedOk = refKeys.acceptsKeyedForm(parent, k);
-      const accept = (value) => ID_RE.test(value) || (keyedOk && KEYED_REF_RE.test(value));
-      if (typeof v === "string" && accept(v)) {
-        refs.push({ key: k, value: v, loc: [...pathStack, k].join("."),
-          source: { path: [...sourcePath, k], target: "value" } });
-      } else if (Array.isArray(v)) {
-        v.forEach((item, idx) => {
+    const isTypedReference = typeof refKeys.isReferenceAt === "function"
+      ? refKeys.isReferenceAt(schemaFile, sourcePath, key, parent)
+      : refKeys.isReference(parent, key);
+    if (isTypedReference) {
+      const keyedOk = typeof refKeys.acceptsKeyedFormAt === "function"
+        ? refKeys.acceptsKeyedFormAt(schemaFile, sourcePath, key, parent)
+        : refKeys.acceptsKeyedForm(parent, key);
+      const accept = (candidate) => ID_RE.test(candidate) || (keyedOk && KEYED_REF_RE.test(candidate));
+      if (typeof value === "string" && accept(value)) {
+        refs.push({
+          key,
+          value,
+          loc: [...pathStack, key].join("."),
+          source: { path: [...sourcePath, key], target: "value" },
+        });
+      } else if (Array.isArray(value)) {
+        value.forEach((item, index) => {
           if (typeof item === "string" && accept(item)) {
-            refs.push({ key: k, value: item, loc: [...pathStack, `${k}[${idx}]`].join("."),
-              source: { path: [...sourcePath, k, idx], target: "value" } });
+            refs.push({
+              key,
+              value: item,
+              loc: [...pathStack, `${key}[${index}]`].join("."),
+              source: { path: [...sourcePath, key, index], target: "value" },
+            });
           }
         });
       }
-    } else if (!DECLARATION_KEYS.has(k) && !EXAMPLE_KEYS.has(k)) {
-      if (typeof v === "string" && SCOPED_ID_RE.test(v)) {
-        refs.push({ key: k, value: v, loc: [...pathStack, k].join("."),
-          source: { path: [...sourcePath, k], target: "value" } });
-      } else if (Array.isArray(v)) {
-        v.forEach((item, idx) => {
+    } else if (!DECLARATION_KEYS.has(key) && !EXAMPLE_KEYS.has(key)) {
+      if (typeof value === "string" && SCOPED_ID_RE.test(value)) {
+        refs.push({
+          key,
+          value,
+          loc: [...pathStack, key].join("."),
+          source: { path: [...sourcePath, key], target: "value" },
+        });
+      } else if (Array.isArray(value)) {
+        value.forEach((item, index) => {
           if (typeof item === "string" && SCOPED_ID_RE.test(item)) {
-            refs.push({ key: k, value: item, loc: [...pathStack, `${k}[${idx}]`].join("."),
-              source: { path: [...sourcePath, k, idx], target: "value" } });
+            refs.push({
+              key,
+              value: item,
+              loc: [...pathStack, `${key}[${index}]`].join("."),
+              source: { path: [...sourcePath, key, index], target: "value" },
+            });
           }
         });
       }
     }
-    if (v && typeof v === "object" && !EXAMPLE_KEYS.has(k)) {
-      collectRefs(v, refs, [...pathStack, k], refKeys, k, [...sourcePath, k]);
+    if (value && typeof value === "object" && !EXAMPLE_KEYS.has(key)) {
+      collectRefs(value, refs, [...pathStack, key], refKeys, key, [...sourcePath, key], schemaFile);
     }
   }
   return refs;

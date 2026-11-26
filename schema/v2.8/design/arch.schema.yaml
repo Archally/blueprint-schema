@@ -280,6 +280,18 @@ $defs:
       description:
         type: string
         description: "What travels on this channel and why it exists."
+      message_traits:
+        type: array
+        description: >
+          Message traits every message on this channel takes, after its bounded context's traits and
+          before its operation's, in the order written. A message is on the channel when its
+          operation's topic or queue names the channel in `channel_ref`, or when a receiving
+          contract's `subscription` names it. Each entry is the typed id of a
+          `components.messageTraits` entry.
+        items:
+          $ref: "../metamodel.schema.yaml#/$defs/message_trait_ref"
+        examples:
+          - [orders.MDL012]
       bindings:
         type: object
         additionalProperties: false

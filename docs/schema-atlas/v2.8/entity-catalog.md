@@ -129,7 +129,7 @@ _Source: `schema/v2.8/blueprint.schema.yaml#/$defs/product`_
 
 #### `change_stream`
 
-A named line of planned change that groups migrations for a reader, such as a module being separated or a platform effort. It states no team and no scope: its teams are the owners of its migrations, and the contexts and domains it reaches are those its migrations change.
+A named line of planned change that groups migrations for a reader, such as a module being separated or a platform effort. It states no team and no scope: its teams are the owners of its migrations, and the contexts and domains it reaches are those its migrations change. A large change described in parts is one change stream: each part that leaves the model in a state of its own is a migration of…
 
 **Required:** `id`, `name`
 
@@ -413,6 +413,8 @@ _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/impacts_links`_
 | `product_ref` | `string` |  | Reference to a product declared in blueprint.yaml `products[]` (e.g. PDT001). Model-wide, so no context prefix. |
 | `change_stream_ref` | `string` |  | Reference to a change stream declared in blueprint.yaml `change_streams[]` (e.g. CS001). Model-wide, so no context prefix. |
 | `model_ref` | `union` |  | Reference to a model component. Four forms supported: (1) Typed ID: MDL + digits with optional context prefix (MDL001, billing.MDL003). (2) PascalCase name mat… |
+| `message_trait_ref` | `string` |  | Reference to a message trait by its typed model id (MDL013 or orders.MDL013): the `x-model-id` of an entry in a models file's `components.messageTraits`. The i… |
+| `header_ref` | `string` |  | Reference to a reusable HTTP header by its typed model id (MDL021 or orders.MDL021): the `x-model-id` of an entry in a models file's `components.headers`, the… |
 | `attribute_ref` | `string` |  | Concept attribute identifier (e.g. CAT001 or catalog.CAT001). Optional context prefix for cross-context disambiguation. |
 | `screen_ref` | `string` |  | Reference to a UI screen (e.g. SCR001 or orders.SCR001). |
 | `ui_action_ref` | `string` |  | Reference to a UI action (e.g. UAC001 or orders.UAC001). |
@@ -1169,6 +1171,7 @@ A named destination on a message broker. A `topic` is where a producer publishes
 | `provenance` | `ref → provenance` | - |  | How sure the model is that this channel exists as stated - its kind and its address - and on what evidence. It is about the channel itself: evidence for the br… |
 | `link_provenance` | `object` | - |  | Evidence for the broker this channel names. `broker_ref` holds at most one entry, keyed by the broker reference exactly as written in `broker_ref`, and its val… |
 | `description` | `string` | - |  | What travels on this channel and why it exists. |
+| `message_traits` | `array<ref → message_trait_ref>` | - |  | Message traits every message on this channel takes, after its bounded context's traits and before its operation's, in the order written. A message is on the ch… |
 | `bindings` | `object` | - |  | Protocol-specific details of the channel, keyed by protocol, after the AsyncAPI bindings. Each key describes the channel on that protocol only. |
 
 _Source: `schema/v2.8/design/arch.schema.yaml#/$defs/message_channel`_
@@ -1862,6 +1865,7 @@ _Source: `schema/v2.8/design/domain.schema.yaml` · root type `object`_
 | `tags` | `ref → tags` | - |  |  |
 | `owned_by` | `ref → owned_by` | - |  | File-level ownership default. Entities inherit unless overridden. |
 | `domain_ref` | `ref → domain_ref` | - |  | The problem-space domain every operation in this document belongs to, stated once in the header. An operation carries no reference of its own: a domain documen… |
+| `message_traits` | `array<ref → message_trait_ref>` | - |  | Message traits every asynchronous message of this bounded context takes first, in the order written, before the traits of its channel and of its operation. It… |
 | `operations` | `object` | ✓ |  | Domain operations as a dictionary. The key is a camelCase identifier and is the operation's readable address: `arch.yaml` contract lists name it as `<slice>:<k… |
 | `errors` | `object` | - |  | Unified error type catalog as a dictionary. The key is a camelCase identifier chosen by the author, in the same idiom operations use, and each error also carri… |
 | `questions` | `array<ref → question>` | - |  | Competency questions this domain was created to answer. Each question represents an independent knowledge requirement that the domain must satisfy. Questions e… |
@@ -1885,6 +1889,7 @@ A domain operation with protocol binding, rule governance, and behavioral proper
 | `exchange` | `union` | - |  | Communication protocol and binding for this operation. Single exchange or array for multi-channel operations. |
 | `dispatch` | `string` | - | `inprocess`, `in-process` | Invocation model, ORTHOGONAL to `exchange` (which is the wire transport). Set `inprocess` to declare that this command/query EXECUTES in-process and has no wir… |
 | `payload` | `ref → payload` | - |  | Message payload schema and content type. |
+| `message_traits` | `array<ref → message_trait_ref>` | - |  | Message traits the asynchronous message of this operation takes last, after its context's and its channel's, in the order written; a repeated reference applies… |
 | `responses` | `array<ref → response>` | - |  | Possible response codes and their meanings. |
 | `reasons` | `array<ref → reason>` | - |  | Business reasons that may trigger or result from this operation. |
 | `governed_by` | `array<ref → rule_reference>` | - |  | Rules governing this operation's overall behavior. Each entry must reference a typed rule ID. |
@@ -2139,14 +2144,15 @@ _Source: `schema/v2.8/design/domain.schema.yaml#/$defs/error_entry`_
 
 #### `response_header`
 
-HTTP response header definition.
+HTTP response header definition. It states the value type in `schema`, or references a reusable `components.headers` entry in `header`; exactly one of the two.
 
-**Required:** `name`, `schema`
+**Required:** `name`
 
 | Property | Type | Req | Enum | Description |
 | --- | --- | --- | --- | --- |
 | `name` | `string` | ✓ |  | Header name (e.g. X-Request-Id). |
-| `schema` | `ref → model_ref` | ✓ |  | Model schema reference for the header value type. |
+| `schema` | `ref → model_ref` | - |  | Model schema reference for the header value type. |
+| `header` | `ref → header_ref` | - |  | Typed id of a `components.headers` entry that describes this header, in place of `schema`. The entry supplies the value type, description and requiredness; `na… |
 
 _Source: `schema/v2.8/design/domain.schema.yaml#/$defs/response_header`_
 
@@ -2975,6 +2981,39 @@ Atomic field definition with domain metadata. Reusable across schemas.
 | `externalDocs` | `object` | - |  | Link to external documentation for this field. |
 
 _Source: `schema/v2.8/design/models.schema.yaml#/$defs/field_definition`_
+
+#### `message_trait`
+
+A reusable set of message properties applied to asynchronous messages, after the AsyncAPI 3 Message Trait Object, with the subset of fields Blueprint types. It is checked wherever a `message_traits` list references it. Traits apply in this order: the list on the domain document's root (the default of its bounded context), the list on the architecture channel the operation's topic or queue names (…
+
+**Required:** `x-model-id`, `description`, `headers`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `x-model-id` | `ref → x_model_id` | ✓ |  | Typed id (MDL###) that `message_traits` lists reference this trait by. |
+| `description` | `string` | ✓ |  | What the trait adds to a message and why messages carry it. |
+| `headers` | `ref → model_ref` | ✓ |  | The application headers this trait adds: a reference to an entry of `components.schemas` whose `type` is `object`, each property being one header. Broker metad… |
+| `correlationId` | `object` | - |  | Where the message carries the value that correlates it with other messages, after the AsyncAPI Correlation ID Object. |
+| `contentType` | `string` | - |  | Media type of the payload of a message carrying this trait, such as application/json. |
+
+_Source: `schema/v2.8/design/models.schema.yaml#/$defs/message_trait`_
+
+#### `header_component`
+
+A reusable HTTP response header in the closed Blueprint subset of the OpenAPI 3.1 Header Object (`x-model-id`, `schema` as a `model_ref`, and optional `description`, `required`, `deprecated`, and `example`; no inline Schema Object, `style`, `explode`, `content`, or `examples`). It carries no name: the response header that references it states the wire name.
+
+**Required:** `x-model-id`, `schema`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `x-model-id` | `ref → x_model_id` | ✓ |  | Typed id (MDL###) that a response header's `header` references this entry by. |
+| `description` | `string` | - |  | What the header tells the caller. |
+| `required` | `boolean` | - |  | Whether every response that carries this header must include it. |
+| `deprecated` | `boolean` | - |  | Whether the header is being phased out. |
+| `schema` | `ref → model_ref` | ✓ |  | Model reference for the header value, usually an `x-field` entry or a scalar `components.schemas` entry. |
+| `example` | `any` | - |  | A sample header value. |
+
+_Source: `schema/v2.8/design/models.schema.yaml#/$defs/header_component`_
 
 #### `parameter_definition`
 
@@ -4509,6 +4548,7 @@ A roadmap work-breakdown node: an epic, phase, or foundation lane, or a nested s
 | `value_streams` | `ref → value_stream_ref_list` | - |  |  |
 | `user_stories` | `ref → user_story_ref_list` | - |  |  |
 | `use_cases` | `ref → use_case_ref_list` | - |  |  |
+| `delivers_migrations` | `array<ref → migration_ref>` | - |  | Migrations (MIG###) whose change of the model this work item carries out, wholly or in part, each listed once. The link is stated here, on the roadmap, because… |
 | `depends_on` | `array<union>` | - |  | Work items or milestones that must complete before this one starts. |
 | `blockers` | `array<ref → blocker>` | - |  | Active blockers preventing progress. |
 | `children` | `array<ref → work_item>` | - |  | Nested work items (e.g. an epic's subscopes; a subscope's tasks). |

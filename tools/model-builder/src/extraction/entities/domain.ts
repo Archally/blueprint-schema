@@ -1,4 +1,4 @@
-import type { Entity } from '../../model/types.js';
+import type { DocumentsBySchemaType, Entity } from '../../model/types.js';
 import { ENTITY_TYPE } from '../../model/entityTypes.js';
 import { SCHEMA_TYPE_TO_LAYER } from '../../model/entityTypes.js';
 import type { ParsedBlueprintDocument } from '../../model/types.js';
@@ -6,6 +6,30 @@ import { makeInternalId } from './id.js';
 
 const LAYER = SCHEMA_TYPE_TO_LAYER['domain']!;
 const QUESTION_TYPE = ENTITY_TYPE.Question;
+
+/** The key a domain document's root `message_traits` default list is carried under on Operation entities. */
+export const CONTEXT_MESSAGE_TRAITS_FIELD = '_context_message_traits';
+
+function readMessageTraitList(rawValue: unknown): string[] {
+  if (!Array.isArray(rawValue)) {
+    return [];
+  }
+  return rawValue.filter((entry): entry is string => typeof entry === 'string' && entry.length > 0);
+}
+
+function contextKeyOfDocument(filePath: string | undefined, scope: unknown): string {
+  if (typeof scope === 'string' && scope.trim().length > 0) {
+    return scope.trim();
+  }
+  if (typeof filePath === 'string') {
+    const normalized = filePath.replace(/\\/g, '/');
+    const slashIndex = normalized.indexOf('/');
+    if (slashIndex > 0) {
+      return normalized.slice(0, slashIndex);
+    }
+  }
+  return '';
+}
 
 /**
  * Normalize operations to [{op, displayId, key}, ...] for both v2.0 (map) and v2.1 (array).
@@ -71,16 +95,25 @@ export function extractDomain(doc: ParsedBlueprintDocument): Entity[] {
   const entities: Entity[] = [];
   const data = doc.data ?? {};
   const contextLink = makeContextLink(doc);
+  const rootMessageTraits = readMessageTraitList(data.message_traits);
 
   // Operations
   const operations = data.operations;
   const entries = iterateOperations(operations);
   for (const { op, displayId, key } of entries) {
-    if (!op || typeof op !== 'object') continue;
+    if (!op || typeof op !== 'object') {
+      continue;
+    }
     const id = makeInternalId(doc.scope, doc.filePath, displayId);
     const name = op.name != null ? String(op.name) : displayId;
     const summary = op.summary != null ? String(op.summary) : undefined;
     const description = op.description != null ? String(op.description) : undefined;
+    const operationData: Record<string, unknown> = key != null
+      ? { ...op, ...contextLink, _operation_key: key }
+      : { ...op, ...contextLink };
+    if (rootMessageTraits.length > 0) {
+      operationData[CONTEXT_MESSAGE_TRAITS_FIELD] = [...rootMessageTraits];
+    }
     entities.push({
       id,
       displayId,
@@ -93,7 +126,7 @@ export function extractDomain(doc: ParsedBlueprintDocument): Entity[] {
       // `_operation_key` follows the `_context_name` / `_scope` convention: an underscore marks a
       // value the extractor injected rather than one the author wrote. It carries the dictionary key
       // so a `<domain>:<key>` operation_ref can be resolved without deriving anything.
-      data: key != null ? { ...op, ...contextLink, _operation_key: key } : { ...op, ...contextLink },
+      data: operationData,
     });
   }
 
@@ -145,4 +178,57 @@ export function extractDomain(doc: ParsedBlueprintDocument): Entity[] {
   }
 
   return entities;
+}
+
+/**
+ * Propagate domain-root `message_traits` across split domain documents of the same bounded context
+ * (ASY-D50). Runs after individual document extraction so operations declared in a sibling domain
+ * file of the same context inherit `_context_message_traits` without mutating caller documents.
+ */
+export function inheritContextMessageTraits(
+  entities: Entity[],
+  documentsByType: DocumentsBySchemaType,
+): void {
+  const domainDocuments = documentsByType.domain ?? [];
+  if (domainDocuments.length === 0) {
+    return;
+  }
+
+  const traitsByContext = new Map<string, string[]>();
+  const orderedDocuments = domainDocuments
+    .slice()
+    .sort((left, right) => (left.filePath ?? '').localeCompare(right.filePath ?? ''));
+
+  for (const document of orderedDocuments) {
+    const traits = readMessageTraitList(document.data?.message_traits);
+    if (traits.length === 0) {
+      continue;
+    }
+    const contextKey = contextKeyOfDocument(document.filePath, document.scope ?? document.data?.scope);
+    if (!traitsByContext.has(contextKey)) {
+      traitsByContext.set(contextKey, traits);
+    }
+  }
+
+  if (traitsByContext.size === 0) {
+    return;
+  }
+
+  for (const entity of entities) {
+    if (entity.type !== ENTITY_TYPE.Operation) {
+      continue;
+    }
+    if (!entity.data || typeof entity.data !== 'object') {
+      continue;
+    }
+    const existing = readMessageTraitList(entity.data[CONTEXT_MESSAGE_TRAITS_FIELD]);
+    if (existing.length > 0) {
+      continue;
+    }
+    const contextKey = contextKeyOfDocument(entity.fileOrigin, entity.data._scope);
+    const inherited = traitsByContext.get(contextKey);
+    if (inherited && inherited.length > 0) {
+      entity.data[CONTEXT_MESSAGE_TRAITS_FIELD] = [...inherited];
+    }
+  }
 }

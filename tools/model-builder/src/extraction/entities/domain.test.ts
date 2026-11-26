@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { extractDomain } from './domain.js';
-import type { ParsedBlueprintDocument } from '../../model/types.js';
+import { extractAllEntities } from './index.js';
+import type { DocumentsBySchemaType, ParsedBlueprintDocument } from '../../model/types.js';
 import { ENTITY_TYPE } from '../../model/entityTypes.js';
 
 describe('extractDomain', () => {
@@ -245,6 +246,91 @@ describe('extractDomain', () => {
       extractDomain(doc);
       expect('_context_name' in op).toBe(false);
       expect('_scope' in op).toBe(false);
+    });
+  });
+
+  describe('domain-root message_traits propagation', () => {
+    it('propagates root message_traits as _context_message_traits onto Operation entities only', () => {
+      const sourceOperation = {
+        id: 'orders.EVT001',
+        kind: 'event',
+        name: 'Order Placed',
+        message_traits: ['orders.MDL013'],
+      };
+      const doc: ParsedBlueprintDocument = {
+        data: {
+          version: '1.0.0',
+          name: 'Orders',
+          scope: 'orders',
+          message_traits: ['orders.MDL011'],
+          operations: { orderPlaced: sourceOperation },
+          errors: { invalidOrder: { id: 'orders.ERR001', name: 'Invalid Order' } },
+          questions: [{ id: 'QN001', name: 'Question', statement: 'Why?' }],
+        },
+        filePath: 'orders/domain.yaml',
+        scope: 'orders',
+      };
+
+      const entities = extractDomain(doc);
+      const operation = entities.find((entity) => entity.type === ENTITY_TYPE.Operation)!;
+      const errorEntity = entities.find((entity) => entity.type === ENTITY_TYPE.Error)!;
+      const question = entities.find((entity) => entity.type === ENTITY_TYPE.Question)!;
+
+      expect((operation.data as Record<string, unknown>)._context_message_traits).toEqual(['orders.MDL011']);
+      expect((operation.data as Record<string, unknown>).message_traits).toEqual(['orders.MDL013']);
+      expect('_context_message_traits' in (errorEntity.data as Record<string, unknown>)).toBe(false);
+      expect('_context_message_traits' in (question.data as Record<string, unknown>)).toBe(false);
+      expect('_context_message_traits' in sourceOperation).toBe(false);
+    });
+
+    it('omits _context_message_traits when root message_traits is absent or empty', () => {
+      const doc: ParsedBlueprintDocument = {
+        data: {
+          version: '1.0.0',
+          name: 'Orders',
+          message_traits: [],
+          operations: { placeOrder: { id: 'orders.CMD001', kind: 'command', name: 'Place Order' } },
+        },
+        filePath: 'orders/domain.yaml',
+        scope: 'orders',
+      };
+
+      const entities = extractDomain(doc);
+      expect('_context_message_traits' in (entities[0]!.data as Record<string, unknown>)).toBe(false);
+    });
+
+    it('propagates root message_traits across split domain documents in the same bounded context', () => {
+      const documents: DocumentsBySchemaType = {
+        domain: [
+          {
+            filePath: 'orders/defaults.domain.yaml',
+            scope: 'orders',
+            data: {
+              version: '1.0.0',
+              name: 'Orders',
+              scope: 'orders',
+              message_traits: ['orders.MDL011'],
+            },
+          },
+          {
+            filePath: 'orders/events.domain.yaml',
+            scope: 'orders',
+            data: {
+              version: '1.0.0',
+              name: 'Orders',
+              scope: 'orders',
+              operations: {
+                orderPlaced: { id: 'orders.EVT001', kind: 'event', name: 'Order Placed' },
+              },
+            },
+          },
+        ],
+      };
+
+      const entities = extractAllEntities(documents);
+      const operation = entities.find((entity) => entity.displayId === 'orders.EVT001');
+      expect(operation).toBeDefined();
+      expect((operation!.data as Record<string, unknown>)._context_message_traits).toEqual(['orders.MDL011']);
     });
   });
 });

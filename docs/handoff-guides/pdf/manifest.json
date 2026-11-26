@@ -63,8 +63,8 @@
       "title": "Models Handoff Guide",
       "htmlRel": "design/models.html",
       "pdfRel": "design/models.pdf",
-      "sourceHash": "7e6c0144f4b4f9b43e03fc27c6a87087857d2e8077008111aec80a8f8f2d4356",
-      "htmlHash": "7acc9b6f0e442a8d2966a329dd5db7324f42eab6e3b9d1782f4bd3774bfd0e76"
+      "sourceHash": "472fd6912c4c61569b8708ae094d6511a4a40dd3fcfac0971a0432bc62ff35ed",
+      "htmlHash": "b3a09a357f0ad70996d075cdcebcd7b09adce4e8a1a107a806dd3a8ef1edc6a0"
     },
     {
       "sourceRel": "docs/handoff-guides/markdown/design/quality.md",

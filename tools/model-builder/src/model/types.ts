@@ -131,6 +131,12 @@ export interface BlueprintMetadata {
   /** Aggregated domain-slice descriptions keyed by inferred domain name. */
   domain_descriptions?: Record<string, string>;
   /**
+   * Context-level default message traits from domain document roots, keyed by bounded context
+   * (ASY-D50: declared `scope`, else first folder segment, else empty string for model root).
+   * Absent when no domain document declares `message_traits`.
+   */
+  domain_message_traits?: Record<string, string[]>;
+  /**
    * Members two declarations of one party state differently - reported by the party fold and never
    * resolved. Present only when there is at least one, so a model whose parties agree keeps its
    * digest; the surviving party node carries the same list under `data._conflicts`.

@@ -51,6 +51,7 @@ function pushListRefs(
  * - children[].id → WorkItemChild (parent → child, hierarchy)
  * - depends_on[] → WorkItemDependency (work item → work item/milestone)
  * - blockers[].blocked_by[] → WorkItemBlockedBy (work item → work item/milestone/inquiry)
+ * - delivers_migrations[] → WorkItemDeliversMigration (work item → migration, v2.8.109)
  *
  * Both tiers (v2.7.2): advances_goals / mitigates_risks / realizes_decisions /
  * value_streams / user_stories / use_cases → Roadmap* relations.
@@ -142,6 +143,17 @@ export function extractRoadmapRelations(
         entity,
         data.depends_on,
         RELATION_TYPE.WorkItemDependency,
+        domain,
+        entities,
+        placeholders
+      );
+
+      // delivers_migrations[]: migration refs (MIG###)
+      pushListRefs(
+        relations,
+        entity,
+        data.delivers_migrations,
+        RELATION_TYPE.WorkItemDeliversMigration,
         domain,
         entities,
         placeholders

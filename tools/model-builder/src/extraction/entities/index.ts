@@ -6,7 +6,7 @@ import { annotateDomainDefaults } from './domainDefaults.js';
 import { annotateSystemDefaults } from './systemDefaults.js';
 import { extractConcepts } from './concepts.js';
 import { extractRules } from './rules.js';
-import { extractDomain } from './domain.js';
+import { extractDomain, inheritContextMessageTraits } from './domain.js';
 import { extractArch } from './arch.js';
 import { extractMotivation } from './motivation.js';
 import { extractDecisions } from './decisions.js';
@@ -90,6 +90,7 @@ export function extractAllEntities(documentsByType: DocumentsBySchemaType): Enti
       entities.push(...extract(own, line));
     }
   }
+  inheritContextMessageTraits(entities, documentsByType);
   inheritProcessDescribes(entities, documentsByType);
   annotateProductResolution(entities, documentsByType);
   return entities;

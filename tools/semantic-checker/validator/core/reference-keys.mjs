@@ -39,18 +39,34 @@
 /** Names of the two definitions that also accept the `scope:key` form. */
 const KEYED_REF_DEFS = new Set(["operation_ref", "error_ref"]);
 
+/**
+ * Reference definitions matched by exact schema path rather than immediate `parent/key` pair,
+ * so open maps (`components.messageTraits`, `components.operationTraits`) keep their prior verdict
+ * and dynamic map entries (`operations.<key>.message_traits`) resolve bare ids at their exact path.
+ */
+const EXACT_PATH_REF_DEFS = new Set(["header_ref", "message_trait_ref"]);
+
 /** Keys that DECLARE an id rather than reference one, wherever the schema types them. */
 const DECLARATION_KEYS = new Set(["id", "x-model-id"]);
 
 const DEFS_REF = /^([^#]*)#\/\$defs\/([A-Za-z0-9_-]+)$/;
 
 /**
+ * @typedef {object} ExactReferencePath
+ * @property {string} schemaFile
+ * @property {string[]} segments
+ * @property {Set<string>} defs
+ */
+
+/**
  * @typedef {object} ReferenceKeys
  * @property {Map<string, Set<string>>} pairs `parent/key` -> the reference definitions it is typed as
- * @property {Set<string>} keys every key that is a reference under at least one parent
+ * @property {Set<string>} keys every key that is a reference under at least one parent or path
  * @property {(parent: string, key: string) => boolean} isReference
+ * @property {(schemaFile: string | null, sourcePath: Array<string | number>, key: string, parent: string) => boolean} isReferenceAt
  * @property {(parent: string, key: string) => Set<string>} defsOf
  * @property {(parent: string, key: string) => boolean} acceptsKeyedForm the `scope:key` shape is legal here
+ * @property {(schemaFile: string | null, sourcePath: Array<string | number>, key: string, parent: string) => boolean} acceptsKeyedFormAt
  * @property {(parent: string, key: string) => boolean} isKeyReference this property is a map whose KEYS may be references
  */
 
@@ -66,7 +82,10 @@ export function deriveReferenceKeys(registry) {
   const pairs = new Map();
   /** `parent/key` -> the reference definitions this map's KEYS may take. */
   const keyPairs = new Map();
-  const visited = new Set();
+  /** @type {Set<string>} */
+  const keys = new Set();
+  /** @type {Map<string, ExactReferencePath>} */
+  const exactPathsByKey = new Map();
 
   const refDefNames = collectReferenceDefinitions(registry);
 
@@ -85,10 +104,14 @@ export function deriveReferenceKeys(registry) {
 
   /** The reference definitions a property schema resolves to, through arrays and alternatives. */
   const refDefsOf = (schema, fromFile) => {
-    if (!schema || typeof schema !== "object") return [];
+    if (!schema || typeof schema !== "object") {
+      return [];
+    }
     if (typeof schema.$ref === "string") {
       const target = resolve(schema.$ref, fromFile);
-      if (!target || !target.name) return [];
+      if (!target || !target.name) {
+        return [];
+      }
       const qualified = `${target.file}#${target.name}`;
       return refDefNames.has(qualified) ? [target.name] : [];
     }
@@ -96,62 +119,160 @@ export function deriveReferenceKeys(registry) {
     for (const alternative of [...(schema.anyOf ?? []), ...(schema.oneOf ?? [])]) {
       found.push(...refDefsOf(alternative, fromFile));
     }
-    if (schema.type === "array" || schema.items) found.push(...refDefsOf(schema.items, fromFile));
+    if (schema.type === "array" || schema.items) {
+      found.push(...refDefsOf(schema.items, fromFile));
+    }
     return found;
   };
 
-  /** Walk one object-shaped schema, recording every property under `parent`. */
-  const descend = (schema, parent, fromFile) => {
-    if (!schema || typeof schema !== "object") return;
+  /** Walk one object-shaped schema, recording every property under `parent` and `schemaPath`. */
+  const descend = (schema, parent, fromFile, rootFile, schemaPath, visited) => {
+    if (!schema || typeof schema !== "object") {
+      return;
+    }
     if (typeof schema.$ref === "string") {
       const target = resolve(schema.$ref, fromFile);
-      if (!target) return;
+      if (!target) {
+        return;
+      }
       const stamp = `${target.file}#${target.name ?? ""}@${parent}`;
-      if (visited.has(stamp)) return;
+      if (visited.has(stamp)) {
+        return;
+      }
       visited.add(stamp);
-      descend(target.schema, parent, target.file);
+      descend(target.schema, parent, target.file, rootFile, schemaPath, visited);
       return;
     }
     for (const [key, property] of Object.entries(schema.properties ?? {})) {
       const defs = refDefsOf(property, fromFile);
       if (defs.length > 0 && !DECLARATION_KEYS.has(key)) {
-        const pairKey = `${parent}/${key}`;
-        const set = pairs.get(pairKey) ?? new Set();
-        for (const def of defs) set.add(def);
-        pairs.set(pairKey, set);
+        keys.add(key);
+        const exactDefs = defs.filter((definition) => EXACT_PATH_REF_DEFS.has(definition));
+        const pairDefs = defs.filter((definition) => !EXACT_PATH_REF_DEFS.has(definition));
+        if (pairDefs.length > 0) {
+          const pairKey = `${parent}/${key}`;
+          const set = pairs.get(pairKey) ?? new Set();
+          for (const definition of pairDefs) {
+            set.add(definition);
+          }
+          pairs.set(pairKey, set);
+        }
+        if (exactDefs.length > 0) {
+          const segments = [...schemaPath, key];
+          const exactKey = `${rootFile}:${segments.join("/")}`;
+          const existing = exactPathsByKey.get(exactKey);
+          if (existing) {
+            for (const definition of exactDefs) {
+              existing.defs.add(definition);
+            }
+          } else {
+            exactPathsByKey.set(exactKey, {
+              schemaFile: rootFile,
+              segments,
+              defs: new Set(exactDefs),
+            });
+          }
+        }
       }
       const keyDefs = refDefsOf(property?.propertyNames, fromFile);
       if (keyDefs.length > 0) {
         const pairKey = `${parent}/${key}`;
         const set = keyPairs.get(pairKey) ?? new Set();
-        for (const def of keyDefs) set.add(def);
+        for (const definition of keyDefs) {
+          set.add(definition);
+        }
         keyPairs.set(pairKey, set);
       }
-      descend(property, key, fromFile);
+      descend(property, key, fromFile, rootFile, [...schemaPath, key], visited);
     }
-    // Arrays are transparent, a map's values sit under the map's key, and every alternative of a
+    // Arrays are transparent, map values sit under a wildcard segment, and every alternative of a
     // union describes the same instance position.
-    if (schema.items) descend(schema.items, parent, fromFile);
-    if (schema.additionalProperties && typeof schema.additionalProperties === "object") {
-      descend(schema.additionalProperties, parent, fromFile);
+    if (schema.items) {
+      descend(schema.items, parent, fromFile, rootFile, schemaPath, visited);
     }
-    for (const value of Object.values(schema.patternProperties ?? {})) descend(value, parent, fromFile);
+    if (schema.additionalProperties && typeof schema.additionalProperties === "object") {
+      descend(schema.additionalProperties, parent, fromFile, rootFile, [...schemaPath, "*"], visited);
+    }
+    for (const value of Object.values(schema.patternProperties ?? {})) {
+      descend(value, parent, fromFile, rootFile, [...schemaPath, "*"], visited);
+    }
     for (const alternative of [...(schema.anyOf ?? []), ...(schema.oneOf ?? []), ...(schema.allOf ?? [])]) {
-      descend(alternative, parent, fromFile);
+      descend(alternative, parent, fromFile, rootFile, schemaPath, visited);
     }
   };
 
-  for (const [file, schema] of registry) descend(schema, "", file);
+  for (const [file, schema] of registry) {
+    descend(schema, "", file, file, [], new Set());
+  }
 
-  const keys = new Set([...pairs.keys()].map((pair) => pair.slice(pair.lastIndexOf("/") + 1)));
+  const exactPaths = [...exactPathsByKey.values()];
+  const matchExactPath = (schemaFile, sourcePath, key) => {
+    if (exactPaths.length === 0) {
+      return null;
+    }
+    const pathSegments = [];
+    for (const segment of sourcePath) {
+      if (typeof segment === "string") {
+        pathSegments.push(segment);
+      }
+    }
+    pathSegments.push(key);
+    for (const entry of exactPaths) {
+      if (schemaFile !== null && entry.schemaFile !== schemaFile) {
+        continue;
+      }
+      if (entry.segments.length !== pathSegments.length) {
+        continue;
+      }
+      let matched = true;
+      for (let index = 0; index < entry.segments.length; index += 1) {
+        if (entry.segments[index] !== "*" && entry.segments[index] !== pathSegments[index]) {
+          matched = false;
+          break;
+        }
+      }
+      if (matched) {
+        return entry;
+      }
+    }
+    return null;
+  };
+
   const empty = new Set();
   return {
     pairs,
     keys,
     isReference: (parent, key) => pairs.has(`${parent}/${key}`),
+    isReferenceAt: (schemaFile, sourcePath, key, parent) => {
+      if (matchExactPath(schemaFile, sourcePath, key)) {
+        return true;
+      }
+      return pairs.has(`${parent}/${key}`);
+    },
     defsOf: (parent, key) => pairs.get(`${parent}/${key}`) ?? empty,
     acceptsKeyedForm: (parent, key) => {
-      for (const def of pairs.get(`${parent}/${key}`) ?? []) if (KEYED_REF_DEFS.has(def)) return true;
+      for (const definition of pairs.get(`${parent}/${key}`) ?? []) {
+        if (KEYED_REF_DEFS.has(definition)) {
+          return true;
+        }
+      }
+      return false;
+    },
+    acceptsKeyedFormAt: (schemaFile, sourcePath, key, parent) => {
+      const exact = matchExactPath(schemaFile, sourcePath, key);
+      if (exact) {
+        for (const definition of exact.defs) {
+          if (KEYED_REF_DEFS.has(definition)) {
+            return true;
+          }
+        }
+        return false;
+      }
+      for (const definition of pairs.get(`${parent}/${key}`) ?? []) {
+        if (KEYED_REF_DEFS.has(definition)) {
+          return true;
+        }
+      }
       return false;
     },
     isKeyReference: (parent, key) => keyPairs.has(`${parent}/${key}`),

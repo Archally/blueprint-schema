@@ -66,6 +66,57 @@ export function extractDomainDescriptions(
 }
 
 /**
+ * Context-level default `message_traits` lists from domain document roots, keyed by bounded
+ * context (ASY-D50: declared `scope`, else first folder segment, else empty string for model root).
+ *
+ * Returns `undefined` when no domain document declares non-empty `message_traits`, for the same
+ * fingerprint reason as {@link extractRepositoryConfig}.
+ */
+export function extractDomainMessageTraits(
+  documentsByType: DocumentsBySchemaType,
+): Record<string, string[]> | undefined {
+  const domainDocuments = documentsByType.domain ?? [];
+  if (domainDocuments.length === 0) {
+    return undefined;
+  }
+
+  const orderedDocuments = domainDocuments
+    .slice()
+    .sort((left, right) => (left.filePath ?? '').localeCompare(right.filePath ?? ''));
+
+  const out: Record<string, string[]> = {};
+  for (const document of orderedDocuments) {
+    const rawTraits = document.data?.message_traits;
+    if (!Array.isArray(rawTraits)) {
+      continue;
+    }
+    const traits = rawTraits.filter((entry): entry is string => typeof entry === 'string' && entry.length > 0);
+    if (traits.length === 0) {
+      continue;
+    }
+    const rawScope = document.scope ?? document.data?.scope;
+    let contextKey = '';
+    if (typeof rawScope === 'string' && rawScope.trim().length > 0) {
+      contextKey = rawScope.trim();
+    } else if (typeof document.filePath === 'string') {
+      const normalized = document.filePath.replace(/\\/g, '/');
+      const slashIndex = normalized.indexOf('/');
+      if (slashIndex > 0) {
+        contextKey = normalized.slice(0, slashIndex);
+      }
+    }
+    if (!out[contextKey]) {
+      out[contextKey] = traits;
+    }
+  }
+
+  if (Object.keys(out).length === 0) {
+    return undefined;
+  }
+  return out;
+}
+
+/**
  * Single repository config from blueprint root documents (v2.4). First one wins.
  *
  * Returns `undefined` rather than an empty object when absent: model metadata is hashed by
