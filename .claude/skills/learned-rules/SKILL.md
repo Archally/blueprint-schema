@@ -21,12 +21,14 @@ lesson that is not specific to your domain reaches the kit itself).
 Append an entry. Keep the id monotonic - never renumber, because notes elsewhere cite these.
 
 ```markdown
-### LR003 - Counterpart events are not optional in practice
+### LR003 - A command's outcome is not optional in practice
 **Class:** failure
 **Cost:** one review cycle; the command looked complete and wasn't.
-**Rule:** every state-changing command gets its counterpart event in the same slice.
-**Why:** a command without an event is invisible to anything downstream - impact analysis,
-event storming projections, and contract generation all read the event, not the command.
+**Rule:** every state-changing command states its outcome in the same slice: the event something
+uses, the concept it materializes, or the record it writes.
+**Why:** a command with no stated outcome reads as one that changes nothing - impact analysis cannot
+follow it, and a reader cannot tell what it is for. An event is one outcome, not the only one: add it
+when something uses the fact.
 ```
 
 Four fields, and the two that matter most are the ones people skip:

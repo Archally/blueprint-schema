@@ -1,0 +1,17 @@
+Licence notice for the files in this directory
+==============================================
+
+The .mjs files in this directory are the coverage-check tool of the Archally Blueprint Schema
+reference tooling, copied without modification. The public repository
+https://github.com/archally/blueprint-schema publishes the same tool as tools/coverage-check; the
+copy here can be newer than a given clone of that repository.
+
+They are licensed under the Functional Source License, Version 1.1, ALv2 Future License
+(FSL-1.1-ALv2). Copyright 2026 Adam Walkowski.
+
+The full licence text ships as LICENSE-FSL at the root of that repository; read it there before
+using these files. In short: free for any Permitted Purpose (internal use, non-commercial
+education and research, and professional services you provide to others), not for a Competing
+Use, and each version converts to the Apache License 2.0 two years after its release.
+
+package.json and this notice describe the copy and carry no code.

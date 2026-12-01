@@ -61,6 +61,7 @@ Available **skills** (load on demand):
 | `blueprint-validate` | Run the trio (validate → check → quality) and interpret / fix the output |
 | `schema-gotchas` | A shape trips you up - map-vs-list collections, `name` vs `statement`, ID banding. Read it when the validator rejects something you expected to work |
 | `learned-rules` | End of a session, or friction that cost you a validation round - record it, and send it upstream |
+| `release-scope` | Someone asks what a commit range changed - evidenced capability, test and build candidates from the model's `code_refs`, gaps, and release-note inputs to confirm. Carries its own zero-build tool; read-only on the model, so not modeling work |
 
 Per layer, when you are actually authoring one - reach for these rather than guessing at the shape:
 
@@ -87,7 +88,7 @@ The table shows the form you type inside the schema repository; from another pro
 | Tool | Run it (inside the schema repository) | What it does | Build? |
 |---|---|---|---|
 | **Validator** | `npm run validate -- <model> --schemas schema` | Schema + cross-reference validation - *is it legal?* See § The deterministic loop. | none (plain `.mjs`) |
-| **Semantic checker** | `npm run check -- <model> [--config <.blueprint-lint.yaml>]` | A rule engine that catches modeling issues schema validation *cannot*: orphan entities, commands with no `produces`, events misusing `produces`, untested rules, aggregate roots no command reaches, unanswered questions. Configurable via `.blueprint-lint.yaml`. | `npm run build` first |
+| **Semantic checker** | `npm run check -- <model> [--config <.blueprint-lint.yaml>]` | A rule engine that catches modeling issues schema validation *cannot*: orphan entities, commands that state no outcome, events misusing `produces`, events no reactor, publication, translation or rule uses, untested rules, aggregate roots no command reaches, unanswered questions. Configurable via `.blueprint-lint.yaml`. | `npm run build` first |
 | **Quality gate** | `npm run quality -- <model>` | Self-description coverage - *does it say anything?* Scores description/example/evidence coverage per entity type, separating **missing** from **filler** (prose that only restates the field name). Default run reports and never fails; `--strict` gates, `--since <ref>` gates only what you changed, `--json` emits a backfill worklist. Configurable via `.blueprint-quality.yaml`. | none (plain `.mjs`) |
 | **Next id** | `npm run next-id -- <PREFIX> --model <model> [--scope <ns>] [--band <a>-<b>] [--count <n>]` | Allocates the next free typed id. **Ids are global per prefix** - `CAT001` used anywhere makes it unavailable everywhere, and scoping (`customers.SVC006`) is a namespace *within* that rule, not an escape from it. Never guess an id; a reused one is valid YAML that silently merges two entities. | none (plain `.mjs`) |
 | **Entity query** | `npm run entity-query -- model.json --text "order" [--types Concept] [--tag core]` | **Search before you mint.** Finds what the model already describes, ranked by where the hit landed (`exact` → `id` → `name` → `tag` → `body`). Needs a built `model.json`. | none, but build the model first |
@@ -295,13 +296,210 @@ breaks).
 
 **Modeling implication - wire the next hop as you go.** A **finding** with no `risk_refs` /
 `decision_refs` / `migration` (CH06) is inert. A **critical goal** with no KPI (CH15) is unmeasured. A
-**decision** with no `motivation_refs` (CH01) has no rationale. A **command** with no `produces` (CH16)
-breaks the causal backbone. These are exactly the gaps the semantic checker flags - but catch them while
+**decision** with no `motivation_refs` (CH01) has no rationale. A **command** that states no outcome
+(`produces`, `materializes` or `side_effects.writes`, CH16) breaks the causal backbone. These are exactly the gaps the semantic checker flags - but catch them while
 authoring, not after.
 
 > These are *expected* paths, not mandatory fields (convention, not enforcement). A Phase-1 skeleton
 > legitimately leaves later hops open - just record the deferral rather than pretending the chain is
 > complete.
+
+---
+
+## A command states its outcome; an event is a fact something uses
+
+A command states its outcome through `produces`, `materializes` or `side_effects.writes`, and needs no
+event when `materializes` or `writes` already says what it changes. Model the outcome first:
+
+1. **What changed?** Creating, updating, deleting or archiving a concept goes in `materializes`. An
+   activity-log or audit record and a write to an external sink go in `side_effects.writes`, rather
+   than an event. A document handed on, or a fact other operations need, goes in `produces`.
+2. **Does the fact serve anyone?** An event states a business fact that something uses: an operation
+   reacts to it, a contract or a messaging exchange publishes it, a translation names it, or a
+   governed command decides it. Keep or add an event when one of these holds.
+3. **Is a rule deciding?** A command governed by a rule (`governed_by`, `preconditions`,
+   `postconditions` or a legacy rule clause) usually states its decision as an event it produces.
+
+The semantic checker reports three things, each a rule id with its default severity:
+
+| Rule | Severity | Fires on |
+|---|---|---|
+| `missing-causal-links` | warn | a command that states none of the three outcomes. Any nonempty `operations` list counts, a document included, while `mode` alone states nothing; `reads` alone state nothing either |
+| `governed-command-without-event` | info | a governed command whose `produces` names no event: review whether its decision is stated; the hint does not require an event |
+| `anemic-event-candidate` | info | an event with at least one producer, every producer a command with no rule governance, no operation reacting to it, not published, and no `translates` naming it or written on it |
+
+The candidate is a prompt to review the fact, never an instruction to delete it. One reaction is
+enough to make an event meaningful, whatever reacts (a command, a policy, a projection); an event with
+no producer is not a candidate; with several producers, one governed producer clears it; a
+translation in either direction clears it. How far an event reaches is derived, not declared:
+`published`, `internal`, or `unstated`, which means the model does not say rather than that the event
+stays inside. Never mark a candidate with a tag or a kind, never delete one automatically, and never
+add an event or a past-tense command only to silence a check. The quality gate judges the same
+contract: its metric `domain.command.produces` ("Command - stated outcome") counts a command as covered
+when it states any nonempty outcome through `produces`, `materializes` or `side_effects.writes`, once.
+An event is not required, so a command whose whole outcome is a materialization or a write is covered;
+an empty `materializes` or `side_effects.writes` list stays a gap.
+
+A complete example: an import, a guarded approval, an activity write and a delete with a projection.
+None of the three rules fires on it.
+
+#### `.blueprint/blueprint.yaml`
+
+```yaml
+version: "1.0.0"
+schemaVersion: "2.8.0"
+name: "Hiring"
+description: "Job architecture, offers, candidates and tags of a small recruiting tool."
+layout:
+  mode: slices
+  slices: [hiring]
+```
+
+#### `.blueprint/hiring/concepts.yaml`
+
+```yaml
+version: "1.0.0"
+
+concepts:
+  - id: CN001
+    name: "JobArchitecture"
+    description: "The job families and levels the organisation hires into."
+  - id: CN002
+    name: "Offer"
+    stereotype: aggregate-root
+    description: "An employment offer made to one candidate."
+  - id: CN003
+    name: "Tag"
+    description: "A label recruiters attach to candidates."
+  - id: CN004
+    name: "TagSearchIndex"
+    description: "The read model recruiters search candidates by tag in."
+```
+
+#### `.blueprint/hiring/rules.yaml`
+
+```yaml
+version: "1.0.0"
+
+validation:
+  - id: VR001
+    name: "An offer is approved only within the salary band of its job level"
+    description: "An offer above the band of its job level cannot be approved."
+    concepts: [CN002]
+    modality: obligatory
+    on_violation:
+      action: reject
+```
+
+#### `.blueprint/hiring/domain.yaml`
+
+```yaml
+name: hiring
+version: "1.0.0"
+
+operations:
+  importJobArchitecture:        # import: the materialization is the outcome, no event
+    id: CMD001
+    kind: command
+    dispatch: inprocess
+    name: "Import Job Architecture"
+    description: "Loads the job families and levels from the HR system."
+    materializes:
+      - concept: CN001
+        action: create
+
+  approveOffer:                 # guarded approval: the rule's decision is a fact others use
+    id: CMD002
+    kind: command
+    dispatch: inprocess
+    name: "Approve Offer"
+    description: "Approves an offer that lies within the salary band of its job level."
+    governed_by:
+      - rule: VR001
+    materializes:
+      - concept: CN002
+        action: update
+    produces:
+      operations: [EVT001]
+
+  offerApproved:
+    id: EVT001
+    kind: event
+    name: "Offer Approved"
+    description: "An offer was approved and can be sent to the candidate."
+
+  offerApprovedPublished:       # the published integration event names the domain event
+    id: EVT002
+    kind: event
+    name: "Offer Approved (published)"
+    description: "The approval as other contexts receive it."
+    translates: [EVT001]
+    exchange:
+      protocol: amqp
+      topic:
+        name: offer-approved
+
+  sendOfferLetter:
+    id: CMD003
+    kind: command
+    dispatch: inprocess
+    name: "Send Offer Letter"
+    description: "Sends the approved offer to the candidate."
+    reacts_to:
+      - operation: EVT002
+        policy: "Every approved offer reaches its candidate"
+    side_effects:
+      writes:
+        - target: offer-letter-outbox
+
+  updateCandidate:              # activity record: a write, not a CandidateActivityLogged event
+    id: CMD004
+    kind: command
+    dispatch: inprocess
+    name: "Update Candidate"
+    description: "Changes a candidate's contact details and records who changed them."
+    side_effects:
+      writes:
+        - target: candidate-activity-log
+
+  deleteTag:                    # delete: the materialization states it; the event serves a projection
+    id: CMD005
+    kind: command
+    dispatch: inprocess
+    name: "Delete Tag"
+    description: "Removes a tag recruiters no longer use."
+    materializes:
+      - concept: CN003
+        action: delete
+    produces:
+      operations: [EVT003]
+
+  tagDeleted:
+    id: EVT003
+    kind: event
+    name: "Tag Deleted"
+    description: "A tag was removed; search must stop offering it."
+
+  refreshTagSearch:             # the reactor that makes Tag Deleted meaningful without a rule
+    id: CMD006
+    kind: command
+    dispatch: inprocess
+    name: "Refresh Tag Search"
+    description: "Drops a deleted tag from the search read model."
+    reacts_to:
+      - operation: EVT003
+        policy: "Keep tag search in step with deleted tags"
+    materializes:
+      - concept: CN004
+        action: update
+```
+
+What fires when a shape breaks: add an unconsumed, unpublished `JobArchitectureImported` to the import
+and it is an anemic-event candidate; remove `produces` from `approveOffer` and only
+`governed-command-without-event` fires, since the materialization still states an outcome; remove
+every outcome as well and `missing-causal-links` warns; replace the activity write with an unconsumed
+`CandidateActivityLogged` and it is a candidate, and the write is the fix; remove `refreshTagSearch`
+and `Tag Deleted` becomes a candidate.
 
 ---
 
@@ -405,7 +603,7 @@ The validator will never tell you this - the quality gate will.
 | Model property | `description` + `example` |
 | Model schema | `description` + `purpose` + `represents[]` |
 | Event | `description` - **including the failure counterpart of a `one_of` pair** |
-| Command | `description` + `produces` + `exchange` |
+| Command | `description` + a stated outcome (`produces`, `materializes` or `side_effects.writes`) + `exchange` |
 | Concept, actor | `description` (an actor may use `summary`) |
 | Concept attribute | `description` + `example` |
 | Enum value / enum property | `description` - the semantics are the whole point |
@@ -440,6 +638,21 @@ filler - the gate will say so, and it is right.
 The most commonly missed item on this list is the **failure half of an event pair**. When you author
 `OrderPlaced` / `OrderRejected`, the happy path tends to get the prose and the failure counterpart gets
 a bare id. The failure path is the one a reader most needs explained.
+
+**A text is brief, and says what the thing is.** `summary` is one sentence of at most 240 characters;
+`description` at most 400; `rationale` and `context` at most 600. The details a long text carries go to the
+fields that hold them: examples to `examples`, reasons to `rationale`, limits to `scope`, what a screen does to
+`logic`, a code location to `code_refs`, a dated statement to an evidence item; a sentence that repeats another
+field is dropped. A flat markdown list only where a text names three or more parallel items with no field of
+their own; prose everywhere else. An id in prose is written in full, `Name (full.id)`, and only where no typed
+field already holds that link. The quality gate (`npm run quality -- <model>`) reports a text over its field's
+limit as an advisory: the score and the exit code do not change.
+
+**A model written for a client says how a fact is known, never how it was gathered or from whom.** An evidence
+item or a source names its kind (`code analysis`, `documentation analysis`, `interview`), the page or file, and the
+date: no tool, script or session that produced it, and no personal data (no person's name, e-mail or phone: write
+"Client comment on the Feature Map page ..."). Test data in examples (`example.com` addresses) is not personal
+data.
 
 ---
 

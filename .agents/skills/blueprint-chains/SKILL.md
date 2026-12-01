@@ -24,7 +24,7 @@ gap is half the value.
 
 **Tooling note.** No tool in the public repo "walks" a named chain for you. Treat this as **authoring
 discipline**; the **semantic checker** (`npm run check`) catches the most common breaks (orphan
-entities, commands with no `produces`, untested rules, unanswered questions). To inspect a chain by
+entities, commands that state no outcome, untested rules, unanswered questions). To inspect a chain by
 hand, grep the reference fields, or build `model.json` with the schema repository's model builder
 (`node "$SCHEMA_ROOT/tools/model-builder/dist/cli.js" "$MODEL_DIR" --output model.json`, after its
 `npm run build`) and follow the typed relations.
@@ -100,7 +100,7 @@ AS-IS improvement engine.
 ### CH07 - Leverage Map ★ · T
 **A leverage point bundles findings/risks/decisions and delegates delivery to work-items** - the "vital
 few" tier above CH06. It *references*, never duplicates.
-- Path: `leverage_point` -`leverage_finding`/`leverage_risk`/`leverage_decision`/`leverage_migration`→ targets; -`leverage_realized_by`→ `work_item`; -`leverage_advances_goal`→ `goal`; -`leverage_depends_on`→ `leverage_point`.
+- Path: `leverage_point` -`leverage_finding`/`leverage_risk`/`leverage_decision`→ targets; `migration` -`migration_serves_leverage`→ `leverage_point` (the migration's `leverage_refs`); -`leverage_realized_by`→ `work_item`; -`leverage_advances_goal`→ `goal`; -`leverage_depends_on`→ `leverage_point`.
 - Gap cue: an **accepted / in-progress leverage point with no `realized_by` work-item**.
 - Example: LP002 "make schema evolution safe" → {FN012, R004, D021} → WI014 → G001.
 
@@ -166,7 +166,9 @@ flows end-to-end: intent → ability → behavior.
 **Command produces event; command reacts_to event; operation materializes concept** - the behavioral
 spine of the domain.
 - Path: `command` -`produces`→ `event` ← `command` (via `reacts_to`, reverse); `operation` -`materializes`→ `concept`. Reactions form sagas / cycles across contexts.
-- Gap cue: a **command with no `produces` event** breaks the backbone.
+- Gap cue: a **command that states no outcome** - no `produces`, `materializes` or `side_effects.writes` -
+  breaks the backbone. A command whose outcome is a materialization or a write needs no event; keep an
+  event when something uses the fact (a reactor, a publication, a translation, a governed decision).
 - Example: CMD001 → EVT001 ← CMD002 → EVT002; CMD001 materializes CN001 "Order" (create).
 
 ### CH17 - Concept Web · T
@@ -188,7 +190,7 @@ ubiquitous-language web.
 ### CH20 - Evolution Chain · T
 **Migrations realize decisions, depend on prior migrations, and remediate findings** - the AS-IS → TO-BE
 structural fix behind findings/leverage.
-- Path: `migration` -`related_decisions`→ `decision`; `migration` -`depends_on`→ `migration`; `finding` -`migration`→ `migration`; `leverage_point` -`leverage_migration`→ `migration`.
+- Path: `migration` -`related_decisions`→ `decision`; `migration` -`depends_on`→ `migration`; `finding` -`migration`→ `migration`; `migration` -`migration_serves_leverage`→ `leverage_point`.
 - Gap cue: a **non-draft migration with no related decision**.
 - Example: MIG033 realizes D021, depends_on MIG030; FN012.migration = MIG033.
 
@@ -213,4 +215,4 @@ Teach and preserve the cross-family loops - they're where the SDLC actually turn
 
 **Wire the next hop as you author.** A finding with no risk/decision/migration is inert (CH06); a
 critical goal with no KPI is unmeasured (CH15); a decision with no motivation is unjustified (CH01); a
-command with no `produces` breaks the causal backbone (CH16). Catch these while modeling - not in review.
+command that states no outcome breaks the causal backbone (CH16). Catch these while modeling - not in review.

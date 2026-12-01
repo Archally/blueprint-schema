@@ -1,0 +1,10 @@
+{
+  "name": "release-scope-coverage-check",
+  "private": true,
+  "description": "Zero-build runtime of the release-scope skill: the coverage-check tool, copied unmodified.",
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "dependencies": {
+    "yaml": "^2.8.2"
+  }
+}

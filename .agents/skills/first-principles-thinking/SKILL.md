@@ -60,6 +60,7 @@ Use this skill before solving the problem, not after committing to a solution.
 - Prefer constraints over feature lists.
 - Prefer removing assumptions before adding complexity.
 - If two solutions seem equal, prefer the one with fewer hidden dependencies.
+- A category is a hypothesis. Before treating a group of items alike (all noise, all safe, all equivalent), open one instance of each sub-kind and check that the grouping holds; a classification another agent made is a claim to check before it frames a question to the owner (2026-11-19: 58 "derived-only" changes, 14 of them an event newly reaching another context).
 
 ## Output contract
 
