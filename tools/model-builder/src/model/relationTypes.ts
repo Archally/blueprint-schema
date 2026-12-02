@@ -222,6 +222,9 @@ export const RELATION_TYPE = {
   DecisionMotivatedByQuestion: 'decision_motivated_by_question',
   // decisions.schema: a recorded role in a decision, never approval evidence.
   DecisionParticipant: 'decision_participant',
+  // decisions.schema: a decision replaces an older one (links.supersedes, or the older decision's
+  // links.superseded_by); one edge per pair, newer -> older, with the end that stated it in data.provenance
+  DecisionSupersedes: 'decision_supersedes',
   // code_refs: entity references code file
   CodeRef: 'code_ref',
   // domain.schema: operation example validates test case (example.test_ref)
@@ -284,7 +287,7 @@ export const RELATION_TYPE = {
   // inquiry.affects.*_refs[], finding.affects.*_refs[] (operation, concept, story; bounded context and
   // service from v2.8.80; package from v2.8.84). One type per source, as `race_condition_affects`:
   // the target's own type says what was affected.
-  // A migration's three edges. All three are PREFIXED with the source type, for the reason the
+  // A migration's edges. All are PREFIXED with the source type, for the reason the
   // `ContextDependsOn` / `LeverageDependsOn` comments below give: a bare `depends_on` already names
   // the TOSCA infrastructure verb, and a declarative rule matching the string would match both.
   MigrationDependsOn: 'migration_depends_on',
@@ -294,6 +297,9 @@ export const RELATION_TYPE = {
   // The change stream a migration names in `change_stream_ref` (at most one). The stream's teams and
   // reach are derived from the migrations on the far end of these edges.
   MigrationInChangeStream: 'migration_in_change_stream',
+  // An inquiry whose answer a migration waits on (`inquiry_refs`). Drawn in each model state where the
+  // inquiry exists; distinct from `inquiry_affects`, which says an inquiry is about the migration.
+  MigrationWaitsOnInquiry: 'migration_waits_on_inquiry',
   // The bounded contexts and domains a migration changes: derived from its typed change targets,
   // or stated by hand in `reach` where the changes cannot show them. One edge per target, with
   // `data.provenance` saying `derived`, `declared` or `both`. Kept apart from `migration_affects`,
@@ -400,10 +406,11 @@ export const RELATION_TYPE = {
   // statement from the typed `TM###` reference `owned_by.team` carries. The two have separate
   // relation types so a consumer can tell a named team from a referenced one.
   ResourceOwnerTeam: 'resource_owner_team',
-  // The system a service is a component of: Service -> Party. Stated by position for a service
-  // nested under a party, by `system_ref` for a service under a root-declared context, or by the
-  // document's `system_ref` default (then `data.inherited`). Named for the field, as `owned_by` is,
-  // and distinct from it: `owned_by` says who owns the service, this says what it is part of.
+  // The system a service or logical database/broker resource belongs to: Service | InfraResource -> Party.
+  // Stated by position for a service nested under a party, by `system_ref` on a service or logical
+  // database/broker resource, or by the document's `system_ref` default (then `data.inherited`).
+  // Named for the field, as `owned_by` is, and distinct from it: `owned_by` says who owns it,
+  // this says what system it is part of.
   SystemRef: 'system_ref',
   // The systems a bounded context spans: Context -> Party, one edge per distinct system among the
   // context's services (plus the envelope party of a nested context). Derived, never authored: a
@@ -426,6 +433,17 @@ export const RELATION_TYPE = {
   // import a target and use it, and those are two edges of two types, never merged. Prefixed for
   // the reason given on `ServiceImports`.
   ServiceUses: 'service_uses',
+  // Runtime containment: Service -> Service, from `service.runs_in` (scalar or array of hosts).
+  // One edge per resolved host service supplying the module's runtime boundary in the selected
+  // model state. Distinct from `ServiceImports` (build inclusion) and `ServiceUses` (runtime
+  // dependency). Prefixed for the reason given on `ServiceImports`.
+  ServiceRunsIn: 'service_runs_in',
+  // Explicit container responsibility: Service -> Context, from `service.serves_context_refs[]`.
+  // One edge per resolved bounded context explicitly served by a standalone or hosting service.
+  ServiceServesContext: 'service_serves_context',
+  // Explicit container responsibility: InfraResource -> Context, from `resource.serves_context_refs[]`.
+  // One edge per resolved bounded context explicitly served by a logical database or broker resource.
+  ResourceServesContext: 'resource_serves_context',
   // v2.8.84: Package -> Party, from `package.vendor_ref`: the party that supplies the package.
   // PREFIXED with the source type, as `ServiceImports` is, so a filter on the string cannot match
   // another type's vendor or supplier edge.
@@ -504,6 +522,42 @@ export const RELATION_TYPE = {
   NestedIn: 'nested_in',
   // targets_scope: Environment → DeploymentScope (environment.target_scope.ref - promoted inline scope).
   TargetsScope: 'targets_scope',
+  // Telemetry routes (infrastructure `telemetry` section and `telemetry_roles`). Every name carries
+  // its family, so none collides with a TOSCA verb or a quality edge: a telemetry hop is not a
+  // `connects_to`, which says only that two resources are wired.
+  // TelemetryFlow → Service or InfraResource (flow.source): where the records come from.
+  TelemetrySource: 'telemetry_source',
+  // TelemetryFlow → InfraResource (flow.target): the collector or store that receives them.
+  TelemetryTarget: 'telemetry_target',
+  // TelemetryFlow → TelemetryStream (flow.stream_ref): the stream of the target the records land in.
+  TelemetryLandsIn: 'telemetry_lands_in',
+  // TelemetryFlow → TelemetryFlow (flow.fed_by[]): an outgoing collector flow to each input it
+  // carries onward. Only these stated pairs join two hops into a route.
+  TelemetryFedBy: 'telemetry_fed_by',
+  // TelemetryFlow → TelemetryFlow (flow.capture.overlap.flow_refs[]): flows that may carry the same records.
+  TelemetryOverlaps: 'telemetry_overlaps',
+  // TelemetryFlow → LogConvention (flow.convention_ref): the record shape on a log flow.
+  TelemetryConvention: 'telemetry_convention',
+  // TelemetryFlow → Package or Service (flow.instrumentation_refs[]): the library that creates or exports the records.
+  TelemetryInstrumentation: 'telemetry_instrumentation',
+  // TelemetryFlow → Metric (flow.carries[]): a named measurement the flow carries. An observability
+  // signal id (OBS###) in the same list names a part of the quality layer, not an entity, and builds no edge.
+  TelemetryCarries: 'telemetry_carries',
+  // TelemetryFlow → Environment (flow.environment_refs[]): an environment the hop exists in.
+  TelemetryInEnvironment: 'telemetry_in_environment',
+  // TelemetryStream → InfraResource: the store whose `telemetry_roles.store.streams` declares it.
+  TelemetryStreamInStore: 'telemetry_stream_in_store',
+  // InfraResource → InfraResource or TelemetryStream (telemetry_roles.viewer.queries[]): a viewer
+  // reads a store, or named streams of it. Reading is not a data flow.
+  ViewerQueries: 'viewer_queries',
+  // TelemetryViewpoint → InfraResource (viewpoint.viewer_refs[]): a viewer the viewpoint is displayed in.
+  ViewpointViewer: 'viewpoint_viewer',
+  // TelemetryViewpoint → Actor (viewpoint.concerns[].actor_refs[]): an actor who holds one of its concerns.
+  ViewpointActor: 'viewpoint_actor',
+  // TelemetryViewpoint → Metric, SLO or KPI (viewpoint.indicator_refs[]): an indicator it shows.
+  ViewpointIndicator: 'viewpoint_indicator',
+  // LogConvention → LogConvention (convention.supersedes): the earlier version this one replaces.
+  LogConventionSupersedes: 'log_convention_supersedes',
   // arch.schema (2.8.2): arch Service → Environment, from `service.servers[].environment` where the
   // server names the environment by its typed id. A NAME builds no edge, because a name is not a
   // reference and resolves to nothing; the semantic rule `environment-named-not-declared` is what

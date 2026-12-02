@@ -120,11 +120,15 @@ export function entriesOf(collection) {
  * @param {string} left @param {string} right
  */
 function compareVersions(left, right) {
-  const leftParts = String(left).split('.').map(Number);
-  const rightParts = String(right).split('.').map(Number);
+  const leftParts = left.split('.');
+  const rightParts = right.split('.');
   for (let index = 0; index < Math.max(leftParts.length, rightParts.length); index++) {
-    const difference = (leftParts[index] ?? 0) - (rightParts[index] ?? 0);
-    if (difference !== 0) return difference;
+    const leftPart = leftParts[index] ?? '0';
+    const rightPart = rightParts[index] ?? '0';
+    if (!/^\d+$/.test(leftPart) || !/^\d+$/.test(rightPart)) return Number.NaN;
+    const difference = BigInt(leftPart) - BigInt(rightPart);
+    if (difference < 0n) return -1;
+    if (difference > 0n) return 1;
   }
   return 0;
 }

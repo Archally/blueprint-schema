@@ -24,6 +24,11 @@ export interface ReferenceFindings {
   /** Advisory declarations whose known slice prefix disagrees with their written file. */
   idSliceWarnings: Array<{ file: string; message: string }>;
   goalRelations: { errors: Array<{ file: string; path: string; message: string }>; warnings: Array<{ file: string; path: string; message: string }> };
+  /** Replacements stated only on the older decision, self-links and mutual replacements; all warnings. */
+  decisionSupersession: { warnings: Array<{ file: string; message: string }> };
+  /** Invalid runtime containment, standalone runtime, and served-context declarations on services and resources, plus advisories. */
+  conceptCardinality: Array<{ file: string; rule: string; message: string }>;
+  serviceRunsIn: { errors: Array<{ file: string; message: string }>; warnings: Array<{ file: string; message: string }> };
   /**
    * `suggestions` are the declared ids that differ from `value` only by a prefix (the shared
    * did-you-mean rule): a hint for the refusal, never a resolution. Empty when there is none.
@@ -38,6 +43,10 @@ export interface ReferenceFindings {
   envelopeConflicts: Array<{ service: string; declared: string; envelope: string; loc: string; file: string }>;
   /** An id spelled with a band this schema line still accepts and no longer wants, once per declaration. */
   retiredBands: Array<{ id: string; band: RetiredBand; rebanded: string; loc: string; file: string }>;
+  /** A migration carried out while an inquiry it waits on is still open, investigating or deferred. */
+  migrationInquiries: { warnings: Array<{ file: string; message: string }> };
+  /** A property change whose `entity_type` names a kind of another definition than its target's id form. */
+  migrationKindConflicts: { errors: Array<{ file: string; message: string }> };
 }
 
 /** What a schema line says about the space some nested ids are unique in. */

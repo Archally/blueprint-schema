@@ -1,0 +1,116 @@
+# Synthetic shop platform: environments and resources, with the roles each plays for telemetry.
+version: "1.0.0"
+schemaVersion: "2.8.0"
+name: Shop platform
+
+environments:
+  - { id: ENV001, name: production, env_class: production, substrate: cloud, provider: azure }
+  - { id: ENV002, name: staging, env_class: staging, substrate: cloud, provider: azure }
+
+resources:
+  - id: IR101
+    kind: collector
+    name: Node log agent
+    summary: OpenTelemetry Collector on every node, reading container output files
+    hosting_model: container
+    implementation: to-be
+    telemetry_roles:
+      collector: { placement: agent }
+
+  - id: IR102
+    kind: collector
+    name: Telemetry gateway
+    summary: Shared OpenTelemetry Collector that receives OTLP from applications and agents
+    hosting_model: container
+    implementation: to-be
+    telemetry_roles:
+      collector: { placement: gateway }
+
+  - id: IR103
+    kind: database
+    name: Loki
+    hosting_model: container
+    implementation: to-be
+    telemetry_roles:
+      store:
+        retention: { basis: unknown }
+        streams:
+          - id: TSM001
+            name: Application logs
+            signal: logs
+            selector: "tenant shop"
+            volume: [ { unit: GB/day, basis: unknown } ]
+
+  - id: IR104
+    kind: database
+    name: Prometheus
+    hosting_model: container
+    implementation: to-be
+    telemetry_roles:
+      store:
+        streams:
+          - id: TSM002
+            name: Service metrics
+            signal: metrics
+            retention: { period: 15d, basis: product-default }
+
+  - id: IR105
+    kind: database
+    name: Tempo
+    hosting_model: container
+    implementation: to-be
+    telemetry_roles:
+      store:
+        streams:
+          - { id: TSM003, name: Traces, signal: traces }
+
+  - id: IR106
+    kind: dashboard
+    name: Grafana
+    hosting_model: container
+    implementation: to-be
+    telemetry_roles:
+      viewer:
+        queries:
+          - { store_ref: IR103 }
+          - { store_ref: IR104 }
+          - { store_ref: IR105 }
+
+  - id: IR107
+    kind: database
+    name: Shop Log Analytics
+    hosting_model: managed-service
+    platform: { name: azure, type: log-analytics }
+    implementation: to-be
+    environments:
+      ENV001: { resource_name: law-shop-prod }
+    telemetry_roles:
+      store:
+        retention: { period: 30d, basis: configured }
+        streams:
+          - id: TSM004
+            name: OTLP logs
+            signal: logs
+            volume:
+              - { value: 2, unit: GB/day, statistic: average, window: 7d, bytes: billable, basis: estimated, measured_on: "2026-11-27" }
+          - { id: TSM005, name: OTLP traces, signal: traces }
+
+  - id: IR108
+    kind: service
+    name: Application Insights
+    hosting_model: managed-service
+    platform: { name: azure, type: application-insights }
+    implementation: to-be
+    telemetry_roles:
+      viewer:
+        queries:
+          - { store_ref: IR107, stream_refs: [TSM004, TSM005] }
+
+  - id: IR110
+    kind: database
+    name: Orders database
+    hosting_model: managed-service
+    implementation: to-be
+    observability:
+      logs_to: ["Shop Log Analytics"]
+      metrics_to: ["platform metrics"]

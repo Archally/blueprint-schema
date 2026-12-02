@@ -1,0 +1,30 @@
+engineVersion: "0.1"
+rules:
+  - id: message-missing-payload
+    severity: warn
+    description: >-
+      A message whose correlation ID points into a payload the model does not describe. The rule
+      reads operations that declare no `payload.schema` and that a generated AsyncAPI document
+      carries as a message: a contract names the operation under `asyncapi.send` or
+      `asyncapi.receive` by its id or by the `domain:key` form derived from its name, and the
+      operation's selected asynchronous exchange resolves a channel address (a receiving contract's
+      queue subscription, else the topic name, the queue name or the named channel). It applies the
+      message traits that message carries, in order: the bounded context's `message_traits`, the
+      traits of the channel the exchange names, a queue subscription's traits on the receiving side,
+      and the operation's own `message_traits`. A background job (`x-hangfire`) reads no queue
+      subscription. When the last
+      `correlationId` among them has a `location` of `$message.payload` or `$message.payload#/...`,
+      the message depends on a body the model leaves out. Define the operation's `payload.schema`.
+      A message with no such evidence may legitimately carry no body, so a topic, a queue, a
+      success response or a header model alone does not trigger the rule. An operation that
+      `exchange-missing-payload` reports under its default trigger is left to that rule, a payload
+      reference that resolves to no model to `payload-schema-unresolved`, and a payload model without
+      an example to `message-payload-without-example`. Each operation is reported once, however many
+      documents or sides show its message. Override per-project via .blueprint-lint.yaml.
+    find:
+      entity_type: Operation
+    check:
+      custom:
+        module: ./message-missing-payload.mjs
+        export: messageMissingPayload
+    message: 'Message "{displayId}" ({name|''unnamed''}) has a correlation ID at "{location}" in a payload the model does not describe - define `payload.schema` for the operation.'

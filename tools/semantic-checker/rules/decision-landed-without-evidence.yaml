@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: decision-landed-without-evidence
+    severity: info
+    description: Reports landed decisions whose evidence list is empty or absent.
+    find:
+      entity_type: Decision
+    filter:
+      field_in:
+        data.status: [landed]
+    check:
+      any_non_empty:
+        - data.evidence
+    message: 'Decision "{displayId}" ({name|''unnamed''}) is landed. Add evidence. For a decision found in code, use evidence kind codebase-analysis.'

@@ -18,6 +18,11 @@ const LAYER = SCHEMA_TYPE_TO_LAYER['infrastructure']!;
  *                                                env-name keys, not entities)
  *   bindings[]      → Binding (BND###)         — (type × environment) → module
  *   topology.tiers[]→ DeploymentTier           — grouping VIEW (same type as v2.6)
+ *   telemetry.flows[]           → TelemetryFlow (TFL###)      — one hop of one signal
+ *   telemetry.log_conventions[] → LogConvention (LGC###)      — one version of a record contract
+ *   telemetry.viewpoints[]      → TelemetryViewpoint (VPT###) — what a dashboard is for
+ *   resources[].telemetry_roles.store.streams[] → TelemetryStream (TSM###), with `_store` naming
+ *                                                the declaring resource's id
  *
  * Tiers carry `_tier_services` (legacy free-string list), `_tier_resource_refs` (typed IR###
  * list), and `_resource_displayids` on `data` so the relation extractor can resolve
@@ -110,6 +115,54 @@ export function extractInfrastructure(doc: ParsedBlueprintDocument): Entity[] {
     }
   }
 
+  // --- telemetry_roles.store.streams[] → TelemetryStream, each tied to the store that declares it ---
+  if (Array.isArray(resources)) {
+    for (const resource of resources) {
+      const store = (resource.telemetry_roles as Record<string, unknown> | undefined)?.store as
+        Record<string, unknown> | undefined;
+      const streams = store?.streams as Array<Record<string, unknown>> | undefined;
+      if (!Array.isArray(streams)) continue;
+      for (const stream of streams) {
+        const streamId = stream?.id as string | undefined;
+        if (!streamId) continue;
+        entities.push({
+          id: makeInternalId(doc.scope, doc.filePath, streamId),
+          displayId: streamId,
+          type: ENTITY_TYPE.TelemetryStream,
+          layer: LAYER,
+          fileOrigin: doc.filePath,
+          summary: (stream.name as string) ?? undefined,
+          data: { ...stream, _store: resource.id },
+        });
+      }
+    }
+  }
+
+  // --- telemetry.flows[] / log_conventions[] / viewpoints[] ---
+  const telemetry = data.telemetry as Record<string, unknown> | undefined;
+  const telemetryLists: Array<[string, string, (entry: Record<string, unknown>) => string | undefined]> = [
+    ['flows', ENTITY_TYPE.TelemetryFlow, flowSummary],
+    ['log_conventions', ENTITY_TYPE.LogConvention, (entry) => conventionSummary(entry)],
+    ['viewpoints', ENTITY_TYPE.TelemetryViewpoint, (entry) => (entry.name as string) ?? undefined],
+  ];
+  for (const [key, type, summaryOf] of telemetryLists) {
+    const list = telemetry?.[key] as Array<Record<string, unknown>> | undefined;
+    if (!Array.isArray(list)) continue;
+    for (const entry of list) {
+      const entryId = entry?.id as string | undefined;
+      if (!entryId) continue;
+      entities.push({
+        id: makeInternalId(doc.scope, doc.filePath, entryId),
+        displayId: entryId,
+        type,
+        layer: LAYER,
+        fileOrigin: doc.filePath,
+        summary: summaryOf(entry),
+        data: { ...entry },
+      });
+    }
+  }
+
   // --- topology.tiers[] → DeploymentTier ---
   const topology = data.topology as Record<string, unknown> | undefined;
   const tiers = topology?.tiers as Array<Record<string, unknown>> | undefined;
@@ -140,4 +193,23 @@ export function extractInfrastructure(doc: ParsedBlueprintDocument): Entity[] {
   }
 
   return entities;
+}
+
+/** A flow has no name, so its listing line says what it carries and between which ends. */
+function flowSummary(flow: Record<string, unknown>): string | undefined {
+  const signal = flow.signal as string | undefined;
+  const source = flow.source as string | undefined;
+  const target = flow.target as string | undefined;
+  if (!signal || !source || !target) {
+    return (flow.description as string) ?? undefined;
+  }
+  return `${signal} from ${source} to ${target}`;
+}
+
+/** A convention's versions share a name, so the listing line carries the version too. */
+function conventionSummary(convention: Record<string, unknown>): string | undefined {
+  const name = convention.name as string | undefined;
+  if (!name) return undefined;
+  const version = convention.version;
+  return version === undefined || version === null ? name : `${name} v${String(version)}`;
 }

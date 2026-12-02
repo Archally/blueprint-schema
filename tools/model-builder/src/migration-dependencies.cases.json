@@ -1,0 +1,14 @@
+{
+  "about": "Inputs every reader of a migration's predecessors must read alike: the model builder (migrationDependencies) and the tracked CLI (cli-shared explicitDependencyIds). Each case gives a migration record and the predecessor ids, in order.",
+  "cases": [
+    { "name": "dependencies in their order", "record": { "dependencies": [{ "migration": "MIG003" }, { "migration": "MIG001", "reason": "First." }] }, "predecessors": ["MIG003", "MIG001"] },
+    { "name": "depends_on alone", "record": { "depends_on": ["MIG001", "MIG002"] }, "predecessors": ["MIG001", "MIG002"] },
+    { "name": "dependencies first, then what only depends_on names", "record": { "dependencies": [{ "migration": "MIG003" }, { "migration": "MIG001" }], "depends_on": ["MIG001", "MIG002"] }, "predecessors": ["MIG003", "MIG001", "MIG002"] },
+    { "name": "a predecessor named twice is read once", "record": { "dependencies": [{ "migration": "MIG001" }, { "migration": "MIG001", "reason": "Again." }], "depends_on": ["MIG001"] }, "predecessors": ["MIG001"] },
+    { "name": "a numeric id YAML read from an unquoted id is kept as its text", "record": { "dependencies": [{ "migration": 7 }], "depends_on": [8, "MIG009"] }, "predecessors": ["7", "8", "MIG009"] },
+    { "name": "items that name no migration are skipped", "record": { "dependencies": [{ "migration": "" }, { "reason": "No id." }, "MIG001", null, { "migration": "MIG002" }], "depends_on": ["", null, true] }, "predecessors": ["MIG002"] },
+    { "name": "a reason alone adds no predecessor", "record": { "depends_on_reasons": [{ "migration": "MIG001", "reason": "Not listed." }] }, "predecessors": [] },
+    { "name": "lists that are not lists name nothing", "record": { "dependencies": "MIG001", "depends_on": "MIG002" }, "predecessors": [] },
+    { "name": "a record with neither field", "record": { "id": "MIG001" }, "predecessors": [] }
+  ]
+}

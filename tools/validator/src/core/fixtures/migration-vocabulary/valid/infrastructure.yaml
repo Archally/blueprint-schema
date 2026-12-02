@@ -1,0 +1,50 @@
+version: 1.0.0
+name: Shop runtime
+description: "Generic example of a hosting change planned through migrations."
+environments:
+  - id: ENV001
+    name: production
+    env_class: production
+    substrate: on-prem
+    target_scope: { ref: DSC001 }
+  - id: ENV002
+    name: staging
+    env_class: staging
+    substrate: on-prem
+    target_scope: { ref: DSC001 }
+deployment_scopes:
+  - id: DSC001
+    name: Main datacenter
+    kind: datacenter
+    substrate: on-prem
+  - id: DSC002
+    name: Web host pool
+    kind: host_pool
+    parent: DSC001
+resources:
+  - id: IR010
+    kind: host-pool
+    name: Web host pool
+    hosting_model: vm
+    scope_ref: DSC002
+  - id: IR011
+    kind: api
+    name: Catalog API
+    hosting_model: vm
+    scope_ref: DSC002
+    relations:
+      - { type: hosted_on, target: IR010 }
+  - id: IR012
+    kind: api
+    name: Search API
+    hosting_model: vm
+    scope_ref: DSC002
+    relations:
+      - { type: hosted_on, target: IR010 }
+  - id: IR013
+    kind: api
+    name: Notifications API
+    hosting_model: vm
+    scope_ref: DSC002
+    relations:
+      - { type: hosted_on, target: IR010 }

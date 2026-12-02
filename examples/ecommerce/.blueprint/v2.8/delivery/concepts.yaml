@@ -26,6 +26,7 @@ concepts:
     provenance:
       discovery_stage: hypothesis
       certainty: speculative
+    description: "One parcel for a confirmed order, tracked from preparation through dispatch to delivery. Its record says what was packed and which carrier took it."
 
 actors:
   - id: delivery.ACT001

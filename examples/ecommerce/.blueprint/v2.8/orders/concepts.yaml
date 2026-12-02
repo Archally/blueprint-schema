@@ -66,6 +66,7 @@ concepts:
       - orders.TR005
       - orders.TR006
       - orders.TR007
+    description: "A customer's request to buy one or more order lines, with shipping and payment intent. The order records the customer ID, the total amount, and its current status."
   - id: orders.CN002
     code_refs:
       - path: services/orders-service/src/orders/OrderItem.ts
@@ -89,3 +90,4 @@ concepts:
         id: CAT007
         description: "Price per unit"
         example: "149.99"
+    description: "One product line in an order, identified by SKU and recorded with the quantity and unit price."

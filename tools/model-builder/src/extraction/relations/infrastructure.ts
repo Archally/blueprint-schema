@@ -35,6 +35,21 @@ import { RELATION_TYPE } from '../../model/relationTypes.js';
  *                                                          placement; a resource can be both, SD2/SD4)
  *   DeploymentScope--nested_in-->           DeploymentScope(scope.parent — subscription→resource-group)
  *   Environment   --targets_scope-->        DeploymentScope(environment.target_scope.ref, promoted inline)
+ *   TelemetryFlow --telemetry_source-->     Service | InfraResource (flow.source)
+ *   TelemetryFlow --telemetry_target-->     InfraResource (flow.target)
+ *   TelemetryFlow --telemetry_lands_in-->   TelemetryStream (flow.stream_ref)
+ *   TelemetryFlow --telemetry_fed_by-->     TelemetryFlow (flow.fed_by[]: outgoing hop to each input)
+ *   TelemetryFlow --telemetry_overlaps-->   TelemetryFlow (flow.capture.overlap.flow_refs[])
+ *   TelemetryFlow --telemetry_convention--> LogConvention (flow.convention_ref)
+ *   TelemetryFlow --telemetry_instrumentation--> Package | Service (flow.instrumentation_refs[])
+ *   TelemetryFlow --telemetry_carries-->    Metric (flow.carries[]; an OBS### id builds no edge)
+ *   TelemetryFlow --telemetry_in_environment--> Environment (flow.environment_refs[])
+ *   TelemetryStream --telemetry_stream_in_store--> InfraResource (the store that declares it)
+ *   InfraResource --viewer_queries-->       InfraResource | TelemetryStream (telemetry_roles.viewer.queries[])
+ *   TelemetryViewpoint --viewpoint_viewer--> InfraResource (viewpoint.viewer_refs[])
+ *   TelemetryViewpoint --viewpoint_actor-->  Actor (viewpoint.concerns[].actor_refs[])
+ *   TelemetryViewpoint --viewpoint_indicator--> Metric | SLO | KPI (viewpoint.indicator_refs[])
+ *   LogConvention --log_convention_supersedes--> LogConvention (convention.supersedes)
  *
  * `hosted_on` (InfraResource→InfraResource) is the canonical PLACEMENT edge; `contains`
  * (DeploymentTier→InfraResource) is a grouping VIEW — distinct types, so a resource that is
@@ -96,10 +111,16 @@ function resolveByRef(index: EntitiesById, ref: string): Entity | undefined {
   return index.resolve(ref);
 }
 
+/** The non-empty strings of a list field; anything else reads as no list. */
+function strings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item !== '') : [];
+}
+
 export function extractInfrastructureRelations(entities: Entity[]): Relation[] {
   const relations: Relation[] = [];
 
   const teamByDisplayId = new EntitiesById();
+  const contextByDeclaredId = new EntitiesById();
   const serviceByDisplayId = new EntitiesById();
   const infraByDisplayId = new EntitiesById();
   const routingTargets = new EntitiesById();
@@ -107,17 +128,57 @@ export function extractInfrastructureRelations(entities: Entity[]): Relation[] {
   const resourceTypeByDisplayId = new EntitiesById();
   const scopeByDisplayId = new EntitiesById();
   const infraByFileAndDisplayId = new Map<string, Map<string, Entity>>();
+  const flowByDisplayId = new EntitiesById();
+  const streamByDisplayId = new EntitiesById();
+  const conventionByDisplayId = new EntitiesById();
+  const telemetrySources = new EntitiesById();
+  const instrumentationTargets = new EntitiesById();
+  const actorByDisplayId = new EntitiesById();
+  const metricByDisplayId = new EntitiesById();
+  const indicatorTargets = new EntitiesById();
 
   for (const e of entities) {
     switch (e.type) {
       case ENTITY_TYPE.Team:
         teamByDisplayId.add(e);
         break;
+      case ENTITY_TYPE.Context:
+        if (typeof e.data?.id === 'string') {
+          if (e.data.id.length > 0) {
+            contextByDeclaredId.add(e, e.data.id);
+          }
+        }
+        break;
       case ENTITY_TYPE.Service:
         serviceByDisplayId.add(e);
         if (typeof e.data?.id === 'string') {
           routingTargets.add(e, e.data.id);
+          telemetrySources.add(e, e.data.id);
+          instrumentationTargets.add(e, e.data.id);
         }
+        break;
+      case ENTITY_TYPE.Package:
+        instrumentationTargets.add(e);
+        break;
+      case ENTITY_TYPE.Actor:
+        actorByDisplayId.add(e);
+        break;
+      case ENTITY_TYPE.Metric:
+        metricByDisplayId.add(e);
+        indicatorTargets.add(e);
+        break;
+      case ENTITY_TYPE.SLO:
+      case ENTITY_TYPE.KPI:
+        indicatorTargets.add(e);
+        break;
+      case ENTITY_TYPE.TelemetryFlow:
+        flowByDisplayId.add(e);
+        break;
+      case ENTITY_TYPE.TelemetryStream:
+        streamByDisplayId.add(e);
+        break;
+      case ENTITY_TYPE.LogConvention:
+        conventionByDisplayId.add(e);
         break;
       case ENTITY_TYPE.Environment:
         envByDisplayId.add(e);
@@ -131,6 +192,7 @@ export function extractInfrastructureRelations(entities: Entity[]): Relation[] {
       case ENTITY_TYPE.InfraResource: {
         infraByDisplayId.add(e);
         routingTargets.add(e);
+        telemetrySources.add(e);
         const file = e.fileOrigin ?? '';
         if (!infraByFileAndDisplayId.has(file)) infraByFileAndDisplayId.set(file, new Map());
         infraByFileAndDisplayId.get(file)!.set(e.displayId, e);
@@ -194,6 +256,122 @@ export function extractInfrastructureRelations(entities: Entity[]): Relation[] {
       if (scopeRef) {
         const scope = resolveByRef(scopeByDisplayId, scopeRef);
         if (scope) push(e, RELATION_TYPE.GroupedIn, scope);
+      }
+
+      // serves_context_refs[] -> Context (explicit container responsibility, with witness)
+      const servesContextRefs = data.serves_context_refs;
+      if (Array.isArray(servesContextRefs)) {
+        for (const ref of servesContextRefs) {
+          if (typeof ref !== 'string') {
+            continue;
+          }
+          if (ref.length === 0) {
+            continue;
+          }
+          const ctx = resolveByRef(contextByDeclaredId, ref);
+          if (!ctx) {
+            continue;
+          }
+          const id = `${e.id}--${RELATION_TYPE.ResourceServesContext}--${ctx.id}`;
+          if (emitted.has(id)) {
+            continue;
+          }
+          emitted.add(id);
+          const selector = `serves_context_refs[target=${encodeURIComponent(ref)}]`;
+          relations.push({
+            id,
+            source_entity_id: e.id,
+            target_entity_id: ctx.id,
+            type: RELATION_TYPE.ResourceServesContext,
+            origin_ref: declarationOrigin(e, selector),
+            data: {
+              declaration_sources: servesContextRefs.flatMap((target, occurrence) => target === ref
+                ? [linkWitness(e, `${selector}[occurrence=${occurrence}]`, {})]
+                : []),
+            },
+          });
+        }
+      }
+
+      // telemetry_roles.viewer.queries[] → the store, or the named streams of it
+      const viewer = (data.telemetry_roles as Record<string, unknown> | undefined)?.viewer as
+        Record<string, unknown> | undefined;
+      const queries = viewer?.queries as Array<Record<string, unknown>> | undefined;
+      if (Array.isArray(queries)) {
+        for (const query of queries) {
+          const storeRef = query?.store_ref;
+          if (typeof storeRef === 'string') {
+            const store = resolveByRef(infraByDisplayId, storeRef);
+            if (store) push(e, RELATION_TYPE.ViewerQueries, store);
+          }
+          for (const streamRef of strings(query?.stream_refs)) {
+            const stream = resolveByRef(streamByDisplayId, streamRef);
+            if (stream) push(e, RELATION_TYPE.ViewerQueries, stream);
+          }
+        }
+      }
+    }
+
+    if (e.type === ENTITY_TYPE.TelemetryStream) {
+      const storeRef = data._store;
+      if (typeof storeRef === 'string') {
+        const store = resolveByRef(infraByDisplayId, storeRef);
+        if (store) push(e, RELATION_TYPE.TelemetryStreamInStore, store);
+      }
+    }
+
+    if (e.type === ENTITY_TYPE.TelemetryFlow) {
+      const single: Array<[unknown, EntitiesById, string]> = [
+        [data.source, telemetrySources, RELATION_TYPE.TelemetrySource],
+        [data.target, infraByDisplayId, RELATION_TYPE.TelemetryTarget],
+        [data.stream_ref, streamByDisplayId, RELATION_TYPE.TelemetryLandsIn],
+        [data.convention_ref, conventionByDisplayId, RELATION_TYPE.TelemetryConvention],
+      ];
+      for (const [ref, index, type] of single) {
+        if (typeof ref !== 'string') continue;
+        const target = resolveByRef(index, ref);
+        if (target) push(e, type, target, localEvidence(data));
+      }
+      const capture = data.capture as Record<string, unknown> | undefined;
+      const overlap = capture?.overlap as Record<string, unknown> | undefined;
+      const lists: Array<[unknown, EntitiesById, string]> = [
+        [data.fed_by, flowByDisplayId, RELATION_TYPE.TelemetryFedBy],
+        [overlap?.flow_refs, flowByDisplayId, RELATION_TYPE.TelemetryOverlaps],
+        [data.instrumentation_refs, instrumentationTargets, RELATION_TYPE.TelemetryInstrumentation],
+        [data.carries, metricByDisplayId, RELATION_TYPE.TelemetryCarries],
+        [data.environment_refs, envByDisplayId, RELATION_TYPE.TelemetryInEnvironment],
+      ];
+      for (const [refs, index, type] of lists) {
+        for (const ref of strings(refs)) {
+          const target = resolveByRef(index, ref);
+          if (target) push(e, type, target);
+        }
+      }
+    }
+
+    if (e.type === ENTITY_TYPE.TelemetryViewpoint) {
+      for (const ref of strings(data.viewer_refs)) {
+        const viewer = resolveByRef(infraByDisplayId, ref);
+        if (viewer) push(e, RELATION_TYPE.ViewpointViewer, viewer);
+      }
+      const concerns = data.concerns as Array<Record<string, unknown>> | undefined;
+      for (const concern of Array.isArray(concerns) ? concerns : []) {
+        for (const ref of strings(concern?.actor_refs)) {
+          const actor = resolveByRef(actorByDisplayId, ref);
+          if (actor) push(e, RELATION_TYPE.ViewpointActor, actor);
+        }
+      }
+      for (const ref of strings(data.indicator_refs)) {
+        const indicator = resolveByRef(indicatorTargets, ref);
+        if (indicator) push(e, RELATION_TYPE.ViewpointIndicator, indicator);
+      }
+    }
+
+    if (e.type === ENTITY_TYPE.LogConvention) {
+      const supersedes = data.supersedes;
+      if (typeof supersedes === 'string') {
+        const earlier = resolveByRef(conventionByDisplayId, supersedes);
+        if (earlier) push(e, RELATION_TYPE.LogConventionSupersedes, earlier);
       }
     }
 

@@ -216,7 +216,9 @@ export function extractStory(doc: ParsedBlueprintDocument, line: ServedSchemaLin
         // so downstream consumers (e.g., Mermaid flowchart generator) can access
         // activity boundaries, path_type, triggered_by, next_activities and the lanes.
         // Kept as `unknown` here; downstream parses against story.schema.yaml shape.
-        activities: order?.activities,
+        // A process that states an empty list and no plural starts derives no order, and keeps the
+        // list it states, so a migration can name that empty list as the old value it replaces.
+        activities: order?.activities ?? (Array.isArray(s.activities) ? s.activities : undefined),
         // Where the process starts and which activity reaches each end state, by the conventions
         // `deriveProcessOrder` states; derived on the v2.8 line only, so absent before it.
         ...(order?.start ? { _start: order.start } : {}),

@@ -1,7 +1,85 @@
 import type { Entity, Relation } from '../../model/types.js';
 import { ENTITY_TYPE } from '../../model/entityTypes.js';
 import { RELATION_TYPE } from '../../model/relationTypes.js';
+import { compareInverseBounds, containmentIsQualified, interpretConceptMultiplicity } from '../../conceptMultiplicity.js';
 import { entityDomain, resolveOrPlaceholder } from './resolver.js';
+
+function occurrenceOf(entity: Entity, path: string, declaration: Record<string, unknown>) {
+  const { predicate, cardinality, subject_cardinality } = declaration;
+  const origin = {
+    ...(entity.fileOrigin !== undefined ? { file: entity.fileOrigin } : {}),
+    declaration_id: entity.displayId,
+    path,
+  };
+  return {
+    origin,
+    predicate,
+    ...(cardinality != null ? { cardinality } : {}),
+    ...(subject_cardinality != null ? { subject_cardinality } : {}),
+    multiplicity: interpretConceptMultiplicity(cardinality, subject_cardinality),
+  };
+}
+
+type ConceptOccurrence = ReturnType<typeof occurrenceOf> & {
+  inverse?: ReturnType<typeof occurrenceOf>['origin'];
+  effectiveBounds?: Pick<ReturnType<typeof interpretConceptMultiplicity>, 'source' | 'target'>;
+};
+
+interface ContainmentCandidate {
+  source: string;
+  target: string;
+  qualified: boolean;
+  occurrence: ConceptOccurrence;
+}
+
+function canCombine(candidate: ContainmentCandidate): boolean {
+  const { multiplicity } = candidate.occurrence;
+  return !candidate.qualified
+    && !multiplicity.unsupportedCardinality
+    && !multiplicity.unsupportedSubject
+    && !multiplicity.contradictorySubject;
+}
+
+function combineContainment(candidates: Map<string, ContainmentCandidate[]>): void {
+  for (const rows of candidates.values()) {
+    if (rows.length !== 2) {
+      continue;
+    }
+    const contains = rows.find(({ occurrence }) => occurrence.predicate === 'contains');
+    const partOf = rows.find(({ occurrence }) => occurrence.predicate === 'part-of');
+    if (
+      !contains
+      || !partOf
+      || contains.source !== partOf.target
+      || !canCombine(contains)
+      || !canCombine(partOf)
+    ) {
+      continue;
+    }
+    const { source, target, sourceDisagrees, targetDisagrees } = compareInverseBounds(
+      contains.occurrence.multiplicity, partOf.occurrence.multiplicity,
+    );
+    if (
+      sourceDisagrees
+      || targetDisagrees
+    ) {
+      continue;
+    }
+    contains.occurrence.effectiveBounds = { source, target };
+    partOf.occurrence.effectiveBounds = { source: target, target: source };
+    contains.occurrence.inverse = partOf.occurrence.origin;
+    partOf.occurrence.inverse = contains.occurrence.origin;
+  }
+}
+
+function edgeData(occurrence: ConceptOccurrence, occurrences: ConceptOccurrence[]): Record<string, unknown> {
+  const { cardinality, subject_cardinality } = occurrence;
+  return {
+    ...(cardinality != null ? { cardinality } : {}),
+    ...(subject_cardinality != null ? { subject_cardinality } : {}),
+    occurrences,
+  };
+}
 
 /**
  * Extract relations from concept-layer entities:
@@ -15,28 +93,56 @@ export function extractConceptRelations(
   placeholders: Map<string, Entity>
 ): Relation[] {
   const relations: Relation[] = [];
+  // buildRelations keeps the first edge for a shared ID. Every contender sees the full occurrence list.
+  const occurrencesById = new Map<string, ConceptOccurrence[]>();
+  const containment = new Map<string, ContainmentCandidate[]>();
+  const conceptIds = new Set(entities.filter(entity => entity.type === ENTITY_TYPE.Concept).map(entity => entity.id));
 
   for (const entity of entities) {
     const domain = entityDomain(entity);
     const data = entity.data as Record<string, unknown> | undefined;
-    if (!data) continue;
+    if (!data) {
+      continue;
+    }
 
     if (entity.type === ENTITY_TYPE.Concept) {
       // Concept.relationships[]: owned relationships to other concepts
       const relationships = data.relationships as Array<Record<string, unknown>> | undefined;
       if (Array.isArray(relationships)) {
-        for (const rel of relationships) {
-          const objectRef = rel.object as string | undefined;
-          if (!objectRef) continue;
+        for (const [index, declaration] of relationships.entries()) {
+          const objectRef = declaration?.object as string | undefined;
+          if (!objectRef) {
+            continue;
+          }
           const targetId = resolveOrPlaceholder(objectRef, domain, entities, placeholders);
+          const id = `${entity.id}--${RELATION_TYPE.Relationship}--${targetId}`;
+          const occurrence: ConceptOccurrence = occurrenceOf(
+            entity, `concepts[id=${encodeURIComponent(entity.displayId)}].relationships[${index}]`, declaration,
+          );
+          const occurrences = occurrencesById.get(id) ?? [];
+          occurrences.push(occurrence);
+          occurrencesById.set(id, occurrences);
           relations.push({
-            id: `${entity.id}--${RELATION_TYPE.Relationship}--${targetId}`,
+            id,
             source_entity_id: entity.id,
             target_entity_id: targetId,
             type: RELATION_TYPE.Relationship,
-            predicate: rel.predicate as string | undefined,
-            data: rel.cardinality != null ? { cardinality: rel.cardinality } : undefined,
+            predicate: declaration.predicate as string | undefined,
+            data: edgeData(occurrence, occurrences),
+            origin_ref: occurrence.origin,
           });
+          if (
+            conceptIds.has(targetId)
+            && entity.id !== targetId
+            && (declaration.predicate === 'contains' || declaration.predicate === 'part-of')
+          ) {
+            const key = JSON.stringify([entity.id, targetId].sort());
+            const candidates = containment.get(key) ?? [];
+            candidates.push({
+              source: entity.id, target: targetId, qualified: containmentIsQualified(declaration), occurrence,
+            });
+            containment.set(key, candidates);
+          }
         }
       }
 
@@ -44,7 +150,12 @@ export function extractConceptRelations(
       const transitionRules = data.transition_rules as string[] | undefined;
       if (Array.isArray(transitionRules)) {
         for (const ref of transitionRules) {
-          if (typeof ref !== 'string' || !ref) continue;
+          if (
+            typeof ref !== 'string'
+            || !ref
+          ) {
+            continue;
+          }
           const targetId = resolveOrPlaceholder(ref, domain, entities, placeholders);
           relations.push({
             id: `${entity.id}--${RELATION_TYPE.TransitionRules}--${targetId}`,
@@ -62,7 +173,9 @@ export function extractConceptRelations(
       if (Array.isArray(interactions)) {
         for (const interaction of interactions) {
           const targetRef = interaction.target as string | undefined;
-          if (!targetRef) continue;
+          if (!targetRef) {
+            continue;
+          }
           const targetId = resolveOrPlaceholder(targetRef, domain, entities, placeholders);
           relations.push({
             id: `${entity.id}--${RELATION_TYPE.Interaction}--${targetId}`,
@@ -79,7 +192,11 @@ export function extractConceptRelations(
       // Association: named cross-concept relationship with explicit subject and object
       const subjectRef = data.subject as string | undefined;
       const objectRef = data.object as string | undefined;
-      if (subjectRef && objectRef) {
+      if (
+        subjectRef
+        && objectRef
+      ) {
+        const occurrence = occurrenceOf(entity, `associations[id=${encodeURIComponent(entity.displayId)}]`, data);
         const sourceConceptId = resolveOrPlaceholder(subjectRef, domain, entities, placeholders);
         const targetConceptId = resolveOrPlaceholder(objectRef, domain, entities, placeholders);
         relations.push({
@@ -90,16 +207,13 @@ export function extractConceptRelations(
           target_entity_id: targetConceptId,
           type: RELATION_TYPE.Association,
           predicate: data.predicate as string | undefined,
-          data: data.cardinality != null ? { cardinality: data.cardinality } : undefined,
-          origin_ref: {
-            ...(entity.fileOrigin !== undefined ? { file: entity.fileOrigin } : {}),
-            declaration_id: entity.displayId,
-            path: `associations[id=${encodeURIComponent(entity.displayId)}]`,
-          },
+          data: edgeData(occurrence, [occurrence]),
+          origin_ref: occurrence.origin,
         });
       }
     }
   }
 
+  combineContainment(containment);
   return relations;
 }

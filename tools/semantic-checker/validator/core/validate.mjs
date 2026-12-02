@@ -1,4 +1,4 @@
-import { migrationEntityBodyFindings } from './migration-entity-bodies.mjs';
+import { migrationEntityBodyFindings, migrationEntityChangeErrors } from './migration-entity-bodies.mjs';
 import { documentCompanionProblems } from './link-provenance.mjs';
 import fs from "node:fs";
 import YAML from "yaml";
@@ -18,11 +18,15 @@ import { archContextsOf, servicesOf } from "./arch-shape.mjs";
 import { FILENAME_TO_SCHEMA, detectSchemaType } from "./schema-types.mjs";
 import { classifyModelFiles } from "./file-membership.mjs";
 import { indexModelDeclarations, trackedRegisterFindings } from "./tracked-register.mjs";
+import { inquiryStatuses } from "./migration-inquiries.mjs";
+import { declaredGoals } from "./migration-goals.mjs";
+import { modelMigrationDependencyFindings } from "./migration-dependencies.mjs";
 import { rootScopeFindings, rootScopeMessage } from "./root-scope.mjs";
 import { modelTextFindings, modelTextMessage } from "./model-text-paragraphs.mjs";
 import { isIdentityOrReferenceViolation } from "./references.mjs";
 import { SECTION_TO_CATEGORY, resolvesAgainst } from "./model-ref-match.mjs";
 import { messageTraitFindings } from "./message-traits.mjs";
+import { installedSchemaRelease, rootSchemaTarget, schemaTargetAdvisory } from "./schema-version.mjs";
 
 /**
  * v2.7.7 typed-id conventions, warned about below v2.8 and enforced by the schema from v2.8.
@@ -574,7 +578,7 @@ function checkTrackedRegister({ registerPath, modelDir, ajv, schemaErrors, cross
   // The entries name things the model declares; they resolve against it like any reference, and the
   // owner, dependency-reason and variant-stream statements get the warnings the semantic checks give
   // migrations inside the model. See tracked-register.mjs.
-  const findings = trackedRegisterFindings(data, indexModelDeclarations(modelDocuments), rel);
+  const findings = trackedRegisterFindings(data, indexModelDeclarations(modelDocuments), rel, inquiryStatuses(modelDocuments), declaredGoals(modelDocuments));
   crossErrors.push(...findings.crossErrors);
   warnings.push(...findings.warnings);
   return { path: registerPath, entries: Array.isArray(data) ? data.length : null, checked: true };
@@ -733,11 +737,17 @@ export function validateModelTexts(args) {
       }
     }
     if (schemaType === "migration") {
+      crossErrors.push(...migrationEntityChangeErrors(data).map(message => `[${relFile}] ${message}`));
       warnings.push(...migrationEntityBodyFindings(data, registry, ajv)
         .map(message => `[${relFile}] migration entity body ${message}`));
     }
     filesValidated += 1;
   }
+
+  const declaredSchemaVersion = rootSchemaTarget(parsedFiles);
+  const schemaRelease = installedSchemaRelease(registry.get("metamodel.schema.yaml"));
+  const patchAdvisory = schemaTargetAdvisory(declaredSchemaVersion, schemaRelease);
+  if (patchAdvisory) warnings.unshift(patchAdvisory);
 
   // Every model file takes part, and the findings are structured so the model server can
   // render the same ones - one implementation of "does this reference resolve", two surfaces.
@@ -752,9 +762,18 @@ export function validateModelTexts(args) {
   const references = resolveModelReferences(parsedFiles, refKeys, bandTable, declaredBands, deriveIdSpaces(registry));
   crossErrors.push(...references.goalRelations.errors.map(finding => finding.message));
   warnings.push(...references.goalRelations.warnings.map(finding => finding.message));
+  warnings.push(...references.decisionSupersession.warnings.map(finding => finding.message));
+  crossErrors.push(...references.serviceRunsIn.errors.map(finding => finding.message));
+  warnings.push(...references.serviceRunsIn.warnings.map(finding => finding.message));
+  warnings.push(...references.conceptCardinality.map(finding => finding.message));
   warnings.push(...references.idSliceWarnings.map(finding => finding.message));
   crossErrors.push(...references.migrationPlacement.errors.map(finding => finding.message));
   warnings.push(...references.migrationPlacement.warnings.map(finding => finding.message));
+  crossErrors.push(...references.migrationKindConflicts.errors.map(finding => finding.message));
+  warnings.push(...references.migrationInquiries.warnings.map(finding => finding.message));
+  const dependencyFindings = modelMigrationDependencyFindings(parsedFiles);
+  crossErrors.push(...dependencyFindings.errors);
+  warnings.push(...dependencyFindings.warnings);
   // A duplicate id is an error: two declarations of one id leave every lookup by that id answering
   // one of them, so the other cannot be addressed at all.
   for (const { id, locations } of references.duplicates) {
@@ -951,6 +970,8 @@ export function validateModelTexts(args) {
     crossErrors,
     referenceSuggestions,
     warnings,
+    declaredSchemaVersion,
+    installedSchemaRelease: schemaRelease,
     modelPath: modelDir,
     filesValidated,
     filesSkipped: skippedFiles.length,

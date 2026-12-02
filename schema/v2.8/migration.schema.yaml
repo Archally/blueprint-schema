@@ -44,14 +44,28 @@ properties:
       semver_impact:
         $ref: "metamodel.schema.yaml#/$defs/semver_impact"
         description: "Semantic versioning impact on the blueprint model version."
+      dependencies:
+        type: array
+        minItems: 1
+        items:
+          $ref: "metamodel.schema.yaml#/$defs/migration_dependency"
+        description: >
+          The migrations that must be applied before this one, each item naming one predecessor
+          and, optionally, why this migration waits for it. Every replay and every model state
+          applies the predecessors first. Each predecessor is listed once: one named twice, or
+          named both here and in `depends_on` or `depends_on_reasons`, is a validation error.
+          Without the list, and without `depends_on`, the migration waits for nothing.
+        examples:
+          - [{ migration: MIG002, reason: "Both migrations change the order table, and the column split must land first." }]
+          - [{ migration: MIG002 }, { migration: billing.MIG004 }]
       depends_on:
         type: array
         items:
           $ref: "metamodel.schema.yaml#/$defs/migration_ref"
-        description: "Migrations that must be applied before this one. Loader validates dependency order."
+        description: "Deprecated: write `dependencies` instead. Migrations that must be applied before this one, read and ordered as `dependencies` are; validation warns where it is used."
       depends_on_reasons:
         type: array
-        description: "Why this migration waits for a migration in `depends_on`: one entry per dependency with a stated reason. A dependency without an entry states no reason."
+        description: "Deprecated: write `dependencies` instead. Why this migration waits for a migration in `depends_on`: one entry per dependency with a stated reason. A dependency without an entry states no reason; validation warns where it is used."
         items:
           $ref: "metamodel.schema.yaml#/$defs/migration_dependency_reason"
         examples:
@@ -77,6 +91,35 @@ properties:
         examples:
           - [LP001]
           - [LP001, platform.LP004]
+      inquiry_refs:
+        type: array
+        uniqueItems: true
+        items:
+          $ref: "metamodel.schema.yaml#/$defs/inquiry_ref"
+        description: >-
+          Inquiries (INQ###) whose answer this migration waits on, each listed once: open questions
+          that must be settled before it is carried out, or whose answer may change what it does. The
+          link is stated here, beside the migrations and decisions it waits for; the migrations that
+          wait on an inquiry are this list read from the other end. It is distinct from an inquiry
+          naming the migration in `affects.element_refs`, which says the inquiry is about the
+          migration, and from the inquiry's own `blocking` flag, which names no work. An id that no
+          model file or migration declares is a cross-reference error. A migration that is `applied`
+          while an inquiry it waits on is still open, investigating or deferred is reported as a
+          warning by validation. The list orders nothing: replay order follows `depends_on`. Without
+          the list, the migration records no inquiry; it does not state that it waits on none.
+        examples:
+          - [INQ014]
+          - [INQ015, platform.INQ016]
+      motivation_refs:
+        $ref: "metamodel.schema.yaml#/$defs/migration_motivation_refs"
+        description: >-
+          The goals this migration supports, as its author states them, in `goals`: at least one,
+          each listed once. It records the migration's own purpose, which can be one part of what a
+          related decision serves. Each goal names a Goal a model file declares or a migration
+          document in the model adds, changes or removes; the graph draws the `goal` link of `motivation_refs` from the migration to each goal in
+          the states where the goal exists. Without it, the migration states no goal of its own.
+        examples:
+          - { goals: [GL002] }
       owned_by:
         $ref: "metamodel.schema.yaml#/$defs/owned_by"
         description: "The team that carries out this migration, as one release. Exactly one: a change too large for one team is several migrations joined by `depends_on`. Distinct from `author`, who wrote the record."
@@ -199,7 +242,10 @@ $defs:
 
   entity_change:
     type: object
-    description: "A change to a whole entity (node in the graph)."
+    description: >-
+      A change to a whole entity (node in the graph). A part declared inside another entity changes
+      through a property change on that entity: a process activity through its process's
+      `activities`.
     additionalProperties: false
     required: [kind, entity_type, target]
     allOf:
@@ -262,7 +308,41 @@ $defs:
           - resource
           - milestone
           - value-stream
-        description: "Blueprint entity type. Routes validation to the appropriate schema."
+          - telemetry-flow
+          - log-convention
+          - telemetry-viewpoint
+          - environment
+          - binding
+          - deployment-scope
+          - persona
+          - probe
+          - message-channel
+          - package
+          - concern
+          - business-decision
+          - product
+          - finding
+          - work-item
+          - leverage-point
+          - watch-item
+          - domain
+        description: >-
+          The kind of entity this change adds, changes or removes. Validation of `before` and `after`
+          follows that kind's definition, and an added entity becomes the same graph entity a file
+          declaration of that kind produces. Every entity a model file declares in one of its sections
+          under a typed id of its own has a kind here, so any of them can enter, change or leave the
+          model through a migration. A part declared inside another entity, such as a concept
+          attribute, a subdomain or a telemetry stream, changes through a property change on that
+          entity. So does a process activity: it is added, changed or removed through its process
+          (PRC###), by a `set` of the process's `activities` with the expected list in `old_value`,
+          or an `append` to that list. An entity change naming `process-activity` is refused,
+          because it names no process to hold the activity. A resource type (RT) belongs
+          to the resource-type catalog, not to the model, and has no kind. An environment is added in
+          its typed form (ENV###); a plain environment name declares nothing another entity can name.
+          An environment, a binding and a deployment scope land in an infrastructure document; a
+          telemetry flow, a log convention and a telemetry viewpoint land in its `telemetry` section;
+          a product and a domain land in blueprint.yaml.
+        examples: [deployment-scope, environment, binding]
       target:
         type: string
         pattern: "^\\S(?:.*\\S)?$"
@@ -272,15 +352,20 @@ $defs:
         description: "Human-readable description of this change."
       before:
         type: object
-        description: "Entity state before change. REQUIRED for modify, remove, merge. Enables rollback."
+        description: "Entity state before change. REQUIRED for modify, remove, merge. Enables rollback. Its typed references resolve as those in `after` do."
       after:
-        description: "Entity state after change. REQUIRED for add, modify, split. For split: array of entities."
+        description: >-
+          Entity state after the change. Required for add, modify and split; for split, an array of
+          entities. It is validated against the definition its `entity_type` names, and each typed
+          reference in it, read by the field that holds it, resolves to an entity a model file or a
+          migration declares; a reference that resolves to nothing is a cross-reference error. A
+          reference to the resource-type catalog (RT###) is not checked against the model.
       reason:
         type: string
         description: "Why this specific entity change is needed."
       group:
         type: string
-        description: "Atomic group name. All changes with the same group must apply together or not at all."
+        description: "Atomic group name within the entities change collection. All entity changes sharing a group apply together or not at all; do not reuse the same group name across entities, properties, and relationships."
       order:
         type: integer
         description: "Explicit ordering within this migration. Lower numbers apply first."
@@ -308,16 +393,24 @@ $defs:
       target:
         type: string
         pattern: "^\\S(?:.*\\S)?$"
-        description: "Entity identifier (typed ref, e.g., CN005, CMD012)."
+        description: >-
+          Entity identifier (typed ref, e.g., CN005, CMD012). A process activity has no entity of its
+          own: to add, change or remove one, the target is its process (PRC###) and the property
+          `activities`, and a set's `old_value` is compared with that list as written, without the
+          successors the build derives for each activity.
       entity_type:
         type: string
-        description: "Entity type for validation routing. Same enum as entity_change.entity_type."
+        description: "The kind of the target entity, from the vocabulary of `entity_change.entity_type`. It says how `value` is read; without it, the kind is the one whose id form the target matches."
       property:
         type: string
         pattern: "^\\S+$"
         description: "Property name or dot-path for nested properties (e.g., description, payload.model)."
       value:
-        description: "New value for set/append operations. Type depends on the property."
+        description: >-
+          New value for set and append operations. Its type is the type of `property` on the target
+          entity; for append, the type of one item of that list. A typed reference in it, read by that
+          type, resolves like a reference in an entity body: to an entity a model file or a migration
+          declares.
       old_value:
         description: "Previous value for conflict detection and rollback."
       new_name:
@@ -331,7 +424,7 @@ $defs:
         description: "Why this property is being changed."
       group:
         type: string
-        description: "Atomic group name (same semantics as entity_change.group)."
+        description: "Atomic group name within the properties change collection. Keep group names scoped to a single change collection."
       order:
         type: integer
         description: "Explicit ordering within this migration."
@@ -485,7 +578,7 @@ $defs:
         description: "Why this relationship is being changed."
       group:
         type: string
-        description: "Atomic group name."
+        description: "Atomic group name within the relationships change collection. Keep group names scoped to a single change collection."
       order:
         type: integer
         description: "Explicit ordering within this migration."
@@ -547,7 +640,7 @@ $defs:
         description: "Why this meta change is needed."
       group:
         type: string
-        description: "Atomic group name."
+        description: "Atomic group name within the meta change collection. Keep group names scoped to a single change collection."
       order:
         type: integer
         description: "Explicit ordering within this migration."
@@ -565,6 +658,7 @@ x-gdsm:
   designed_for:
     - { id: T1, name: "A migration map grouped by change stream", mfs_target: 80 }
     - { id: T2, name: "Migration remediation evidence", mfs_target: 80 }
+    - { id: T3, name: "Plan a hosting change through migrations", mfs_target: 85 }
   competency_questions:
     - "Which leverage points does migration M serve, and which end states each link?"
     - "Which migrations carry out leverage point L?"
@@ -576,6 +670,29 @@ x-gdsm:
     - "At a point in time after migration M, which file is entity E read from?"
     - "Which roadmap work items deliver migration M, and in which state is each?"
     - "Which parts make up the large change of change stream S, and in which order do they apply?"
+    - "Which inquiries does migration M wait on, and is each settled?"
+    - "Which migrations does migration M wait for, and why does it wait for each?"
+    - "Which goals does migration M support, as its author states them, and which of them do its decisions also serve?"
+    - "At the point in time after migration M, which deployment scope does resource R belong to, which environments target it, and which bindings realize a resource type there?"
+  fitness:
+    last_evaluated: "2026-11-27"
+    scores:
+      T3:
+        profile: methodology
+        mfs: 100
+        cc: 100
+        ac: 100
+        re: 100
+        ce: 100
+        basis: >
+          Classified from executed checks, not from the scoring tool: the six competency questions of
+          the hosting change answer on the replayed as-is, point-in-time and to-be states, and each
+          of the eight constraints (body definition, body references, property-value references,
+          inquiry references, placement, replay typing, replay order, applied-while-unsettled
+          warning) is enforced with a failing case. Artifact generatability carries no weight in
+          this profile.
+      T1: { mfs: null, basis: "unmeasured; the additions remove, rename and narrow nothing it reads" }
+      T2: { mfs: null, basis: "unmeasured; the additions remove, rename and narrow nothing it reads" }
   non_goals:
     - "Recording that a leverage point or finding is done: completion is its own authored status."
     - "Placing migrations in time: dates, durations and sprints belong to a roadmap, and a migration states only what it waits for."
@@ -598,3 +715,12 @@ x-gdsm:
       category: semantics
       date: "2026-11-25"
       schema_version: "2.8.109"
+    - lesson: >
+        Bring a new runtime into the model with the migration that introduces it: its deployment
+        scope, the resources in it, the environments that target it and the bindings that realize a
+        resource type there are entity additions of that migration, not declarations in the model
+        files. State the open questions it waits on in `inquiry_refs`, and let each move onto the new
+        runtime be a migration that depends on it.
+      category: semantics
+      date: "2026-11-27"
+      schema_version: "2.8.113"

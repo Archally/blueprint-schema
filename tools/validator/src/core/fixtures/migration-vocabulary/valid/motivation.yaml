@@ -1,0 +1,17 @@
+version: 1.0.0
+inquiries:
+  - id: INQ014
+    statement: "Is Kubernetes the target platform for the web modules?"
+    category: technical
+    status: investigating
+    blocking: true
+  - id: INQ015
+    statement: "Which database does each moving module use once it runs on the cluster?"
+    category: data
+    status: open
+    blocking: true
+  - id: INQ016
+    statement: "Can the background job scheduler run on the cluster?"
+    category: technical
+    status: open
+    blocking: true

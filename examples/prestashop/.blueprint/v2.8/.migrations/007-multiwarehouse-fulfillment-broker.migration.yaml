@@ -1,0 +1,994 @@
+schemaVersion: "2.8.0"
+migration:
+  id: MIG007
+  name: multiwarehouse-fulfillment-broker
+  date: "2026-12-01"
+  status: pending
+  author: "architect"
+  breaking: false
+  semver_impact: minor
+  owned_by:
+    team: TM005
+  dependencies:
+    - migration: MIG006
+      reason: "FulfillmentGateway consumes orders.EVT012 published from the durable order outbox introduced in MIG006."
+  related_decisions:
+    - DC011
+    - DC012
+  leverage_refs:
+    - LP001
+  motivation_refs:
+    goals:
+      - orders.GL001
+      - shipping.GL003
+  description: >
+    Introduce VeloHub Phase 2 multi-warehouse fulfillment infrastructure and integration boundary:
+    Edge API Gateway (velohub-edge-gw), private Message Broker with DLQ, Redis 7 idempotency cache,
+    MySQL 8.4 read replica, dedicated FulfillmentGateway service, and NordLogix 3PL partner API
+    boundary consuming orders.EVT012 asynchronously from MIG006.
+  rationale: |
+    VeloHub is expanding from a single Poznan depot to three fulfillment locations: Central
+    Poznan, Regional Warsaw, and external partner NordLogix 3PL in Lodz/DE. Calling NordLogix 3PL
+    inside the synchronous PrestaShop checkout request would turn 3PL latency or downtime into
+    failed checkouts.
+
+    Bridging Orders (orders.EVT012) and Shipping through a private broker and dedicated
+    FulfillmentGateway keeps checkout p95 under 800 ms and guarantees 0% checkout failure during
+    total 3PL outages while enforcing OAuth2 TLS 1.3 outbound calls and HMAC-SHA256 replay-guarded
+    inbound webhooks.
+  tags:
+    - velohub
+    - phase-2
+    - multi-warehouse
+    - broker
+    - 3pl
+    - infrastructure
+    - security
+
+changes:
+  entities:
+    # --- Infrastructure resources (visible contours on infrastructure-map) ---
+    - kind: add
+      entity_type: resource
+      target: prestashop.IR006
+      placement:
+        file: infrastructure.yaml
+      description: "Add public DMZ Edge API Gateway & WAF (velohub-edge-gw) terminating TLS 1.3 and routing storefront and /webhooks/3pl/nordlogix."
+      reason: "Isolate private VPC workloads, databases, Redis, and message broker from direct internet exposure while terminating signed 3PL webhooks."
+      after:
+        id: prestashop.IR006
+        kind: api
+        name: "velohub-edge-gw"
+        platform:
+          name: cloud
+          type: edge-api-gateway
+        summary: "Edge API Gateway, CDN, and WAF terminating TLS 1.3 and routing storefront, tracking API, and /webhooks/3pl/nordlogix."
+        description: >
+          Public DMZ gateway handling TLS 1.3 termination, WAF filtering, IP rate limiting,
+          storefront routing, customer tracking API, and inbound NordLogix 3PL webhook path
+          /webhooks/3pl/nordlogix. Direct internet access to MySQL, Redis, or the message broker
+          is prohibited.
+        hosting_model: managed-service
+        exposure: public
+        exposure_detail: "HTTPS TLS 1.3 only; enforces IP rate limits via Redis and rejects unsigned webhook traffic."
+        owner:
+          vendor: "VeloHub"
+          team: "Platform SRE"
+        implementation: to-be
+        relations:
+          - type: routes_to
+            target: prestashop.IR004
+            description: "Forwards storefront, back-office, and Admin API traffic into the private PrestaShop app cluster."
+          - type: routes_to
+            target: prestashop.IR009
+            description: "Forwards /webhooks/3pl/nordlogix inbound webhook payloads to FulfillmentGateway."
+          - type: routes_to
+            target: prestashop.SVC015
+            description: "Routes inbound NordLogix 3PL webhook calls to FulfillmentGateway."
+          - type: connects_to
+            target: prestashop.IR008
+            outputs: [host, port]
+            description: "Reads and updates API Gateway rate-limit counters in Redis 7."
+        tags: [edge-dmz, gateway, waf, velohub]
+        provenance: &velohub_p2
+          discovery_stage: hypothesis
+          certainty: speculative
+
+    - kind: add
+      entity_type: resource
+      target: prestashop.IR007
+      placement:
+        file: infrastructure.yaml
+      description: "Add private Message Broker cluster (RabbitMQ/AMQP or Kafka) with DLQ and exponential retry backoff."
+      reason: "Decouple order outbox draining from multi-warehouse dispatch and shipment update fan-out."
+      after:
+        id: prestashop.IR007
+        kind: broker
+        name: "VeloHub Fulfillment Message Broker"
+        platform:
+          name: on-prem
+          type: rabbitmq-amqp
+        summary: "Private durable message broker cluster with DLQ for order outbox, warehouse dispatch, and shipment updates."
+        description: >
+          Runs in the private messaging subnet with durable topics/queues, exponential retry
+          backoff, and dead-letter queues (DLQ) for orders.effects.recorded.v1,
+          fulfillment.dispatch.requested.v1, and fulfillment.shipment.updated.v1. Any DLQ entry
+          triggers an SRE alert.
+        hosting_model: container
+        system_ref: PRT002
+        serves_context_refs:
+          - prestashop.BC008
+          - prestashop.BC010
+        exposure: private
+        exposure_detail: "Private messaging subnet only; TLS-authenticated clients inside the application VPC."
+        owner:
+          vendor: "VeloHub"
+          team: "Platform SRE"
+        implementation: to-be
+        relations:
+          - type: hosted_on
+            target: prestashop.IR005
+            description: "Deployed in the private messaging subnet of VeloHub's production host cluster."
+        tags: [messaging-subnet, broker, dlq, velohub]
+        provenance: *velohub_p2
+
+    - kind: add
+      entity_type: resource
+      target: prestashop.IR008
+      placement:
+        file: infrastructure.yaml
+      description: "Add private Redis 7 cluster for sessions, rate-limit counters, and 72-hour webhook idempotency keys."
+      reason: "Provide fast replay protection for inbound NordLogix 3PL webhooks and shared edge rate limiting."
+      after:
+        id: prestashop.IR008
+        kind: cache
+        name: "VeloHub Redis 7 Cluster"
+        platform:
+          name: on-prem
+          type: redis-7
+        summary: "Private Redis 7 cluster holding PHP sessions, gateway rate limits, and 72h webhook idempotency keys."
+        description: >
+          Runs in the private data subnet. Stores stateless PHP sessions, catalog/price cache,
+          velohub-edge-gw rate-limit counters, and 72-hour deduplication keys for inbound
+          NordLogix 3PL webhook event IDs.
+        hosting_model: container
+        type_ref: RT004
+        exposure: private
+        exposure_detail: "Private data subnet only; zero public exposure."
+        owner:
+          vendor: "VeloHub"
+          team: "Platform SRE"
+        implementation: to-be
+        relations:
+          - type: hosted_on
+            target: prestashop.IR005
+            description: "Deployed inside the private data subnet alongside primary MySQL."
+        tags: [data-subnet, cache, idempotency, velohub]
+        provenance: *velohub_p2
+
+    - kind: add
+      entity_type: resource
+      target: prestashop.IR009
+      placement:
+        file: infrastructure.yaml
+      description: "Add dedicated FulfillmentGateway runtime workload in the private Application VPC."
+      reason: "Isolate 3PL integration retries, warehouse allocation routing, and HMAC webhook verification from PHP storefront workers."
+      after:
+        id: prestashop.IR009
+        kind: service
+        name: "FulfillmentGateway Runtime"
+        platform:
+          name: on-prem
+          type: integration-service
+        summary: "Dedicated integration workload routing allocations to Poznan, Warsaw, and NordLogix 3PL."
+        description: >
+          Consumes committed order events from the private message broker, splits order lines into
+          warehouse allocations in vh_warehouse_allocation and vh_fulfillment_shipment, calls
+          NordLogix 3PL over OAuth2 TLS 1.3, and verifies inbound signed webhooks.
+        hosting_model: container
+        exposure: internal
+        exposure_detail: "Private Application VPC; reachable only from velohub-edge-gw webhook route and private broker."
+        owner:
+          vendor: "VeloHub"
+          team: "Shipping & Integration"
+        implementation: to-be
+        relations:
+          - type: hosted_on
+            target: prestashop.IR005
+            description: "Runs in the private Application VPC beside the PrestaShop app cluster."
+          - type: connects_to
+            target: prestashop.IR007
+            outputs: [host, port]
+            description: "Consumes orders.effects.recorded.v1 and publishes dispatch and shipment update messages."
+          - type: connects_to
+            target: prestashop.IR001
+            outputs: [host, port, name]
+            description: "Persists vh_warehouse_allocation and vh_fulfillment_shipment rows in MySQL 8.4."
+          - type: connects_to
+            target: prestashop.IR008
+            outputs: [host, port]
+            description: "Checks and stores 72-hour webhook event idempotency keys in Redis 7."
+          - type: connects_to
+            target: prestashop.IR011
+            outputs: [url]
+            description: "Dispatches NordLogix 3PL fulfillment requests over OAuth2 TLS 1.3 (mTLS planned)."
+        tags: [app-vpc, fulfillment, integration, velohub]
+        provenance: *velohub_p2
+
+    - kind: add
+      entity_type: resource
+      target: prestashop.IR010
+      placement:
+        file: infrastructure.yaml
+      description: "Add MySQL 8.4 read replica in the private data subnet for BI and Finance reconciliation."
+      reason: "Keep heavy multi-warehouse reporting and financial reconciliation queries off the transactional checkout primary."
+      after:
+        id: prestashop.IR010
+        kind: database
+        name: "VeloHub MySQL 8.4 Read Replica"
+        platform:
+          name: on-prem
+          type: mysql-8.4-replica
+        summary: "Asynchronous MySQL 8.4 read replica serving BI reporting and Finance reconciliation."
+        description: >
+          Replicates ps_orders, vh_order_outbox, vh_warehouse_allocation, and
+          vh_fulfillment_shipment from the primary MySQL 8.4 instance to isolate analytical and
+          financial reconciliation workloads from checkout writes.
+        hosting_model: container
+        type_ref: RT001
+        system_ref: PRT002
+        serves_context_refs:
+          - prestashop.BC008
+          - prestashop.BC010
+        exposure: internal
+        exposure_detail: "Private data subnet only; read-only credentials for BI and Finance jobs."
+        owner:
+          vendor: "MySQL"
+          team: "DBA & Platform"
+        implementation: to-be
+        relations:
+          - type: hosted_on
+            target: prestashop.IR005
+            description: "Hosted in the private data subnet."
+          - type: depends_on
+            target: prestashop.IR001
+            description: "Replicates continuously from the primary MySQL 8.4 database."
+        tags: [data-subnet, replica, finance, velohub]
+        provenance: *velohub_p2
+
+    - kind: add
+      entity_type: resource
+      target: prestashop.IR011
+      placement:
+        file: infrastructure.yaml
+      description: "Add external NordLogix 3PL Partner API resource boundary."
+      reason: "Make external SaaS partner network dependency and webhook return path explicit on the infrastructure topology."
+      after:
+        id: prestashop.IR011
+        kind: api
+        name: "NordLogix 3PL Partner API"
+        platform:
+          name: external
+          type: partner-rest-api
+        summary: "External NordLogix 3PL REST dispatch API and signed webhook emitter (Lodz/DE warehouse)."
+        description: >
+          Third-party logistics platform managing panniers, spare parts, and seasonal outdoor gear.
+          Accepts OAuth2 Client Credentials dispatch calls over TLS 1.3 and posts HMAC-SHA256
+          signed shipment status webhooks to velohub-edge-gw.
+        hosting_model: external-saas
+        exposure: public
+        exposure_detail: "External internet partner endpoint over TLS 1.3 with OAuth2 and signed webhooks."
+        owner:
+          vendor: "NordLogix 3PL"
+          team: "Partner Operations"
+        implementation: to-be
+        relations:
+          - type: routes_to
+            target: prestashop.IR006
+            description: "Delivers signed shipment status webhooks to velohub-edge-gw /webhooks/3pl/nordlogix."
+        tags: [external-partner, 3pl, webhook, velohub]
+        provenance: *velohub_p2
+
+    # --- Message channels on the private broker ---
+    - kind: add
+      entity_type: message-channel
+      target: prestashop.MCH001
+      placement:
+        file: prestashop.arch.yaml
+      description: "Declare durable broker topic orders.effects.recorded.v1."
+      after:
+        id: prestashop.MCH001
+        name: orders.effects.recorded.v1
+        kind: topic
+        address: orders.effects.recorded.v1
+        broker_ref: prestashop.IR007
+        description: "Committed order outbox intents published by OrderEffectsWorker for downstream fulfillment allocation."
+        provenance: *velohub_p2
+
+    - kind: add
+      entity_type: message-channel
+      target: prestashop.MCH002
+      placement:
+        file: prestashop.arch.yaml
+      description: "Declare durable broker queue fulfillment.dispatch.requested.v1 with DLQ."
+      after:
+        id: prestashop.MCH002
+        name: fulfillment.dispatch.requested.v1
+        kind: queue
+        address: fulfillment.dispatch.requested.v1
+        broker_ref: prestashop.IR007
+        description: "Per-warehouse allocation dispatch requests with exponential retry backoff and dead-letter queue."
+        provenance: *velohub_p2
+
+    - kind: add
+      entity_type: message-channel
+      target: prestashop.MCH003
+      placement:
+        file: prestashop.arch.yaml
+      description: "Declare durable broker topic fulfillment.shipment.updated.v1."
+      after:
+        id: prestashop.MCH003
+        name: fulfillment.shipment.updated.v1
+        kind: topic
+        address: fulfillment.shipment.updated.v1
+        broker_ref: prestashop.IR007
+        description: "Deduplicated shipment dispatch, transit, and delivery updates from Poznan, Warsaw, and NordLogix 3PL."
+        provenance: *velohub_p2
+
+    # --- External 3PL Party, Context, and Integration Services ---
+    - kind: add
+      entity_type: party
+      target: NordLogix3PL
+      placement:
+        file: organization.yaml
+      description: "Add external partner party PRT004 for NordLogix 3PL logistics partner."
+      after:
+        id: PRT004
+        name: NordLogix3PL
+        description: "External third-party logistics partner operating the Lodz/DE warehouse via OAuth2 REST API and HMAC-signed webhooks."
+        tags: [external-partner, 3pl, velohub]
+
+    - kind: add
+      entity_type: context
+      target: NordLogix3PL
+      placement:
+        file: prestashop.arch.yaml
+      description: "Add external bounded context NordLogix3PL (prestashop.BC013) representing the partner logistics boundary."
+      after:
+        id: prestashop.BC013
+        name: NordLogix3PL
+        kind: generic
+        value_stream_ref: VS002
+        complexity: integration
+        business_model_role: revenue-generator
+        evolution: commodity
+        model_traits: [interfacer]
+        summary: "External 3PL fulfillment partner handling panniers, spare parts, and seasonal outdoor gear."
+        description: >
+          Partner-operated warehouse system outside the PrestaShop monolith. Receives idempotent
+          dispatch requests over OAuth2 TLS 1.3 and emits HMAC-SHA256 signed shipment lifecycle
+          webhooks back through velohub-edge-gw.
+        responsibilities:
+          - "Accept idempotent warehouse dispatch orders keyed by order_id:allocation_id:version"
+          - "Pick, pack, and hand off 3PL parcels to regional carriers"
+          - "Emit signed shipment status webhooks with event ID and timestamp"
+        implementation: to-be
+        provenance: *velohub_p2
+        services:
+          - id: prestashop.SVC016
+            name: NordLogixApi
+            kind: api
+
+    - kind: add
+      entity_type: service
+      target: NordLogixApi
+      placement:
+        file: prestashop.arch.yaml
+      description: "Add external partner service NordLogixApi (prestashop.SVC016) under NordLogix3PL."
+      after:
+        id: prestashop.SVC016
+        name: NordLogixApi
+        _context: NordLogix3PL
+        system_ref: PRT004
+        kind: api
+        standalone_runtime: true
+        summary: "NordLogix 3PL REST dispatch endpoint and signed webhook sender."
+        description: >
+          External API surface of NordLogix 3PL. Exposes DispatchToNordLogix3PL over OAuth2 Client
+          Credentials (TLS 1.3, mTLS planned) and invokes IngestNordLogixWebhook with
+          X-NordLogix-Signature HMAC-SHA256 headers.
+        implementation: to-be
+        resource_refs:
+          - prestashop.IR011
+        contracts:
+          openapi:
+            contract_name: nordlogix-3pl-api
+            cross_cutting: true
+            expose:
+              - shipping.CMD020
+          httpClient:
+            contract_name: nordlogix-webhook-emitter
+            cross_cutting: true
+            call:
+              - shipping.CMD021
+          security_schemes:
+            nordlogix_oauth2:
+              type: oauth2
+              scopes:
+                fulfillment:write: Submit idempotent 3PL dispatch orders
+                fulfillment:read: Query 3PL parcel status
+        provenance: *velohub_p2
+
+    - kind: add
+      entity_type: service
+      target: FulfillmentGateway
+      placement:
+        file: shipping/arch.yaml
+      description: "Add dedicated FulfillmentGateway service (prestashop.SVC015) inside Shipping bounded context."
+      reason: "Translate committed orders.EVT012 intents into three-warehouse allocations and isolate external 3PL communication."
+      after:
+        id: prestashop.SVC015
+        name: FulfillmentGateway
+        _context: Shipping
+        system_ref: PRT002
+        kind: service
+        standalone_runtime: true
+        summary: "Dedicated multi-warehouse allocation, 3PL dispatch, and signed webhook ingestion service."
+        description: >
+          Consumes orders.EVT012 from the private broker, splits order lines across Central
+          Warehouse (Poznan), Regional Warehouse (Warsaw), and NordLogix 3PL, persists
+          vh_warehouse_allocation and vh_fulfillment_shipment, executes idempotent OAuth2 3PL
+          dispatches, and verifies HMAC-SHA256 webhooks deduplicated via Redis 7.
+        implementation: to-be
+        resource_refs:
+          - prestashop.IR007
+          - prestashop.IR008
+          - prestashop.IR009
+          - prestashop.IR001
+        contracts:
+          inprocess:
+            provide:
+              - shipping.CMD019
+          asyncapi:
+            contract_name: fulfillment-events
+            slice: shipping
+            broker_ref: prestashop.IR007
+            receive:
+              - orders.EVT012
+              - shipping.EVT016
+            send:
+              - shipping.EVT016
+              - shipping.EVT017
+          openapi:
+            contract_name: fulfillment-webhooks-api
+            slice: shipping
+            expose:
+              - shipping.CMD021
+          httpClient:
+            contract_name: nordlogix-3pl-client
+            slice: shipping
+            call:
+              - shipping.CMD020
+        provenance: *velohub_p2
+
+    # --- Domain operations for multi-warehouse allocation & 3PL integration ---
+    - kind: add
+      entity_type: operation
+      target: shipping.CMD019
+      description: "Add AllocateOrderToWarehouses command reacting to orders.EVT012."
+      after:
+        id: shipping.CMD019
+        name: AllocateOrderToWarehouses
+        kind: command
+        task_type: automated
+        dispatch: inprocess
+        description: >
+          Splits committed order lines into warehouse allocations across Central Warehouse
+          (Poznan), Regional Warehouse (Warsaw), and NordLogix 3PL, persisting
+          vh_warehouse_allocation and vh_fulfillment_shipment rows and emitting
+          WarehouseDispatchRequested.
+        implementation: to-be
+        idempotent: true
+        idempotency_key: "order_id:allocation_id:version"
+        reacts_to:
+          - operation: orders.EVT012
+            policy: allocate-order-lines-across-warehouses
+            condition: order outbox intent committed
+        produces:
+          operations:
+            - shipping.EVT016
+          mode: all
+        governed_by:
+          - rule: shipping.SR002
+        provenance: *velohub_p2
+
+    - kind: add
+      entity_type: operation
+      target: shipping.EVT016
+      description: "Add WarehouseDispatchRequested event on fulfillment.dispatch.requested.v1."
+      after:
+        id: shipping.EVT016
+        name: WarehouseDispatchRequested
+        kind: event
+        description: "Per-warehouse allocation ready for asynchronous dispatch to Poznan WMS, Warsaw WMS, or NordLogix 3PL."
+        implementation: to-be
+        exchange:
+          protocol: amqp
+          queue:
+            name: fulfillment.dispatch.requested.v1
+            channel_ref: prestashop.MCH002
+            description: "Durable dispatch queue with exponential retry backoff and DLQ."
+        provenance: *velohub_p2
+
+    - kind: add
+      entity_type: operation
+      target: shipping.CMD020
+      description: "Add DispatchToNordLogix3PL command invoked asynchronously over OAuth2 TLS 1.3."
+      after:
+        id: shipping.CMD020
+        name: DispatchToNordLogix3PL
+        kind: command
+        task_type: automated
+        description: >
+          Sends an idempotent fulfillment dispatch request to NordLogix 3PL over HTTPS TLS 1.3
+          using OAuth2 Client Credentials (mTLS planned) keyed by order_id:allocation_id:version.
+          Retries transient 3PL outages via broker exponential backoff and routes exhausted attempts
+          to the DLQ.
+        implementation: to-be
+        idempotent: true
+        idempotency_key: "order_id:allocation_id:version"
+        exchange:
+          protocol: http
+          endpoint:
+            path: /v1/dispatches
+            method: POST
+            group: nordlogix
+        materializes:
+          - concept: shipping.CN004
+            action: update
+        reacts_to:
+          - operation: shipping.EVT016
+            policy: dispatch-3pl-allocation-async
+            condition: allocation target warehouse is NordLogix 3PL
+        governed_by:
+          - rule: shipping.SR002
+        provenance: *velohub_p2
+
+    - kind: add
+      entity_type: operation
+      target: shipping.CMD021
+      description: "Add IngestNordLogixWebhook HTTP endpoint behind velohub-edge-gw."
+      after:
+        id: shipping.CMD021
+        name: IngestNordLogixWebhook
+        kind: command
+        task_type: automated
+        description: >
+          Accepts inbound NordLogix 3PL shipment status webhooks at /webhooks/3pl/nordlogix.
+          Verifies X-NordLogix-Signature HMAC-SHA256, checks timestamp skew <= 300 s, deduplicates
+          unique event IDs against Redis 7 for 72 hours, updates vh_fulfillment_shipment, and
+          emits FulfillmentShipmentUpdated.
+        implementation: to-be
+        idempotent: true
+        idempotency_key: "nordlogix_event_id"
+        exchange:
+          protocol: http
+          endpoint:
+            path: /webhooks/3pl/nordlogix
+            method: POST
+            group: shipping
+        produces:
+          operations:
+            - shipping.EVT017
+          mode: all
+        governed_by:
+          - rule: shipping.VR011
+        provenance: *velohub_p2
+
+    - kind: add
+      entity_type: operation
+      target: shipping.EVT017
+      description: "Add FulfillmentShipmentUpdated event on fulfillment.shipment.updated.v1."
+      after:
+        id: shipping.EVT017
+        name: FulfillmentShipmentUpdated
+        kind: event
+        description: "Verified warehouse or NordLogix 3PL parcel status change (picking, dispatched, in-transit, delivered) with tracking number and trace_id."
+        implementation: to-be
+        exchange:
+          protocol: amqp
+          topic:
+            name: fulfillment.shipment.updated.v1
+            channel_ref: prestashop.MCH003
+            description: "Broadcasts deduplicated shipment updates to Orders, Customers, and observability consumers."
+        provenance: *velohub_p2
+
+    # --- Business Rules, Security, SLO, Risk ---
+    - kind: add
+      entity_type: rule
+      target: shipping.SR002
+      description: "Add structural invariant keeping 3PL dispatch asynchronous and idempotent."
+      after:
+        id: shipping.SR002
+        name: "Warehouse dispatch is idempotent and never runs on the synchronous checkout path"
+        summary: "No outbound 3PL calls during checkout; every dispatch carries unique key order_id:allocation_id:version."
+        description: >
+          Checkout commits order lines and vh_order_outbox locally. FulfillmentGateway splits and
+          dispatches allocations asynchronously via the private broker using idempotency key
+          order_id:allocation_id:version so worker crashes or retries never create duplicate 3PL
+          dispatches.
+        modality: obligatory
+        logic:
+          when: "an order is placed or an allocation is dispatched to a warehouse or 3PL"
+          then: "zero synchronous calls to NordLogix 3PL occur during checkout AND each dispatch is uniquely keyed by order_id:allocation_id:version"
+        scope: "checkout placement and asynchronous multi-warehouse dispatch"
+        concepts:
+          - shipping.CN004
+          - orders.CN002
+        implementation: to-be
+        provenance: *velohub_p2
+
+    - kind: add
+      entity_type: rule
+      target: shipping.VR011
+      description: "Add validation rule enforcing HMAC signature, replay window, and Redis deduplication on 3PL webhooks."
+      after:
+        id: shipping.VR011
+        name: "Inbound 3PL webhooks require valid HMAC-SHA256 signature, fresh timestamp, and unseen event ID"
+        summary: "Verify X-NordLogix-Signature, timestamp skew <= 300 s, and 72h Redis event-ID uniqueness."
+        description: >
+          Reject any inbound webhook at /webhooks/3pl/nordlogix whose HMAC-SHA256 signature fails
+          verification or whose timestamp exceeds 300 seconds skew. Treat an event ID already seen
+          in Redis 7 (72h TTL) as an idempotent no-op without re-applying state transitions.
+        modality: obligatory
+        logic:
+          when: "an inbound webhook arrives at /webhooks/3pl/nordlogix"
+          then: "HMAC_SHA256(body) == X-NordLogix-Signature AND abs(now - timestamp) <= 300s AND event_id not processed in Redis 72h window"
+        scope: "inbound NordLogix 3PL webhook boundary"
+        concepts:
+          - shipping.CN004
+        implementation: to-be
+        provenance: *velohub_p2
+
+    - kind: add
+      entity_type: security
+      target: shipping.SEC001
+      description: "Add security requirement for NordLogix 3PL OAuth2 TLS 1.3 and HMAC webhook trust boundary."
+      after:
+        id: shipping.SEC001
+        name: "NordLogix 3PL OAuth2 and HMAC Webhook Trust Boundary"
+        type: authentication
+        standard: "OAuth 2.0 Client Credentials / TLS 1.3 / HMAC-SHA256"
+        requirement: >
+          Outbound FulfillmentGateway calls to NordLogix 3PL must authenticate via OAuth2 Client
+          Credentials over TLS 1.3 (mTLS planned). Inbound webhooks must pass velohub-edge-gw TLS
+          1.3 termination, X-NordLogix-Signature HMAC-SHA256 validation, <= 300 s timestamp check,
+          and 72h Redis replay deduplication.
+        operations:
+          - shipping.CMD020
+          - shipping.CMD021
+        concepts:
+          - shipping.CN004
+        provenance: *velohub_p2
+
+    - kind: add
+      entity_type: slo
+      target: shipping.SLO003
+      description: "Add SLO guarding checkout latency (< 800 ms), zero 3PL-induced checkout failure, and outbox/DLQ alerts."
+      after:
+        id: shipping.SLO003
+        name: "Checkout Resilience and Multi-Warehouse Dispatch Freshness"
+        target: "Checkout p95 < 800 ms; 0% checkout failure during NordLogix 3PL outage; alert on outbox lag > 60 s or any DLQ message."
+        window: "rolling 24 hours"
+        operations:
+          - orders.CMD001
+          - shipping.CMD019
+          - shipping.CMD020
+        description: "End-to-end trace_id and order_reference propagation across Storefront, outbox worker, broker, and FulfillmentGateway via OpenTelemetry and Prometheus."
+        breach:
+          action: "Page on-call SRE immediately on any DLQ entry or outbox lag > 60 s; drain queued allocations after 3PL recovery."
+          notification: "Platform SRE and Shipping Operations"
+        provenance: *velohub_p2
+
+    - kind: add
+      entity_type: risk
+      target: shipping.RSK004
+      description: "Add operational risk for NordLogix 3PL outage or duplicate webhook delivery."
+      after:
+        id: shipping.RSK004
+        statement: "NordLogix 3PL outage or duplicate webhook redelivery corrupts dispatch or shipment state"
+        summary: "3PL outage or duplicate webhook risk"
+        description: >
+          Extended NordLogix 3PL downtime can accumulate broker retries, while partner webhook
+          redelivery or worker restarts after external acceptance could double-dispatch parcels or
+          replay stale shipment statuses.
+        likelihood: medium
+        impact: high
+        mitigation: >
+          Decouple checkout via vh_order_outbox and private broker with DLQ, enforce
+          order_id:allocation_id:version idempotency keys on outbound dispatch, and deduplicate
+          inbound webhooks for 72 hours in Redis 7.
+        contingency: "Alert SRE on outbox lag > 60 s or any DLQ entry; reconcile unresolved allocations against 3PL read API before replay."
+        owner: shipping.ACT001
+        status: identified
+        affects:
+          operation_refs:
+            - shipping.CMD019
+            - shipping.CMD020
+            - shipping.CMD021
+        goal_refs:
+          - orders.GL001
+          - shipping.GL003
+        discovery_stage: hypothesis
+        certainty: speculative
+
+    # --- QA Test Cases covering new rules & infrastructure ---
+    - kind: add
+      entity_type: test-case
+      target: shipping.TC005
+      description: "Add QA test case proving checkout finishes under 800 ms during total NordLogix 3PL outage."
+      after:
+        id: shipping.TC005
+        name: "Checkout completes under 800 ms during complete NordLogix 3PL outage"
+        summary: "Order with bicycle (Poznan), helmet (Warsaw), and panniers (NordLogix 3PL) persists and queues for retry while 3PL is unreachable."
+        validates:
+          operations:
+            - orders.CMD001
+            - orders.EVT012
+            - shipping.CMD019
+            - shipping.CMD020
+          rules:
+            - shipping.SR002
+          infrastructure:
+            - prestashop.IR007
+            - prestashop.IR009
+        given:
+          description: "NordLogix 3PL API returns HTTP 503 / connection timeout; Poznan and Warsaw WMS are healthy."
+          state:
+            nordlogixReachable: false
+            basketItems: ["bicycle-poznan", "helmet-warsaw", "panniers-nordlogix"]
+        when:
+          operation: orders.CMD001
+          description: "Shopper completes single-basket payment and places the multi-warehouse order."
+        expected_result:
+          status: success
+          code: 201
+          behavior: "Checkout succeeds in < 800 ms p95 with 0% failure; vh_order_outbox commits orders.EVT012; Poznan and Warsaw dispatch immediately while NordLogix allocation retries via broker backoff without duplicate key creation."
+        tags: [velohub, resilience, 3pl-outage]
+        provenance: *velohub_p2
+
+    - kind: add
+      entity_type: test-case
+      target: shipping.EC003
+      description: "Add QA edge case verifying 72-hour Redis deduplication of duplicate NordLogix webhooks."
+      after:
+        id: shipping.EC003
+        name: "Duplicate NordLogix 3PL webhook redelivery is deduplicated via Redis 72h key"
+        summary: "Replaying an identical signed NordLogix webhook event ID within 72 hours produces zero duplicate shipment updates."
+        validates:
+          operations:
+            - shipping.CMD021
+            - shipping.EVT017
+          rules:
+            - shipping.VR011
+          infrastructure:
+            - prestashop.IR008
+        given:
+          description: "A valid HMAC-signed NordLogix webhook with event_id evt-nlx-9001 was already processed and cached in Redis 7."
+          state:
+            eventId: "evt-nlx-9001"
+            signatureValid: true
+            timestampSkewSeconds: 12
+            alreadyInRedis: true
+        when:
+          operation: shipping.CMD021
+          description: "NordLogix 3PL redelivers the identical signed webhook payload."
+        expected_result:
+          status: success
+          code: 200
+          behavior: "Gateway acknowledges idempotently without re-updating vh_fulfillment_shipment or emitting a duplicate FulfillmentShipmentUpdated event."
+        tags: [velohub, idempotency, webhook]
+        provenance: *velohub_p2
+
+    - kind: add
+      entity_type: test-case
+      target: shipping.ER004
+      description: "Add QA error case verifying forged or stale (> 300 s) NordLogix webhooks are rejected."
+      after:
+        id: shipping.ER004
+        name: "Forged or stale NordLogix 3PL webhook is rejected at Edge Gateway"
+        summary: "Webhook with invalid X-NordLogix-Signature or timestamp older than 300 seconds is rejected with HTTP 401."
+        validates:
+          operations:
+            - shipping.CMD021
+          rules:
+            - shipping.VR011
+          infrastructure:
+            - prestashop.IR006
+        given:
+          description: "Inbound POST to /webhooks/3pl/nordlogix carries either a bad HMAC signature or a 420-second stale timestamp."
+          state:
+            signatureValid: false
+            timestampSkewSeconds: 420
+        when:
+          operation: shipping.CMD021
+          description: "External caller submits an unverified or replayed stale webhook to velohub-edge-gw."
+        expected_result:
+          status: failure
+          code: 401
+          behavior: "Request is rejected before touching vh_fulfillment_shipment or publishing to fulfillment.shipment.updated.v1."
+        tags: [velohub, security, webhook]
+        provenance: *velohub_p2
+
+    # --- Architectural Decision ---
+    - kind: add
+      entity_type: decision
+      target: DC012
+      placement:
+        file: decisions.yaml
+      description: "Record ADR DC012 decoupling multi-warehouse and NordLogix 3PL fulfillment via private broker and FulfillmentGateway."
+      after:
+        id: DC012
+        title: "Decouple multi-warehouse and NordLogix 3PL dispatch through private broker and FulfillmentGateway"
+        summary: "Isolate 3PL latency, retries, and webhook security from the PrestaShop PHP monolith behind a private broker and dedicated FulfillmentGateway service."
+        date: "2026-12-01"
+        status: proposed
+        decision_scope: shipping
+        description: >
+          Extends MIG006's transactional order outbox (vh_order_outbox) into a private message
+          broker (RabbitMQ/AMQP or Kafka) with DLQ and a standalone FulfillmentGateway service
+          handling Poznan, Warsaw, and NordLogix 3PL allocations and HMAC-verified webhooks.
+        rationale:
+          problem: >
+            Synchronous 3PL HTTP calls inside PrestaShop checkout would violate the < 800 ms p95
+            budget and convert NordLogix 3PL downtime into failed customer orders.
+          options:
+            - name: "Synchronous PrestaShop shipping module"
+              description: "Call NordLogix 3PL directly during PaymentModule::validateOrder."
+              pros:
+                - "Requires no message broker or standalone integration service."
+              cons:
+                - "Breaks the < 800 ms p95 checkout budget and turns 3PL outages into lost checkouts."
+            - name: "Private broker and dedicated FulfillmentGateway"
+              description: "Consume orders.EVT012 asynchronously via RabbitMQ/AMQP with DLQ and Redis 7 webhook deduplication."
+              pros:
+                - "Guarantees 0% checkout failure during 3PL outages and isolates OAuth2/HMAC credentials from PHP workers."
+              cons:
+                - "Introduces broker operations, DLQ monitoring, and eventual consistency for dispatch confirmation."
+          chosen: >
+            Option B isolates external 3PL failures from checkout, keeps private data and broker
+            subnets off the internet behind velohub-edge-gw, and enforces idempotency keys across
+            retries and webhook redeliveries.
+        links:
+          related:
+            - DC011
+        owned_by:
+          team: TM005
+        discovery_stage: hypothesis
+        certainty: speculative
+
+  properties:
+    - kind: set
+      entity_type: operation
+      target: orders.EVT012
+      property: exchange
+      description: "Bind orders.EVT012 to broker topic orders.effects.recorded.v1 (prestashop.MCH001)."
+      value:
+        protocol: amqp
+        topic:
+          name: orders.effects.recorded.v1
+          channel_ref: prestashop.MCH001
+          description: "Committed order outbox intent published by OrderEffectsWorker."
+
+    - kind: set
+      entity_type: service
+      target: OrderEffectsWorker
+      property: contracts.asyncapi
+      description: "Publish orders.EVT012 from OrderEffectsWorker onto the private message broker."
+      value:
+        contract_name: order-effects-events
+        slice: orders
+        broker_ref: prestashop.IR007
+        send:
+          - orders.EVT012
+
+    - kind: set
+      entity_type: service
+      target: OrderEffectsWorker
+      property: resource_refs
+      description: "Bind OrderEffectsWorker to primary MySQL outbox and private message broker."
+      value:
+        - prestashop.IR001
+        - prestashop.IR007
+
+    - kind: append
+      entity_type: resource
+      target: prestashop.IR004
+      property: relations
+      description: "Connect PrestaShop Application cluster to private Redis 7 cluster for sessions and cache."
+      value:
+        type: connects_to
+        target: prestashop.IR008
+        outputs: [host, port]
+        description: "Stateless PHP-FPM nodes store sessions and shared cache in private Redis 7 cluster."
+
+    - kind: set
+      entity_type: resource
+      target: prestashop.IR001
+      property: properties
+      description: "Record VeloHub additive MySQL 8.4 outbox and multi-warehouse allocation tables on primary database."
+      value:
+        velohub_tables:
+          - vh_order_outbox
+          - vh_warehouse_allocation
+          - vh_fulfillment_shipment
+        migration_policy: "Backward-compatible additive tables alongside ps_orders and ps_order_detail."
+
+    - kind: append
+      entity_type: context
+      target: Shipping
+      property: dependencies
+      description: "Declare Shipping asynchronous dependency on Orders (orders.EVT012 via broker)."
+      value:
+        name: Orders
+        bounded_context_ref: prestashop.BC008
+        relationship: customer-supplier
+        direction: downstream
+        description: "FulfillmentGateway consumes orders.EVT012 from orders.effects.recorded.v1 to split lines across three warehouses."
+
+    - kind: append
+      entity_type: context
+      target: Shipping
+      property: dependencies
+      description: "Declare Shipping anticorruption-layer dependency on external NordLogix3PL."
+      value:
+        name: NordLogix3PL
+        bounded_context_ref: prestashop.BC013
+        relationship: anticorruption-layer
+        direction: downstream
+        description: "FulfillmentGateway translates VeloHub allocations into NordLogix 3PL OAuth2 REST dispatches and verifies signed webhooks."
+
+  relationships:
+    - kind: add
+      subject: Shipping
+      predicate: contains
+      object: FulfillmentGateway
+      description: "Shipping bounded context contains FulfillmentGateway."
+
+    - kind: add
+      subject: NordLogix3PL
+      predicate: contains
+      object: NordLogixApi
+      description: "NordLogix3PL external bounded context contains NordLogixApi."
+
+    - kind: add
+      subject: Shipping
+      predicate: context_depends_on
+      object: Orders
+      edge_properties:
+        relationship: customer-supplier
+        direction: downstream
+      description: "Shipping consumes committed order intents (orders.EVT012) asynchronously from Orders via the private broker."
+
+    - kind: add
+      subject: Shipping
+      predicate: context_depends_on
+      object: NordLogix3PL
+      edge_properties:
+        relationship: anticorruption-layer
+        direction: downstream
+      description: "Shipping integrates with NordLogix3PL behind FulfillmentGateway as an anticorruption layer."
+
+    - kind: add
+      subject: shipping.RSK004
+      predicate: related_to
+      object: shipping.SLO003
+      description: "SLO003 guards RSK004 checkout availability and DLQ alerting thresholds."
+
+rollback:
+  automatic: true
+  data_loss: false
+  warnings:
+    - "Disabling FulfillmentGateway stops automatic dispatch to Warsaw and NordLogix 3PL; drain or replay queued messages on fulfillment.dispatch.requested.v1 before decommissioning broker queues."
+  external_actions:
+    - "Remove /webhooks/3pl/nordlogix route on velohub-edge-gw and pause NordLogix 3PL webhook emitter."

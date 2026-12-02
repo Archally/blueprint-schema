@@ -1,0 +1,708 @@
+schemaVersion: "2.8.0"
+migration:
+  id: MIG008
+  name: partial-fulfillment-and-split-shipments
+  date: "2026-12-01"
+  status: pending
+  author: "architect"
+  breaking: true
+  semver_impact: major
+  owned_by:
+    team: TM001
+  dependencies:
+    - migration: MIG007
+      reason: "Per-shipment ETAs, partial returns, and invoice reconciliation depend on multi-warehouse allocations and FulfillmentShipmentUpdated events from MIG007."
+  related_decisions:
+    - DC012
+    - DC013
+  inquiry_refs:
+    - orders.INQ004
+    - orders.INQ005
+    - orders.INQ006
+  motivation_refs:
+    goals:
+      - orders.GL003
+      - orders.GL004
+      - shipping.GL003
+  description: >
+    Breaking Phase 3 policy shift from whole-order delivery estimates, return eligibility, and
+    invoicing to per-shipment partial fulfillment across Orders, Shipping, Checkout, and Customers.
+    Updates orders.DR001, orders.VR003, and orders.SR002, adds per-parcel tracking and return
+    operations with QA test cases, and explicitly tracks the three open VeloHub stakeholder
+    inquiries.
+  rationale: |
+    A single VeloHub basket can ship as three separate parcels arriving on different days (bicycle
+    from Poznan on Thursday, helmet from Warsaw on Monday, panniers from NordLogix 3PL mid-week).
+    Whole-order assumptions in orders.DR001, orders.VR003, and orders.SR002 break self-service
+    returns, customer expectations, and SLA reporting.
+
+    Three business policy questions (cross-month partial invoicing, 3PL cancellation cutoff, and
+    failed partial allocation handling) remain intentionally open as tracked inquiries rather than
+    silently guessed.
+  tags:
+    - velohub
+    - phase-3
+    - breaking
+    - partial-fulfillment
+    - split-shipments
+    - returns
+    - invoicing
+
+changes:
+  entities:
+    # --- Breaking rule changes across orders (DR001, VR003, SR002) ---
+    - kind: modify
+      entity_type: rule
+      target: orders.DR001
+      description: "Breaking: shift delivery estimate from single carrier transit text to per-warehouse parcel ETA list."
+      reason: "A three-warehouse basket needs separate delivery estimates per parcel (Poznan, Warsaw, NordLogix 3PL)."
+      before:
+        id: orders.DR001
+        name: "The delivery estimate is the carrier transit time"
+        description: "Shows the shopper the merchant's own promise of transit time."
+        logic:
+          then: "deliveryEstimate = carrier.transitTime[shopperLanguage]"
+        concepts: [orders.CN002, shipping.CN001]
+        summary: "The estimate shown at checkout is the carrier's transit-time text; no date is computed."
+        fact: "Carrier.delay (per language, required, at most 512 characters)"
+        scope: "checkout carrier choice"
+        implementation: as-is
+      after:
+        id: orders.DR001
+        name: "Each planned parcel derives its delivery estimate from its assigned warehouse and carrier"
+        description: >
+          Breaking change from whole-order Carrier.delay text: checkout and order tracking compute
+          one delivery estimate window per planned warehouse parcel (Central Poznan, Regional
+          Warsaw, NordLogix 3PL) rather than a single order-wide transit string.
+        logic:
+          when: "a cart or order spans one or more fulfillment warehouses"
+          then: "deliveryEstimates = map(parcel -> estimateWindow(parcel.warehouse, parcel.carrier, shopperLanguage))"
+        concepts: [orders.CN002, shipping.CN001, shipping.CN004]
+        summary: "Per-parcel delivery estimate derived from each parcel's warehouse cutoff and carrier transit time."
+        fact: "FOR EACH Shipment s OF Order: s.estimatedDeliveryWindow = deriveETA(s.warehouse, s.carrier)"
+        scope: "checkout delivery step and customer parcel tracking"
+        implementation: to-be
+        provenance: &velohub_p3
+          discovery_stage: hypothesis
+          certainty: speculative
+
+    - kind: modify
+      entity_type: rule
+      target: orders.VR003
+      description: "Breaking: unlock customer returns per delivered shipment instead of waiting for whole-order shipment."
+      reason: "A shopper who receives a helmet on Monday must be able to return it on Tuesday even while the bicycle arrives Thursday."
+      before:
+        id: orders.VR003
+        name: "Returns are open only when enabled, for a paid and shipped order, within the return period"
+        description: "Keeps return requests within the period the merchant allows after delivery."
+        logic:
+          when: "a customer asks to return products of an order"
+          then: "returns are enabled AND the order is paid and shipped AND (returnPeriodDays = 0 OR today - order.deliveryDate <= returnPeriodDays)"
+        modality: obligatory
+        concepts: [orders.CN002, orders.CN007]
+        summary: "Returns are open while enabled, for a paid and shipped order, within the return period after delivery."
+        fact: "Configuration.PS_ORDER_RETURN AND Order.isPaidAndShipped() AND Order.getNumberOfDays()"
+        scope: "storefront return request; the back-office return command checks only that returns are enabled and the order is delivered"
+        implementation: as-is
+      after:
+        id: orders.VR003
+        name: "Returns are open per delivered shipment within that parcel's return period and remaining quantity"
+        description: >
+          Breaking change from whole-order Order.isPaidAndShipped(): return eligibility is evaluated
+          per delivered shipment line so a customer can return an already-delivered parcel while
+          other parcels of the same order remain in transit.
+        logic:
+          when: "a customer requests to return line items from a split-fulfillment order"
+          then: "returns are enabled AND order is paid AND target shipment is delivered AND (returnPeriodDays = 0 OR today - shipment.deliveryDate <= returnPeriodDays) AND requestedQty <= line.remainingReturnableQty"
+        modality: obligatory
+        concepts: [orders.CN002, orders.CN007, shipping.CN004]
+        summary: "Per-shipment return eligibility gated by each parcel's delivery date and remaining unreturned line quantity."
+        fact: "Configuration.PS_ORDER_RETURN AND Order.isPaid() AND Shipment.isDelivered() AND (today - Shipment.delivery_date <= PS_ORDER_RETURN_NB_DAYS) AND qty <= line.remaining"
+        scope: "storefront self-service parcel returns and back-office return handling"
+        implementation: to-be
+        provenance: *velohub_p3
+
+    - kind: modify
+      entity_type: rule
+      target: orders.SR002
+      description: "Breaking: adapt invoice issuance and reconciliation for multi-shipment partial fulfillment, pending INQ004."
+      reason: "Split shipments across calendar months require explicit invoice-to-shipment reconciliation and strict refund value capping."
+      before:
+        id: orders.SR002
+        name: "An order gets its invoice on an invoicing status or on request"
+        description: "Keeps an order from being invoiced twice."
+        logic:
+          when: "an order enters a status whose invoice flag is set, or the merchant asks for an invoice"
+          then: "the order gets an invoice number when invoicing is enabled and it has none"
+        modality: obligatory
+        concepts: [orders.CN002, orders.CN006]
+        summary: "An order is invoiced once, on entering an invoicing status or on the merchant's request; payment is not a condition."
+        fact: "OrderState.invoice = true AND Order.invoice_number = 0 => Order.setInvoice()"
+        scope: "order status change; back-office invoice generation"
+        implementation: as-is
+      after:
+        id: orders.SR002
+        name: "Invoices reconcile cleanly across split shipments without duplicate numbering or over-refund"
+        description: >
+          Breaking update for partial fulfillment: reconciles invoice lines against dispatched
+          shipments without issuing duplicate invoice numbers on retries. Whether cross-month split
+          orders emit one consolidated invoice on payment capture or per-shipment invoices on
+          dispatch stays gated on Finance Controller inquiry orders.INQ004.
+        logic:
+          when: "payment is captured or a split shipment is dispatched for an order with invoicing enabled"
+          then: "issue invoice according to the settled orders.INQ004 policy with unique sequential number AND cap cumulative partial refunds at remaining unreturned line value"
+        modality: obligatory
+        concepts: [orders.CN002, orders.CN006, shipping.CN004]
+        summary: "Multi-shipment invoice reconciliation with sequential uniqueness and refund value capping; timing awaits orders.INQ004."
+        fact: "UNIQUE(OrderInvoice.number) AND SUM(creditSlips.lineValue) <= OrderDetail.remainingValue"
+        scope: "order payment capture, split-shipment dispatch, and finance reconciliation"
+        implementation: to-be
+        provenance: *velohub_p3
+
+    # --- Cross-context operations (orders, checkout, customers) ---
+    - kind: add
+      entity_type: operation
+      target: orders.CMD046
+      description: "Add ReconcileShipmentStatus command reacting to shipping.EVT017."
+      after:
+        id: orders.CMD046
+        name: ReconcileShipmentStatus
+        kind: command
+        task_type: automated
+        dispatch: inprocess
+        description: >
+          Consumes deduplicated FulfillmentShipmentUpdated events from the private broker, updates
+          per-shipment fulfillment progress on the order projection, derives partial vs complete
+          fulfillment state, and triggers invoice reconciliation per orders.SR002.
+        implementation: to-be
+        idempotent: true
+        idempotency_key: "order_id:shipment_id:event_version"
+        materializes:
+          - concept: orders.CN002
+            action: update
+        reacts_to:
+          - operation: shipping.EVT017
+            policy: reconcile-order-from-shipment-update
+            condition: verified shipment update received on fulfillment.shipment.updated.v1
+        governed_by:
+          - rule: orders.SR002
+        provenance: *velohub_p3
+
+    - kind: add
+      entity_type: operation
+      target: orders.CMD047
+      description: "Add RequestParcelReturn command enabling customer self-service returns per delivered parcel."
+      after:
+        id: orders.CMD047
+        name: RequestParcelReturn
+        kind: command
+        task_type: user-decision
+        dispatch: inprocess
+        description: >
+          Allows an authenticated customer to initiate a return for line items belonging to an
+          already-delivered shipment while sibling shipments of the same order are still in transit,
+          enforcing orders.VR003 and orders.VR004 refund value caps.
+        implementation: to-be
+        initiated_by:
+          - orders.ACT001
+        materializes:
+          - concept: orders.CN007
+            action: create
+        produces:
+          operations:
+            - orders.EVT013
+          mode: all
+        governed_by:
+          - rule: orders.VR003
+          - rule: orders.VR004
+        provenance: *velohub_p3
+
+    - kind: add
+      entity_type: operation
+      target: orders.EVT013
+      description: "Add ParcelReturnRequested event."
+      after:
+        id: orders.EVT013
+        name: ParcelReturnRequested
+        kind: event
+        description: "A customer opened a return request scoped to one delivered shipment and verified remaining line quantity."
+        implementation: to-be
+        provenance: *velohub_p3
+
+    - kind: add
+      entity_type: operation
+      target: checkout.QRY010
+      description: "Add EstimateSplitParcelDelivery query returning per-warehouse parcel ETAs at checkout."
+      after:
+        id: checkout.QRY010
+        name: EstimateSplitParcelDelivery
+        kind: query
+        dispatch: inprocess
+        description: >
+          Computes how a shopper's basket splits across Central Poznan, Regional Warsaw, and
+          NordLogix 3PL and returns per-parcel delivery estimate windows during checkout without
+          making synchronous outbound 3PL network calls.
+        implementation: to-be
+        initiated_by:
+          - checkout.ACT001
+        governed_by:
+          - rule: orders.DR001
+        provenance: *velohub_p3
+
+    - kind: add
+      entity_type: operation
+      target: customers.QRY015
+      description: "Add GetCustomerParcelTracking OIDC JWT query for customer-scoped per-parcel tracking."
+      after:
+        id: customers.QRY015
+        name: GetCustomerParcelTracking
+        kind: query
+        exchange:
+          protocol: http
+          endpoint:
+            path: /orders/{orderReference}/parcels
+            method: GET
+            group: customers
+        description: >
+          Returns per-parcel carrier tracking, delivery estimate windows, and return eligibility
+          for the authenticated customer's own order via short-lived OIDC JWT token or storefront
+          session cookie.
+        implementation: to-be
+        initiated_by:
+          - orders.ACT001
+        governed_by:
+          - rule: orders.DR001
+          - rule: orders.VR003
+        provenance: *velohub_p3
+
+    # --- Three Explicit Open Stakeholder Inquiries from VeloHub Brief Section 6 ---
+    - kind: add
+      entity_type: inquiry
+      target: orders.INQ004
+      description: "Track open Finance Controller question on partial invoicing across calendar months."
+      after:
+        id: orders.INQ004
+        statement: "When an order splits into three parcels across two calendar months, does VeloHub issue one consolidated invoice on payment capture or separate per-shipment invoices on dispatch?"
+        summary: "Partial invoicing policy across calendar months (Finance Controller)"
+        description: >
+          Intentionally unresolved at kickoff (VH-PROJ-2026-12 Section 6.1). Directly governs
+          orders.SR002 invoice timing, VAT period reporting, and credit-slip reconciliation for
+          split shipments spanning month boundaries.
+        category: legal
+        affects:
+          operation_refs:
+            - orders.CMD017
+            - orders.CMD046
+          concept_refs:
+            - orders.CN006
+            - shipping.CN004
+        goal_refs:
+          - orders.GL004
+        risk_refs:
+          - orders.RSK008
+        stakeholders:
+          - orders.ACT003
+          - orders.ACT002
+        owner: orders.ACT002
+        blocking: true
+        status: open
+        discovery_stage: hypothesis
+        certainty: speculative
+        tags: [velohub, finance, invoicing, blocking]
+
+    - kind: add
+      entity_type: inquiry
+      target: orders.INQ005
+      description: "Track open Operations & NordLogix 3PL question on post-dispatch cancellation cutoff window."
+      after:
+        id: orders.INQ005
+        statement: "After dispatch is accepted by NordLogix 3PL, what is the exact cutoff window (for example before status PICKING_STARTED) where a customer cancellation can still abort shipment versus requiring a post-delivery return?"
+        summary: "NordLogix 3PL cancellation cutoff window (Operations & 3PL)"
+        description: >
+          Intentionally unresolved at kickoff (VH-PROJ-2026-12 Section 6.2). Determines when
+          CancelOrder can send an abort command to NordLogix 3PL versus rejecting cancellation and
+          directing the shopper to RequestParcelReturn after delivery.
+        category: dependency
+        affects:
+          operation_refs:
+            - orders.CMD002
+            - shipping.CMD020
+            - orders.CMD047
+          concept_refs:
+            - orders.CN002
+            - shipping.CN004
+        goal_refs:
+          - orders.GL003
+          - shipping.GL003
+        stakeholders:
+          - orders.ACT002
+          - shipping.ACT001
+        owner: orders.ACT002
+        blocking: true
+        status: open
+        discovery_stage: hypothesis
+        certainty: speculative
+        tags: [velohub, 3pl, cancellation, blocking]
+
+    - kind: add
+      entity_type: inquiry
+      target: orders.INQ006
+      description: "Track open Product & BOK question on handling partial allocation stockouts after checkout."
+      after:
+        id: orders.INQ006
+        statement: "If Poznan confirms the bicycle immediately but NordLogix 3PL rejects the panniers due to stockout 10 minutes after checkout, should VeloHub auto-cancel only the pannier line with automatic partial refund or hold the entire order for BOK contact?"
+        summary: "Failed partial allocation policy after checkout (Product & BOK)"
+        description: >
+          Intentionally unresolved at kickoff (VH-PROJ-2026-12 Section 6.3). Governs compensation
+          workflow when one warehouse confirms stock while an external 3PL asynchronously rejects
+          a sibling allocation line.
+        category: business
+        affects:
+          operation_refs:
+            - shipping.CMD019
+            - orders.CMD046
+            - orders.CMD015
+          concept_refs:
+            - orders.CN002
+            - shipping.CN004
+        goal_refs:
+          - orders.GL003
+        stakeholders:
+          - orders.ACT003
+          - orders.ACT004
+        owner: orders.ACT002
+        blocking: true
+        status: open
+        discovery_stage: hypothesis
+        certainty: speculative
+        tags: [velohub, stockout, partial-refund, blocking]
+
+    # --- Risk & Security ---
+    - kind: add
+      entity_type: risk
+      target: orders.RSK008
+      description: "Add risk for cross-month VAT invoice mismatch and over-refund exposure on split shipments."
+      after:
+        id: orders.RSK008
+        statement: "Split shipments spanning calendar months create VAT invoice timing mismatches and partial refund over-credit exposure"
+        summary: "Split-shipment invoicing and refund cap risk"
+        description: >
+          Issuing invoices before settling orders.INQ004 or permitting repeated parcel returns
+          without strict remaining-value enforcement could produce VAT discrepancies or refund
+          more than the customer paid on a line.
+        likelihood: medium
+        impact: high
+        mitigation: >
+          Keep invoice timing gated on Finance Controller resolution of orders.INQ004 and enforce
+          orders.VR004 remaining line-value ceilings on every parcel return and partial refund.
+        contingency: "Run nightly reconciliation on the MySQL 8.4 read replica comparing ps_order_invoice, ps_order_slip, and vh_fulfillment_shipment."
+        owner: orders.ACT002
+        status: identified
+        affects:
+          operation_refs:
+            - orders.CMD046
+            - orders.CMD047
+          concept_refs:
+            - orders.CN006
+            - orders.CN009
+        goal_refs:
+          - orders.GL004
+        discovery_stage: hypothesis
+        certainty: speculative
+
+    - kind: add
+      entity_type: security
+      target: orders.SEC003
+      description: "Add OIDC JWT customer-scoped access control requirement for parcel tracking."
+      after:
+        id: orders.SEC003
+        name: "Customer-Scoped OIDC JWT Parcel Tracking Access Control"
+        type: authorization
+        standard: "OIDC JWT / Session Cookie"
+        requirement: >
+          Public parcel-tracking endpoints behind velohub-edge-gw must authenticate shoppers via
+          storefront session cookie or short-lived OIDC JWT and restrict results strictly to orders
+          owned by the authenticated customer.
+        operations:
+          - customers.QRY015
+          - orders.CMD047
+        concepts:
+          - orders.CN002
+          - shipping.CN004
+        provenance: *velohub_p3
+
+    # --- Concrete QA Test Cases (covering DR001, VR003, SR002, VR004) ---
+    - kind: add
+      entity_type: test-case
+      target: orders.TC008
+      description: "Add QA happy-path test for three-warehouse split parcel checkout ETAs."
+      after:
+        id: orders.TC008
+        name: "Single basket splits into three warehouse parcels with per-parcel ETAs"
+        summary: "Shopper buying bicycle (Poznan), helmet (Warsaw), and panniers (NordLogix 3PL) sees three distinct parcel ETAs and pays once."
+        validates:
+          operations:
+            - checkout.QRY010
+            - orders.CMD001
+            - customers.QRY015
+          rules:
+            - orders.DR001
+        given:
+          description: "Shopper cart contains bicycle in Central Poznan, helmet in Regional Warsaw, and panniers in NordLogix 3PL."
+          state:
+            basketWarehouses: ["poznan-central", "warsaw-regional", "nordlogix-3pl"]
+            singlePayment: true
+        when:
+          operation: checkout.QRY010
+          description: "Shopper reaches the checkout delivery step for the multi-warehouse basket."
+        expected_result:
+          status: success
+          code: 200
+          behavior: "Checkout returns three parcel delivery windows (helmet Monday, panniers Wednesday, bicycle Thursday) without calling NordLogix 3PL synchronously."
+        tags: [velohub, split-shipments, eta]
+        provenance: *velohub_p3
+
+    - kind: add
+      entity_type: test-case
+      target: orders.TC009
+      description: "Add QA test for Tuesday helmet return while bicycle parcel arrives Thursday."
+      after:
+        id: orders.TC009
+        name: "Shopper returns Monday-delivered helmet on Tuesday before Thursday bicycle delivery"
+        summary: "Self-service return succeeds for the delivered Warsaw parcel while the Poznan bicycle shipment is still in transit."
+        validates:
+          operations:
+            - orders.CMD047
+            - orders.EVT013
+            - customers.QRY015
+          rules:
+            - orders.VR003
+        given:
+          description: "Paid multi-warehouse order has helmet parcel delivered on Monday (within 14-day return window) and bicycle parcel scheduled for Thursday."
+          state:
+            orderPaid: true
+            helmetShipmentStatus: "delivered"
+            helmetDeliveredDaysAgo: 1
+            bicycleShipmentStatus: "in-transit"
+        when:
+          operation: orders.CMD047
+          description: "Authenticated customer submits a Tuesday return request for the delivered helmet parcel."
+        expected_result:
+          status: success
+          code: 201
+          behavior: "Return request is created for the helmet line and ParcelReturnRequested fires while the bicycle parcel stays in transit."
+        tags: [velohub, partial-returns, reference-scenario]
+        provenance: *velohub_p3
+
+    - kind: add
+      entity_type: test-case
+      target: orders.EC003
+      description: "Add QA edge case verifying multi-shipment reconciliation keeps invoice numbering unique."
+      after:
+        id: orders.EC003
+        name: "Split shipment status reconciliation preserves sequential invoice uniqueness"
+        summary: "Reconciling three asynchronous FulfillmentShipmentUpdated events never allocates duplicate invoice numbers."
+        validates:
+          operations:
+            - orders.CMD046
+            - shipping.EVT017
+          rules:
+            - orders.SR002
+        given:
+          description: "Order with three warehouse shipments receives concurrent dispatch updates from Poznan, Warsaw, and NordLogix 3PL."
+          state:
+            shipmentCount: 3
+            invoicingEnabled: true
+        when:
+          operation: orders.CMD046
+          description: "Orders reconciles each incoming FulfillmentShipmentUpdated event using idempotency key order_id:shipment_id:event_version."
+        expected_result:
+          status: success
+          behavior: "Order transitions cleanly through partially-shipped to fully-delivered and enforces unique sequential invoice numbering per settled orders.INQ004 policy."
+        tags: [velohub, invoicing, reconciliation]
+        provenance: *velohub_p3
+
+    - kind: add
+      entity_type: test-case
+      target: orders.ER005
+      description: "Add QA error case verifying returns or refunds cannot exceed remaining unreturned line value."
+      after:
+        id: orders.ER005
+        name: "Parcel return or partial refund exceeding remaining line value is rejected"
+        summary: "Attempting to return an undelivered parcel or refund above remaining unreturned line value fails cleanly."
+        validates:
+          operations:
+            - orders.CMD047
+            - orders.CMD015
+          rules:
+            - orders.VR003
+            - orders.VR004
+        given:
+          description: "Helmet line of quantity 1 was already returned and refunded; bicycle parcel is still in transit."
+          state:
+            helmetRemainingQty: 0
+            bicycleShipmentStatus: "in-transit"
+        when:
+          operation: orders.CMD047
+          description: "Customer attempts a second return on the helmet line or a return on the undelivered bicycle parcel."
+        expected_result:
+          status: failure
+          code: 422
+          behavior: "Request is rejected without creating an OrderReturn or credit slip; cumulative refunds never exceed remaining unreturned line value."
+        tags: [velohub, financial-integrity, returns]
+        provenance: *velohub_p3
+
+    # --- Architectural Decision ---
+    - kind: add
+      entity_type: decision
+      target: DC013
+      placement:
+        file: decisions.yaml
+      description: "Record ADR DC013 shifting delivery estimates, returns, and invoice reconciliation to per-shipment scope."
+      after:
+        id: DC013
+        title: "Shift delivery estimates, returns, and invoicing from whole-order to per-shipment scope"
+        summary: "Adopt per-shipment eligibility and ETA projection across Orders, Shipping, Checkout, and Customers while holding three open policy inquiries explicitly."
+        date: "2026-12-01"
+        status: proposed
+        decision_scope: orders
+        description: >
+          Breaking policy decision updating orders.DR001, orders.VR003, and orders.SR002 so
+          shoppers see per-parcel ETAs and can return any delivered parcel independently. Defers
+          cross-month invoicing timing (orders.INQ004), 3PL cancellation cutoff (orders.INQ005),
+          and stockout compensation (orders.INQ006) to stakeholder sign-off.
+        rationale:
+          problem: >
+            Vanilla PrestaShop couples delivery delay, returnability, and invoicing to a single
+            order state, blocking multi-warehouse split deliveries arriving on different dates.
+          options:
+            - name: "Split basket into separate orders at checkout"
+              description: "Create up to three independent PrestaShop Order records during PaymentModule::validateOrder."
+              pros:
+                - "Reuses existing single-order return and carrier logic with minimal rule changes."
+              cons:
+                - "Fragments customer order history, vouchers, and single-payment settlement across multiple order IDs."
+            - name: "Unified order with per-shipment fulfillment projections"
+              description: "Keep one customer order and refactor orders.DR001, orders.VR003, and orders.SR002 to shipment granularity."
+              pros:
+                - "Preserves single-basket payment and unified order reference while unlocking per-parcel ETAs and Tuesday helmet returns."
+              cons:
+                - "Breaking policy change requiring cross-context updates across Orders, Shipping, Checkout, Customers, and QA suites."
+          chosen: >
+            Option B preserves single-basket payment, unified order reference, and customer UX
+            while cleanly refactoring orders.DR001, orders.VR003, and orders.SR002 to shipment
+            granularity.
+        links:
+          related:
+            - DC012
+        owned_by:
+          team: TM001
+        discovery_stage: hypothesis
+        certainty: speculative
+
+  properties:
+    - kind: append
+      entity_type: service
+      target: OrderService
+      property: contracts.inprocess.provide
+      description: "Bind ReconcileShipmentStatus to OrderService."
+      value: orders.CMD046
+
+    - kind: append
+      entity_type: service
+      target: OrderService
+      property: contracts.inprocess.provide
+      description: "Bind RequestParcelReturn to OrderService."
+      value: orders.CMD047
+
+    - kind: append
+      entity_type: service
+      target: OrderService
+      property: contracts.inprocess.provide
+      description: "Bind ParcelReturnRequested to OrderService."
+      value: orders.EVT013
+
+    - kind: set
+      entity_type: service
+      target: OrderService
+      property: contracts.asyncapi
+      description: "Subscribe OrderService to FulfillmentShipmentUpdated on the private broker."
+      value:
+        contract_name: order-fulfillment-updates
+        slice: orders
+        broker_ref: prestashop.IR007
+        receive:
+          - shipping.EVT017
+
+    - kind: append
+      entity_type: service
+      target: CheckoutService
+      property: contracts.inprocess.provide
+      description: "Bind EstimateSplitParcelDelivery query to CheckoutService."
+      value: checkout.QRY010
+
+    - kind: append
+      entity_type: service
+      target: CustomerService
+      property: contracts.openapi.expose
+      description: "Expose GetCustomerParcelTracking on CustomerService OpenAPI contract."
+      value: customers.QRY015
+
+    - kind: append
+      entity_type: context
+      target: Checkout
+      property: dependencies
+      description: "Declare Checkout dependency on Shipping for per-warehouse parcel ETA calculation."
+      value:
+        name: Shipping
+        bounded_context_ref: prestashop.BC010
+        coupling: inprocess
+        relationship: customer-supplier
+        direction: downstream
+        description: "Checkout reads per-warehouse carrier transit tables and split estimates from Shipping (orders.DR001)."
+
+    - kind: append
+      entity_type: context
+      target: Customers
+      property: dependencies
+      description: "Declare Customers dependency on Shipping for authenticated per-parcel tracking."
+      value:
+        name: Shipping
+        bounded_context_ref: prestashop.BC010
+        coupling: inprocess
+        relationship: customer-supplier
+        direction: downstream
+        description: "Customers serves OIDC JWT-scoped per-parcel tracking and return-eligibility views backed by Shipping shipments."
+
+  relationships:
+    - kind: add
+      subject: Checkout
+      predicate: context_depends_on
+      object: Shipping
+      edge_properties:
+        relationship: customer-supplier
+        direction: downstream
+      description: "Checkout depends on Shipping for multi-warehouse parcel ETA derivation."
+
+    - kind: add
+      subject: Customers
+      predicate: context_depends_on
+      object: Shipping
+      edge_properties:
+        relationship: customer-supplier
+        direction: downstream
+      description: "Customers depends on Shipping to expose per-parcel tracking and return windows."
+
+    - kind: add
+      subject: orders.RSK008
+      predicate: related_to
+      object: orders.INQ004
+      description: "RSK008 VAT timing exposure depends on settling Finance Controller inquiry INQ004."
+
+rollback:
+  automatic: false
+  data_loss: false
+  warnings:
+    - "Breaking policy change: reverting from per-shipment returns and split ETAs requires migrating open per-parcel returns and customer UI views back to whole-order rules."
+  external_actions:
+    - "Coordinate storefront UI rollback and notify Finance and BOK teams before reverting partial-fulfillment flags."

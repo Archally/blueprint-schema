@@ -1,0 +1,226 @@
+engineVersion: "0.1"
+# Telemetry routes in the infrastructure `telemetry` section and in `telemetry_roles`. Every
+# reference they hold resolves on its own; a dangling one is a cross-reference error. These rules
+# read references against each other: a stream against the flow's target, an input in `fed_by`
+# against the flow that names it, environments, implementation states, log conventions and the
+# roles of the resources at either end. Errors where the model contradicts itself, warnings where a
+# statement is likely incomplete, and one info where the model states a route as unknown. Override
+# per project via .blueprint-lint.yaml.
+rules:
+  - id: telemetry-flow-target-without-role
+    severity: warn
+    description: >-
+      A telemetry flow whose `target` is a resource with neither a collector nor a store role in
+      `telemetry_roles`. A reader cannot tell whether the records stop there or are forwarded, and no
+      route can continue from it. Fix by stating the role the resource plays.
+    find:
+      entity_type: TelemetryFlow
+    check:
+      custom:
+        module: ./telemetry-routes.mjs
+        export: telemetryTargetWithoutRole
+    message: 'Telemetry flow {flow} ends at {target}, which states neither a collector nor a store role. Add `telemetry_roles` to {target}.'
+
+  - id: telemetry-stream-not-in-target
+    severity: error
+    description: >-
+      A telemetry flow whose `stream_ref` names a stream that another store declares. A flow lands
+      in a stream of the store it reaches, so the two references contradict each other.
+    find:
+      entity_type: TelemetryFlow
+    check:
+      custom:
+        module: ./telemetry-routes.mjs
+        export: telemetryStreamNotInTarget
+    message: 'Telemetry flow {flow} lands in {stream}, a stream of {store}, but its target is {target}. Name a stream of {target}, or change the target.'
+
+  - id: telemetry-stream-signal-mismatch
+    severity: error
+    description: >-
+      A telemetry flow that lands in a stream of its target holding another signal. A stream retains
+      one signal, so logs cannot land in a metrics stream.
+    find:
+      entity_type: TelemetryFlow
+    check:
+      custom:
+        module: ./telemetry-routes.mjs
+        export: telemetryStreamSignalMismatch
+    message: 'Telemetry flow {flow} carries {signal} into {stream}, which holds {held}.'
+
+  - id: telemetry-collector-output-without-inputs
+    severity: info
+    description: >-
+      A telemetry flow leaving a collector that names no input in `fed_by`. Nothing joins it to the
+      flows that reach the collector, so the route from any of them onward is unknown. Valid when the
+      inputs are not established; name them in `fed_by` once they are.
+    find:
+      entity_type: TelemetryFlow
+    check:
+      custom:
+        module: ./telemetry-routes.mjs
+        export: telemetryCollectorOutputWithoutInputs
+    message: 'Telemetry flow {flow} leaves collector {collector} and names no input in `fed_by`, so no route continues on it.'
+
+  - id: telemetry-fed-by-not-incoming
+    severity: error
+    description: >-
+      A telemetry flow that names in `fed_by` a flow ending somewhere other than its own source.
+      Only a flow that reaches the collector can be forwarded by it.
+    find:
+      entity_type: TelemetryFlow
+    check:
+      custom:
+        module: ./telemetry-routes.mjs
+        export: telemetryFedByNotIncoming
+    message: 'Telemetry flow {flow} leaves {source} and names inputs that do not end there: {inputs}.'
+
+  - id: telemetry-fed-by-signal-mismatch
+    severity: error
+    description: >-
+      A telemetry flow that names in `fed_by` a flow carrying another signal. A hop carries one
+      signal, and a collector forwards each signal on flows of that signal.
+    find:
+      entity_type: TelemetryFlow
+    check:
+      custom:
+        module: ./telemetry-routes.mjs
+        export: telemetryFedBySignalMismatch
+    message: 'Telemetry flow {flow} carries {signal} and names inputs of another signal: {inputs}.'
+
+  - id: telemetry-route-crosses-environments
+    severity: error
+    description: >-
+      A telemetry flow that names in `fed_by` a flow sharing none of its environments, where both
+      state their environments. No record can take that pair of hops, because in no environment do
+      both exist.
+    find:
+      entity_type: TelemetryFlow
+    check:
+      custom:
+        module: ./telemetry-routes.mjs
+        export: telemetryRouteCrossesEnvironments
+    message: 'Telemetry flow {flow} exists in {environments} and names inputs that share none of them: {inputs}.'
+
+  - id: telemetry-as-is-route-over-planned-parts
+    severity: warn
+    description: >-
+      A telemetry flow stated as `as-is` whose input flow, source or target states another
+      implementation state. A hop that exists cannot carry records from a part that does not exist
+      yet; one of the two states is out of date.
+    find:
+      entity_type: TelemetryFlow
+    check:
+      custom:
+        module: ./telemetry-routes.mjs
+        export: telemetryAsIsRouteOverPlannedParts
+    message: 'Telemetry flow {flow} is as-is, but these parts are not: {parts}.'
+
+  - id: telemetry-convention-change-without-transform
+    severity: warn
+    description: >-
+      A log flow whose log convention differs from the convention of an input in `fed_by`, with no
+      `parse` or `map` transform that applies to that input. The record shape changes inside the
+      collector, and the model does not say how.
+    find:
+      entity_type: TelemetryFlow
+    check:
+      custom:
+        module: ./telemetry-routes.mjs
+        export: telemetryConventionChangeWithoutTransform
+    message: 'Telemetry flow {flow} follows {convention}, and these inputs follow another convention with no parse or map step for them: {inputs}.'
+
+  - id: telemetry-endpoint-not-in-environment
+    severity: warn
+    description: >-
+      A telemetry flow placed in an environment for which its source or target resource has no
+      configuration, where that resource configures typed environments (ENV###) and not `ALL`. The
+      hop names an endpoint the environment may not have.
+    find:
+      entity_type: TelemetryFlow
+    check:
+      custom:
+        module: ./telemetry-routes.mjs
+        export: telemetryEndpointNotInEnvironment
+    message: 'Telemetry flow {flow} names endpoints with no configuration in its environment: {missing}.'
+
+  - id: telemetry-tail-into-gateway
+    severity: warn
+    description: >-
+      A telemetry flow with `acquisition: tail` whose target is a gateway collector. Tailing reads
+      files or captured output on the source's host, which only a collector placed as an agent beside
+      the workload can do.
+    find:
+      entity_type: TelemetryFlow
+    check:
+      custom:
+        module: ./telemetry-routes.mjs
+        export: telemetryTailIntoGateway
+    message: 'Telemetry flow {flow} tails into {target}, a gateway collector. Route it through an agent collector on the source host.'
+
+  - id: telemetry-legacy-sink-unmatched
+    severity: error
+    description: >-
+      A telemetry flow whose `legacy_sink` is not, character for character, an entry of its source
+      resource's `observability.logs_to` (logs) or `observability.metrics_to` (metrics). The quote is
+      what ties the typed route to the label it states, so a quote that matches no entry ties it to
+      nothing and the label still shows as unrouted.
+    find:
+      entity_type: TelemetryFlow
+    check:
+      custom:
+        module: ./telemetry-routes.mjs
+        export: telemetryLegacySinkUnmatched
+    message: 'Telemetry flow {flow} quotes "{sink}" as its legacy sink, which is not an entry of {list}.'
+
+  - id: telemetry-instrumentation-not-imported
+    severity: warn
+    description: >-
+      A telemetry flow from a service that names a package in `instrumentation_refs` the service does
+      not list in `imports`. The library that creates the records is a dependency of the service.
+    find:
+      entity_type: TelemetryFlow
+    check:
+      custom:
+        module: ./telemetry-routes.mjs
+        export: telemetryInstrumentationNotImported
+    message: 'Telemetry flow {flow} is instrumented with {packages}, which service {service} does not import.'
+
+  - id: telemetry-viewer-queries-non-store
+    severity: warn
+    description: >-
+      A resource with a viewer role that queries a resource without a store role. A viewer reads
+      retained telemetry, so what it queries is a store; state the store role, or name the store
+      the data is kept in.
+    find:
+      entity_type: InfraResource
+    check:
+      custom:
+        module: ./telemetry-routes.mjs
+        export: telemetryViewerQueriesNonStore
+    message: 'Viewer {viewer} queries resources that state no store role: {stores}.'
+
+  - id: telemetry-viewer-stream-not-in-store
+    severity: error
+    description: >-
+      A viewer query whose `stream_refs` names a stream another store declares. A query reads streams
+      of the store it names.
+    find:
+      entity_type: InfraResource
+    check:
+      custom:
+        module: ./telemetry-routes.mjs
+        export: telemetryViewerStreamNotInStore
+    message: 'Viewer {viewer} queries streams of another store: {streams}.'
+
+  - id: telemetry-viewpoint-viewer-without-role
+    severity: warn
+    description: >-
+      A telemetry viewpoint displayed in a resource that states no viewer role. A viewpoint is shown
+      where people query telemetry; state the viewer role, or name the viewer.
+    find:
+      entity_type: TelemetryViewpoint
+    check:
+      custom:
+        module: ./telemetry-routes.mjs
+        export: telemetryViewpointViewerWithoutRole
+    message: 'Telemetry viewpoint {viewpoint} is displayed in resources without a viewer role: {viewers}.'

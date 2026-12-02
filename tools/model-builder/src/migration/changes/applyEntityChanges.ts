@@ -13,6 +13,7 @@ import { findEntityByRef } from '../migrationApplyUtils.js';
 import { resolveSchemaLine } from '../../extraction/entities/ownershipDefaults.js';
 import { slicePrefixOf } from '../../extraction/relations/refResolution.js';
 import { WRITTEN_IN, declaredKeyOf, keepDocumentKeys, placeAsWritten, relocateTo, writtenFileOf } from './placeAsWritten.js';
+import { MIGRATION_KINDS, MIGRATION_KIND_ALIASES, appliedBodies, heldKindReason, isFieldMap, migrationKindOf } from '../migrationKinds.js';
 
 // ---------------------------------------------------------------------------
 // Entity-type mapping: migration entity_type → core Entity type + layer
@@ -28,64 +29,21 @@ interface TypeMapping {
  *
  * It is the SECOND route an entity can enter the model by. The first is a file: an `errors:` entry
  * in a domain document is typed by the extractor that reads it. Both routes must land on the same
- * type, and nothing but `applyEntityChanges.route-parity.test.ts` compares them - which is why that
- * test exists rather than a restatement of this table.
+ * type, and `applyEntityChanges.route-parity.test.ts` compares them by driving the real extractors.
  *
- * Several kinds collapse onto one type on purpose, because no distinct type exists: a dependency is
- * a Service, a story and an activity are both a Process, and the three dynamics kinds share
- * Dynamics. Those are decisions, and the parity test names each one so that a future split is
- * noticed rather than assumed.
+ * The map is read off the kind registry (`migrationKinds.ts`), which the validator's body route and
+ * placement check read too, plus the spellings earlier schema lines use for a process and its
+ * activity. Several kinds collapse onto one type on purpose, because no distinct type exists: a
+ * dependency is a Service, a process activity is part of its Process, and the three dynamics kinds
+ * share Dynamics. The parity test names each collapse, so that a future split is noticed rather than
+ * assumed.
  */
-export const MIGRATION_ENTITY_TYPE_MAP: Record<string, TypeMapping> = {
-  concept:          { type: ENTITY_TYPE.Concept,            layer: SCHEMA_TYPE_TO_LAYER['concepts']! },
-  actor:            { type: ENTITY_TYPE.Actor,              layer: SCHEMA_TYPE_TO_LAYER['concepts']! },
-  enumeration:      { type: ENTITY_TYPE.Enumeration,        layer: SCHEMA_TYPE_TO_LAYER['concepts']! },
-  association:      { type: ENTITY_TYPE.Association,         layer: SCHEMA_TYPE_TO_LAYER['concepts']! },
-  operation:        { type: ENTITY_TYPE.Operation,           layer: SCHEMA_TYPE_TO_LAYER['domain']! },
-  error:            { type: ENTITY_TYPE.Error,               layer: SCHEMA_TYPE_TO_LAYER['domain']! },
-  rule:             { type: ENTITY_TYPE.StructuralRule,      layer: SCHEMA_TYPE_TO_LAYER['rules']! },
-  transition:       { type: ENTITY_TYPE.TransitionRule,      layer: SCHEMA_TYPE_TO_LAYER['rules']! },
-  model:            { type: ENTITY_TYPE.Models,              layer: SCHEMA_TYPE_TO_LAYER['models']! },
-  story:            { type: ENTITY_TYPE.Process,               layer: SCHEMA_TYPE_TO_LAYER['story']! },
-  activity:         { type: ENTITY_TYPE.Process,               layer: SCHEMA_TYPE_TO_LAYER['story']! },
-  'user-story':     { type: ENTITY_TYPE.UserStory,           layer: SCHEMA_TYPE_TO_LAYER['story']! },
-  'use-case':       { type: ENTITY_TYPE.UseCase,             layer: SCHEMA_TYPE_TO_LAYER['story']! },
-  question:         { type: ENTITY_TYPE.Question,            layer: SCHEMA_TYPE_TO_LAYER['domain']! },
-  inquiry:          { type: ENTITY_TYPE.Inquiry,             layer: SCHEMA_TYPE_TO_LAYER['motivation']! },
-  party:            { type: ENTITY_TYPE.Party,               layer: SCHEMA_TYPE_TO_LAYER['org']! },
-  department:       { type: ENTITY_TYPE.Department,          layer: SCHEMA_TYPE_TO_LAYER['org']! },
-  team:             { type: ENTITY_TYPE.Team,                layer: SCHEMA_TYPE_TO_LAYER['org']! },
-  context:          { type: ENTITY_TYPE.Context,             layer: SCHEMA_TYPE_TO_LAYER['arch']! },
-  service:          { type: ENTITY_TYPE.Service,             layer: SCHEMA_TYPE_TO_LAYER['arch']! },
-  contract:         { type: ENTITY_TYPE.Contract,            layer: SCHEMA_TYPE_TO_LAYER['arch']! },
-  dependency:       { type: ENTITY_TYPE.Service,             layer: SCHEMA_TYPE_TO_LAYER['arch']! },
-  package:          { type: ENTITY_TYPE.Package,             layer: SCHEMA_TYPE_TO_LAYER['arch']! },
-  goal:             { type: ENTITY_TYPE.Goal,                layer: SCHEMA_TYPE_TO_LAYER['motivation']! },
-  'non-goal':       { type: ENTITY_TYPE.NonGoal,             layer: SCHEMA_TYPE_TO_LAYER['motivation']! },
-  risk:             { type: ENTITY_TYPE.Risk,                layer: SCHEMA_TYPE_TO_LAYER['motivation']! },
-  assumption:       { type: ENTITY_TYPE.Assumption,          layer: SCHEMA_TYPE_TO_LAYER['motivation']! },
-  'trade-off':      { type: ENTITY_TYPE.TradeOff,            layer: SCHEMA_TYPE_TO_LAYER['motivation']! },
-  decision:         { type: ENTITY_TYPE.Decision,            layer: SCHEMA_TYPE_TO_LAYER['decisions']! },
-  capability:       { type: ENTITY_TYPE.Capability,          layer: SCHEMA_TYPE_TO_LAYER['capability']! },
-  'test-case':      { type: ENTITY_TYPE.TestCase,            layer: SCHEMA_TYPE_TO_LAYER['test-cases']! },
-  'fitness-function': { type: ENTITY_TYPE.FitnessFunction,   layer: SCHEMA_TYPE_TO_LAYER['test-cases']! },
-  metric:           { type: ENTITY_TYPE.Metric,              layer: SCHEMA_TYPE_TO_LAYER['quality']! },
-  kpi:              { type: ENTITY_TYPE.KPI,                 layer: SCHEMA_TYPE_TO_LAYER['quality']! },
-  slo:              { type: ENTITY_TYPE.SLO,                 layer: SCHEMA_TYPE_TO_LAYER['quality']! },
-  sla:              { type: ENTITY_TYPE.SLA,                 layer: SCHEMA_TYPE_TO_LAYER['quality']! },
-  security:         { type: ENTITY_TYPE.Security,            layer: SCHEMA_TYPE_TO_LAYER['quality']! },
-  compliance:       { type: ENTITY_TYPE.Compliance,          layer: SCHEMA_TYPE_TO_LAYER['quality']! },
-  resilience:       { type: ENTITY_TYPE.Resilience,          layer: SCHEMA_TYPE_TO_LAYER['quality']! },
-  parallelism:      { type: ENTITY_TYPE.Dynamics,            layer: SCHEMA_TYPE_TO_LAYER['dynamics']! },
-  ordering:         { type: ENTITY_TYPE.Dynamics,            layer: SCHEMA_TYPE_TO_LAYER['dynamics']! },
-  'race-condition': { type: ENTITY_TYPE.Dynamics,            layer: SCHEMA_TYPE_TO_LAYER['dynamics']! },
-  screen:           { type: ENTITY_TYPE.Screen,              layer: SCHEMA_TYPE_TO_LAYER['ui']! },
-  'ui-action':      { type: ENTITY_TYPE.UIAction,            layer: SCHEMA_TYPE_TO_LAYER['ui']! },
-  'ui-navigation':  { type: ENTITY_TYPE.UINavigation,        layer: SCHEMA_TYPE_TO_LAYER['ui']! },
-  resource:         { type: ENTITY_TYPE.RG,                  layer: SCHEMA_TYPE_TO_LAYER['rg']! },
-  milestone:        { type: ENTITY_TYPE.Milestone,           layer: SCHEMA_TYPE_TO_LAYER['roadmap']! },
-  'value-stream':   { type: ENTITY_TYPE.ValueStream,         layer: SCHEMA_TYPE_TO_LAYER['value-stream']! },
-};
+export const MIGRATION_ENTITY_TYPE_MAP: Record<string, TypeMapping> = Object.fromEntries(
+  [...Object.keys(MIGRATION_KINDS), ...Object.keys(MIGRATION_KIND_ALIASES)].map((entityType) => {
+    const row = migrationKindOf(entityType)!;
+    return [entityType, { type: row.graphType, layer: SCHEMA_TYPE_TO_LAYER[row.graphLayer]! }];
+  }),
+);
 
 const RULE_PREFIX_TO_TYPE: Record<string, string> = {
   SR:  ENTITY_TYPE.StructuralRule,
@@ -369,6 +327,17 @@ export function applyEntityChanges(
     const kind = String(change.kind ?? '');
     const entityType = String(change.entity_type ?? '');
     const target = String(change.target ?? '');
+    // Validation refuses both before a replay starts; a caller that applies changes directly is
+    // refused here, before placement or a spread reads the body.
+    const held = heldKindReason(entityType);
+    if (held) {
+      throw new MigrationError(`Entity ${kind} of ${entityType} ${target}: ${held}`);
+    }
+    for (const { label, body } of appliedBodies(kind, change.after)) {
+      if (!isFieldMap(body)) {
+        throw new MigrationError(`Entity ${kind} of ${entityType} ${target}: '${label}' is not a map of the entity's fields`);
+      }
+    }
 
     switch (kind) {
       case 'add': {

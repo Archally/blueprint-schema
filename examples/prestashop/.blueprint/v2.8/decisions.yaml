@@ -650,7 +650,6 @@ decisions:
         - "Permission is CRUD per resource, so there is no way to grant read of one field, or of one shop's rows"
         - "The wire shape is the table shape, so a column rename is a breaking API change the API layer cannot absorb"
     links:
-      superseded_by: [DC007]
       docs:
         - "https://devdocs.prestashop-project.org/9/webservice/"
     declared_impact:

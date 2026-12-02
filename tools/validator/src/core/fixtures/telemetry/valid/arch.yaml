@@ -1,0 +1,16 @@
+# Synthetic: the services and packages the telemetry flows name.
+version: "1.0.0"
+schemaVersion: "2.8.0"
+name: Shop
+packages:
+  - { id: PKG001, name: Serilog, ecosystem: nuget, license: { expression: Apache-2.0 } }
+  - { id: PKG002, name: Serilog.Sinks.OpenTelemetry, ecosystem: nuget, license: { expression: Apache-2.0 } }
+  - { id: PKG003, name: OpenTelemetry.Extensions.Hosting, ecosystem: nuget, license: { expression: Apache-2.0 } }
+contexts:
+  - id: BC001
+    name: Checkout
+    kind: core
+    services:
+      - { id: SVC001, name: checkout-api, kind: api, imports: [PKG001, PKG002, PKG003], implementation: to-be }
+      - { id: SVC002, name: order-worker, kind: worker, imports: [PKG001], implementation: to-be }
+      - { id: SVC003, name: batch-importer, kind: worker, implementation: to-be }

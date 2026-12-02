@@ -4,6 +4,8 @@ export interface ModelVerdict {
   crossErrors: string[];
   referenceSuggestions: string[];
   warnings: string[];
+  declaredSchemaVersion?: string;
+  installedSchemaRelease?: string;
   modelPath: string | undefined;
   filesValidated: number;
   filesSkipped: number;
@@ -19,4 +21,4 @@ export interface TextValidationInput {
   compat?: boolean;
 }
 export function validateModelTexts(args: TextValidationInput): ModelVerdict;
-export function validateModel(args: { model: string; schemas: string; schemaVersion?: string; compat?: boolean; trackedRegister?: string }): ModelVerdict;
+export function validateModel(args: { model: string; schemas: string; schemaVersion?: TextValidationInput['schemaVersion']; compat?: boolean; trackedRegister?: string }): ModelVerdict;

@@ -105,6 +105,11 @@ export function writtenFileOf(entity: { fileOrigin?: string; data?: unknown }): 
   return typeof written === 'string' && written.length > 0 ? written : entity.fileOrigin;
 }
 
+/** The slice of an entity's written file, or null when declared at the model root. */
+export function entitySliceOf(entity: { fileOrigin?: string; data?: unknown }): string | null {
+  return sliceFolderOf(writtenFileOf(entity));
+}
+
 function splitPath(path: string): { folder: string; name: string } {
   const normalized = path.replace(/\\/g, '/');
   const slash = normalized.lastIndexOf('/');

@@ -268,7 +268,10 @@ $defs:
         description: "Target concept of this relationship."
       cardinality:
         type: string
-        description: "Multiplicity (e.g. 1..*, 0..1, *..*). "
+        description: "A single value states multiplicity at the object end. A colon ratio states multiplicity from subject to object. Without a claim for an end, its multiplicity is unknown."
+      subject_cardinality:
+        type: string
+        description: "Multiplicity at the declaring concept for one instance of the object concept, such as 0..1. Use a single-end value. Without a subject-end claim, its multiplicity is unknown."
       description:
         type: string
         description: "Optional clarification of this specific relationship instance."
@@ -579,7 +582,10 @@ $defs:
         description: "Target concept of this association."
       cardinality:
         type: string
-        description: "Multiplicity (e.g. 1..*, 0..1, *..*). "
+        description: "A single value states multiplicity at the object end. A colon ratio states multiplicity from subject to object. Without a claim for an end, its multiplicity is unknown."
+      subject_cardinality:
+        type: string
+        description: "Multiplicity at the subject concept for one instance of the object concept, such as 0..1. Use a single-end value. Without a subject-end claim, its multiplicity is unknown."
       description:
         type: string
         description: "Optional clarification of this association."

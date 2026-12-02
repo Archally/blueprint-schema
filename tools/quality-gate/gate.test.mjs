@@ -269,6 +269,22 @@ describe('collection — the shapes that broke in the stress test', () => {
       'the safety net must not observe the same description a second time under its bare id');
   });
 
+  test('selects the highest patch beyond Number precision in either document order', () => {
+    const model = fs.mkdtempSync(path.join(os.tmpdir(), 'quality-schema-patch-'));
+    const lower = '2.8.9007199254740992';
+    const higher = '2.8.9007199254740993';
+    try {
+      for (const [first, second] of [[lower, higher], [higher, lower]]) {
+        fs.writeFileSync(path.join(model, 'blueprint.yaml'), `schemaVersion: "${first}"\n`);
+        fs.writeFileSync(path.join(model, 'concepts.yaml'), `schemaVersion: "${second}"\n`);
+
+        assert.equal(collectObservations(model).schemaVersion, higher);
+      }
+    } finally {
+      fs.rmSync(model, { recursive: true, force: true });
+    }
+  });
+
   test('takes the highest declared schemaVersion across the model', () => {
     const { schemaVersion } = collectObservations(fixtureRoot);
     assert.equal(schemaVersion, '2.7.0');

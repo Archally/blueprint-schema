@@ -10,7 +10,9 @@ migration:
   date: "2026-02-25"
   status: pending
   description: "Add loyalty program concept and connect it to the orders domain."
-  depends_on: [MIG002, MIG009]   # MIG009 first, so TO-BE shows Shipments before it halts here
+  dependencies:   # MIG009 first, so TO-BE shows Shipments before it halts here
+    - migration: MIG002
+    - migration: MIG009
   tags: [loyalty, rewards, intentionally-invalid]
   # ⚠ Missing related_decisions and rationale → warnings
 

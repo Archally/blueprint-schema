@@ -879,6 +879,11 @@ $defs:
     required:
       - description
     properties:
+      id:
+        $ref: "../metamodel.schema.yaml#/$defs/observability_signal_ref"
+        description: >
+          Optional typed id (OBS###) that lets a telemetry flow name this signal in `carries`. A signal
+          without one cannot be referenced.
       name:
         type: string
         description: "Signal name (e.g. 'order-processing-duration')."

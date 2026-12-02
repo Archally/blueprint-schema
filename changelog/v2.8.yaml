@@ -5,6 +5,549 @@
 #
 # The index, with every line and its status, is ../CHANGELOG.md.
 entries:
+  - version: "2.8.120"
+    date: "2026-12-01"
+    step: "models can declare the exact schema patch they target"
+    summary: |
+      Blueprint headers accept canonical 2.8 patch versions such as `schemaVersion: "2.8.119"`.
+      The root declaration identifies the targeted release. The `version` field identifies
+      the content revision independently. Validation uses the installed schema and reports
+      an advisory if the root targets a newer patch on the same line and the installed
+      release is known. Schema and reference errors still determine validity.
+
+      BACKWARD, PATCH: Existing declarations remain valid and require no migration. Upgrade
+      validators that use the older enumeration before writing nonzero 2.8 patch versions.
+    changes:
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/metamodel.schema.yaml#/$defs/schema_version"
+        notes: "Accept canonical 2.8 patch versions and retain earlier accepted versions."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/metamodel.schema.yaml#/x-gdsm/schema_release"
+        notes: "Identifies the release of the installed schema tree."
+  - version: "2.8.119"
+    date: "2026-11-30"
+    step: "concept relations can declare both end multiplicities"
+    summary: |
+      Inline concept relationships and named associations accept the optional string
+      `subject_cardinality`. It states the subject-end multiplicity for one instance of
+      the object concept. For example, a Whole concept can declare `predicate: contains`,
+      `object: parts.CN002`, `cardinality: "1..*"` and `subject_cardinality: "0..1"`
+      to say that a Whole has one or more Parts and a Part belongs to at most one Whole.
+
+      A single `cardinality` value states the object end. A legacy colon ratio states
+      the subject and object maxima in that order. Absence leaves an end unknown unless
+      the other field supplies it. A ratio in `subject_cardinality`, other unsupported
+      subject-end text, and same-end disagreements in one row or a proven inverse
+      containment pair are advisory. The declarations and their values are preserved.
+
+      BACKWARD, PATCH: 2.8.118 documents remain valid. The advisory rule preserves
+      validity for existing shapes (FULL). The closed 2.8.118 definitions reject the
+      new key. No schema migration is required. A down-port can remove a subject
+      claim already stated with equal precision in the legacy representation if its
+      authored value is retained separately where needed. An independent subject
+      maximum can use a legacy ratio only when both maxima are representable and
+      neither end loses a stated minimum or gains precision. An inline containment
+      relation can use a reciprocal legacy row when the roles and evidence survive.
+      A named association with an independent subject minimum generally has no
+      lossless legacy encoding on that association.
+    changes:
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/concepts.schema.yaml#/$defs/owned_relationship/properties/subject_cardinality"
+        notes: "Optional single-end string for the declaring concept."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/concepts.schema.yaml#/$defs/association/properties/subject_cardinality"
+        notes: "Optional single-end string for the explicit subject concept."
+  - version: "2.8.118"
+    date: "2026-11-30"
+    step: "containers, multi-host modules and served contexts on services and resources"
+    summary: |
+      Extends runtime container and responsibility modeling across architecture services and
+      infrastructure resources:
+
+      - `service.runs_in` widens from a single `service_ref` to a `service_ref` or a nonempty
+        unique array of `service_ref` (array order carries no runtime meaning). Every existing
+        scalar model validates unchanged. All hosting rules apply per host (exists in the same
+        model state, different service, no host `runs_in`, no self, chain or cycle, no conflicting
+        effective system); hosts must be `webapp`, `api`, `service`, `worker`, or another
+        non-library service with `standalone_runtime: true`; a `kind: library` host is always an
+        error; a duplicate host is an error; a library declaring an array `runs_in` is an error
+        while a legacy scalar `runs_in` on a library produces an advisory warning.
+      - `service.standalone_runtime` adds an optional `const: true` assertion that a service runs
+        as its own separately executing runtime boundary independent of `servers` or infrastructure
+        placement. Combining `standalone_runtime` with `runs_in` or `kind: library` is an error.
+      - `service.serves_context_refs` adds an optional nonempty unique list of `bounded_context_ref`
+        (BC###) naming contexts explicitly served by a container that declares
+        `standalone_runtime: true` or validly hosts at least one service through `runs_in`.
+      - `resource.system_ref` (`party_ref`, resolving to a party of `kind: system`) and
+        `resource.serves_context_refs` (nonempty unique `bounded_context_ref` BC### list, requiring
+        `system_ref`) are added to infrastructure resources of `kind: database` or `kind: broker`.
+
+      The model graph emits one `service_runs_in` edge per host, `service_serves_context` and
+      `resource_serves_context` edges, and `system_ref` edges from resources to their system party,
+      each with its source witness. Migration replay supports setting, widening (scalar to list),
+      narrowing and unsetting each new field, re-derives all edges, and validates post-migration
+      invariants.
+
+      Structural widening and down-port note: existing 2.8.117 scalar `runs_in` models need no
+      migration. Down-porting a single-item `runs_in: [SVC###]` array to 2.8.117 collapses losslessly
+      to scalar `runs_in: SVC###`; down-porting a multi-host array has no lossless 2.8.117 encoding
+      and requires an explicit author decision before discarding hosts.
+
+      BACKWARD, PATCH: every document valid under 2.8.117 remains valid under 2.8.118 and needs no
+      migration. Not FORWARD: validators predating 2.8.118 reject array `runs_in`,
+      `standalone_runtime`, `serves_context_refs`, and `resource.system_ref`.
+    changes:
+      - kind: change
+        semver: patch
+        target: "schema/v2.8/design/arch.schema.yaml#/$defs/service/properties/runs_in"
+        notes: "Widens `runs_in` to accept a `service_ref` scalar or a nonempty unique array of `service_ref`."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/arch.schema.yaml#/$defs/service/properties/standalone_runtime"
+        notes: "Optional `const: true` assertion of a separate application runtime boundary; forbidden with `runs_in` or `kind: library`."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/arch.schema.yaml#/$defs/service/properties/serves_context_refs"
+        notes: "Optional nonempty unique list of `bounded_context_ref` (BC###) for explicitly served contexts on a standalone or hosting service."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/infrastructure.schema.yaml#/$defs/resource/properties/system_ref"
+        notes: "Optional system `party_ref` (must resolve to a `kind: system` party) for logical `database` or `broker` resources."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/infrastructure.schema.yaml#/$defs/resource/properties/serves_context_refs"
+        notes: "Optional nonempty unique `bounded_context_ref` (BC###) list for logical `database` or `broker` resources that also declare `system_ref`."
+      - kind: add
+        semver: none
+        target: tools/model-builder/src/model/relationTypes.ts
+        notes: "Relation types `service_serves_context` and `resource_serves_context`; `system_ref` extended to `InfraResource -> Party`."
+      - kind: change
+        semver: none
+        target: tools/model-builder/src/extraction/relations/arch.ts
+        notes: "Extracts one `service_runs_in` edge per host and `service_serves_context` edges with exact declared-id resolution and witnesses."
+      - kind: change
+        semver: none
+        target: tools/model-builder/src/extraction/relations/infrastructure.ts
+        notes: "Extracts `resource_serves_context` edges with exact declared-id resolution and witnesses."
+      - kind: change
+        semver: none
+        target: tools/model-builder/src/extraction/relations/systemRef.ts
+        notes: "Extracts `system_ref` edges from `InfraResource` to its system `Party` with witness."
+      - kind: change
+        semver: none
+        target: tools/validator/src/core/service-runs-in.mjs
+        notes: "Extends cross-file and model validation to multi-host `runs_in`, `standalone_runtime`, `serves_context_refs`, and resource `system_ref`/`serves_context_refs`."
+      - kind: change
+        semver: none
+        target: tools/semantic-checker/rules/service-runs-in.yaml
+        notes: "Extends error-severity runtime containment checks, adds advisory for legacy library scalar `runs_in`, and adds `resource-container-invalid`."
+      - kind: change
+        semver: none
+        target: tools/model-builder/src/migration/serviceRunsInValidation.ts
+        notes: "Enforces post-migration invariants for multi-host `runs_in`, `standalone_runtime`, `serves_context_refs`, and resource `system_ref`/`serves_context_refs`."
+  - version: "2.8.117"
+    date: "2026-11-29"
+    step: "a service can run inside another service"
+    summary: |
+      A service accepts optional `runs_in`: a single `service_ref` naming the deployable host
+      service that supplies its runtime boundary in the selected model state, by exact declared id
+      (scope prefix included). A hosted service keeps its own kind, identity, contracts and
+      resource needs, and its schema `allOf` rule forbids `servers` (including an empty list) when
+      `runs_in` is present.
+
+      Cross-reference validation and semantic checking require the target to exist as a different
+      service in the same model state with explicit kind `webapp`, `api`, `service` or `worker`,
+      with no `runs_in` of its own (no chains or cycles), and with no conflicting known effective
+      system. The model graph emits a `service_runs_in` edge from the declaring service to its host
+      with the declaring service and field as witness. Migration replay accepts setting,
+      retargeting and unsetting `runs_in`, checks `old_value` when supplied on `unset`, re-derives
+      `service_runs_in`, and rejects post-migration states that leave a dangling host, `servers` on
+      a hosted service, or another invalid hosting relation.
+
+      BACKWARD, PATCH: every document valid under 2.8.116 remains valid under 2.8.117 and needs no
+      migration. Not FORWARD: validators predating 2.8.117 reject a service that states `runs_in`.
+    changes:
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/arch.schema.yaml#/$defs/service/properties/runs_in"
+        notes: "Optional `service_ref` naming the deployable host service that supplies this service's runtime boundary."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/arch.schema.yaml#/$defs/service/allOf"
+        notes: "Forbids `servers` (including an empty list) when `runs_in` is present."
+      - kind: add
+        semver: none
+        target: tools/model-builder/src/model/relationTypes.ts
+        notes: "Relation type `service_runs_in` (Service -> Service) from `service.runs_in`."
+      - kind: add
+        semver: none
+        target: tools/model-builder/src/extraction/relations/arch.ts
+        notes: "Extracts `service_runs_in` edges with exact declared-id resolution and field witness."
+      - kind: add
+        semver: none
+        target: tools/validator/src/core/service-runs-in.mjs
+        notes: "Validates `runs_in` self-links, non-service targets, host kind allowlist, cycles, chains and conflicting effective systems across `bp validate`, MCP `get_validation` and `bp check`."
+      - kind: add
+        semver: none
+        target: tools/semantic-checker/rules/service-runs-in.yaml
+        notes: "Error-severity semantic rule `service-runs-in-invalid` for built and replayed models."
+      - kind: change
+        semver: none
+        target: tools/model-builder/src/migration/applyMigrations.ts
+        notes: "Validates `old_value` on `unset` and enforces post-migration `runs_in` invariants after re-derivation."
+  - version: "2.8.116"
+    date: "2026-11-28"
+    step: "a migration changes a process activity through its process"
+    summary: |
+      A process activity is declared inside its process's `activities` and has no entity of its
+      own, so a migration adds, changes or removes one through that process: a `set` of the
+      process's `activities` with the expected list in `old_value`, or an `append` to the list.
+      The descriptions of `entity_change`, of its `entity_type` and of `property_change.target`
+      say so. An entity change naming `process-activity` stays refused, and its reason names both
+      remedies, `set` and `append` on the process's `activities`, beside a `modify` of the
+      process.
+
+      Replay compares a set's `old_value` on a process's `activities` with the list as written,
+      without the successors the build derives for each activity, so an expected list copied
+      from the model file matches, as one copied from the built model does. A list in another
+      order does not match, so a set written before an earlier migration reordered the
+      activities is refused instead of overwriting the new order.
+
+      FULL, PATCH: no field, predicate or relation type is added and the accepted documents are
+      unchanged; only descriptions change in the schema.
+
+      This release ALSO states that a replacement between two decisions is authored once, on the
+      replacing decision, in `links.supersedes`. `links.superseded_by` stays an optional list of
+      decision references and is marked `deprecated`: readers take what replaced a decision from
+      the `supersedes` lists of the other decisions, and an existing `superseded_by` is still
+      accepted and read. Several entries in `supersedes` record a merge; several decisions naming
+      one replaced decision record a split. The descriptions of `decision_links`, `related` and a
+      decision's `links` say so, and the suite's modeling guidance gains the authoring lesson.
+
+      FULL, PATCH: the deprecation is an annotation, so every document accepted before is
+      accepted after and none is newly rejected, whether it states neither list, one of them or
+      both, in agreement or not. Folded into 2.8.116 rather than minted, because the version is
+      untagged and unported and the accepted set is unchanged; the same version number therefore
+      describes the decision schema with and without the annotation until the version is tagged.
+    changes:
+      - kind: docs
+        semver: patch
+        target: "schema/v2.8/migration.schema.yaml#/$defs/entity_change/properties/entity_type"
+        notes: "A process activity changes through its process's `activities`; an entity change naming `process-activity` is refused."
+      - kind: docs
+        semver: patch
+        target: "schema/v2.8/migration.schema.yaml#/$defs/entity_change"
+        notes: "A part declared inside another entity changes through a property change on that entity."
+      - kind: docs
+        semver: patch
+        target: "schema/v2.8/migration.schema.yaml#/$defs/property_change/properties/target"
+        notes: "The target of an activity change is its process, with the property `activities`, compared as written."
+      - kind: fix
+        semver: none
+        target: tools/model-builder/src/migration/applyMigrations.ts
+        notes: "A set's `old_value` on a process's `activities` is compared without the derived `_next`."
+      - kind: change
+        semver: none
+        target: tools/model-builder/src/migration/migrationKinds.ts
+        notes: "The refusal of an entity change naming a process activity names `set` and `append` on the process's `activities`."
+      - kind: deprecate
+        semver: patch
+        target: "schema/v2.8/governance/decisions.schema.yaml#/$defs/decision_links/properties/superseded_by"
+        notes: "Marked `deprecated`; still accepted and read. Readers derive it from the replacing decisions' `supersedes`."
+      - kind: docs
+        semver: patch
+        target: "schema/v2.8/governance/decisions.schema.yaml#/$defs/decision_links/properties/supersedes"
+        notes: "The replacing decision states the replacement; several entries record a merge, several decisions naming one record a split."
+      - kind: docs
+        semver: patch
+        target: "schema/v2.8/governance/decisions.schema.yaml#/$defs/decision_links/properties/related"
+        notes: "A replacement is listed in the replacing decision's `supersedes`."
+      - kind: docs
+        semver: patch
+        target: "schema/v2.8/governance/decisions.schema.yaml#/$defs/decision/properties/links"
+        notes: "The decision chain is stated by the replacing decision in `supersedes`."
+      - kind: docs
+        semver: none
+        target: "schema/v2.8/metamodel.schema.yaml#/x-gdsm/modeling_guidance"
+        notes: "A lesson on authoring a replacement once, on the replacing decision; the 2.8.12 lesson on stored inverses names the version its evidence describes."
+  - version: "2.8.115"
+    date: "2026-11-28"
+    step: "a migration lists what it waits for in one dependencies field"
+    summary: |
+      A migration document, a register entry and a tracked register entry accept optional
+      `dependencies`: one item per migration this one waits for, holding the predecessor
+      (`migration`) and, optionally, why it waits (`reason`), at least one item. A document and a
+      register entry share one definition, `migration_dependency`; a tracked entry uses
+      `tracked_dependency`, over the register's own ids. A predecessor no migration of the model
+      declares, or in a tracked register an id the register does not hold, is a cross-reference
+      error.
+
+      `depends_on` and `depends_on_reasons` stay valid and are read as before; their descriptions
+      mark them deprecated, and validation warns on each record that uses them, naming
+      `dependencies` as the replacement. A record that names one predecessor both in
+      `dependencies` and in `depends_on` or `depends_on_reasons`, or twice in `dependencies`, is a
+      validation error, for an inline migration in `blueprint.yaml` as for a migration document.
+
+      The graph draws one `migration_depends_on` link per predecessor, carrying a stated reason as
+      `data.reason`, whichever form states it; a record using both forms draws each predecessor
+      once. Replay, points in time and the tracked migration verbs order migrations by the
+      predecessors of both forms, so a migration waits for the same migrations whichever form it
+      is written in. No relation type or predicate is added.
+
+      BACKWARD, PATCH: every document valid under 2.8.114 remains valid under 2.8.115, and no
+      instance migration is needed. Not FORWARD: validators predating 2.8.115 reject a record that
+      states `dependencies`. An empty list, an item without `migration`, an item with another key
+      and a blank reason are schema errors.
+    changes:
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/metamodel.schema.yaml#/$defs/migration_dependency"
+        notes: "Closed object: required `migration` (a migration reference), optional non-blank `reason`."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/migration.schema.yaml#/properties/migration/properties/dependencies"
+        notes: "Optional predecessors of the migration document, at least one; one competency question."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/migrations.schema.yaml#/$defs/register_entry/properties/dependencies"
+        notes: "The same list on a register entry."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/tracked-migrations.schema.yaml#/$defs/tracked_dependency"
+        notes: "The tracked form of one predecessor, over register ids; an id the register does not hold is a cross-reference error."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/tracked-migrations.schema.yaml#/$defs/tracked_entry/properties/dependencies"
+        notes: "The same list on a tracked register entry."
+      - kind: deprecate
+        semver: none
+        target: "schema/v2.8/migration.schema.yaml#/properties/migration/properties/depends_on"
+        notes: "With `depends_on_reasons`, in all three forms: still accepted and read; validation warns and names `dependencies`."
+  - version: "2.8.114"
+    date: "2026-11-28"
+    step: "a migration states the goals it supports"
+    summary: |
+      A migration document, a register entry and a tracked register entry accept optional
+      `motivation_refs`, holding only `goals`: the goals (GL###) the migration supports, as its
+      author states them, at least one and each listed once. The three share one definition,
+      `migration_motivation_refs`, and use the path a decision uses for its goals. A migration's
+      goals can be one part of what a decision it cites serves, or a goal none of its decisions or
+      leverage points names; the list is not compared with them, and validation checks only the
+      type, existence and uniqueness of each goal. Each id resolves to a Goal that a model file
+      declares or that a migration document in the model adds, changes or removes, so a goal
+      another migration document adds resolves. An id nothing declares, an id declared only as
+      something other than a goal, and a goal that only a pending tracked change introduces are
+      cross-reference errors.
+
+      On a migration document and a register entry the graph draws the `goal` link of
+      `motivation_refs`, the one a decision's goals draw, from the migration to each goal, in every
+      model state in which the goal exists, and creates no placeholder before it does. No relation
+      type or predicate is added. A tracked register entry is not a graph node, so its list is
+      validated and draws no link. Without the object a migration states no goal of its own, and
+      the goals of its decisions and leverage points stay reachable through those links.
+
+      BACKWARD, PATCH: every document valid under 2.8.113 remains valid under 2.8.114, and no
+      instance migration is needed. Not FORWARD: validators predating 2.8.114 reject a document,
+      register entry or tracked entry that states `motivation_refs`. An empty object, an empty goal
+      list, a goal listed twice or a group other than `goals` is a schema error.
+    changes:
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/metamodel.schema.yaml#/$defs/migration_motivation_refs"
+        notes: "Closed object with required `goals`: typed goal references, at least one, unique."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/migration.schema.yaml#/properties/migration/properties/motivation_refs"
+        notes: "Optional goals the migration supports, on the migration document."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/migrations.schema.yaml#/$defs/register_entry/properties/motivation_refs"
+        notes: "The same object on a register entry."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/tracked-migrations.schema.yaml#/$defs/tracked_entry/properties/motivation_refs"
+        notes: "The same object on a tracked register entry, validated without a graph link."
+  - version: "2.8.113"
+    date: "2026-11-27"
+    step: "a migration adds every typed model entity, names the inquiries it waits on, and its body references are checked"
+    summary: |
+      The migration entity vocabulary covers every entity a model file declares in one of its
+      sections under a typed id of its own. Fifteen kinds join the fifty: `environment`, `binding`
+      and `deployment-scope`, which land in an infrastructure document, and `persona`, `probe`,
+      `message-channel`, `package`, `concern`, `business-decision`, `product`, `finding`,
+      `work-item`, `leverage-point`, `watch-item` and `domain`. Each body validates against the
+      definition a file declaration uses, and an added entity becomes the same graph entity a file
+      declaration produces, in the file `placement` names; the relations the build derives from it
+      (`binds`, `targets_scope`, `grouped_in`, `nested_in` and the rest) appear in every model state
+      that holds it. An environment is added in its typed form. A product and a domain land in
+      blueprint.yaml. A resource type stays in the resource-type catalog and has no kind; a part
+      declared inside another entity changes through a property change on that entity, except a
+      process activity. A migration that adds a process or a process activity replays a Process on
+      the process layer.
+
+      A migration document, a register entry and a tracked register entry accept optional
+      `inquiry_refs`: the inquiries (INQ###) whose answer the migration waits on, each listed once.
+      Every id resolves against the model files and every migration. The graph draws
+      `migration_waits_on_inquiry` from a migration to each inquiry in the states where the inquiry
+      exists, and creates no placeholder before it does; tracked entries are not graph nodes. The
+      list orders nothing: replay order follows `depends_on`. Validation warns when a document or a
+      tracked entry is `applied`, or a register entry `completed`, while an inquiry it waits on is
+      open, investigating or deferred.
+
+      Typed references inside `before`, `after` (each part of a split included) and a property
+      change's `value` are read by the definition of the kind the change names, field by field and
+      item by item, and resolve against the model files and every migration; a reference that
+      resolves to nothing is a cross-reference error. A property change without `entity_type` is
+      read by the kind whose id form its target matches. Ordinary strings and resource-type catalog
+      references are not read as references.
+
+      BACKWARD, PATCH: every document valid under 2.8.112 remains schema-valid under 2.8.113, and no
+      instance migration is needed. Not FORWARD: validators predating 2.8.113 reject documents that
+      name one of the fifteen kinds or state `inquiry_refs`. The reference check is stricter than
+      before: a migration body or property value naming an id nothing declares, which 2.8.112 passed
+      unless its field name alone marked a reference, is now a cross-reference error. The public
+      example models report none.
+    changes:
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/migration.schema.yaml#/$defs/entity_change/properties/entity_type"
+        notes: "Fifteen kinds: environment, binding, deployment-scope, persona, probe, message-channel, package, concern, business-decision, product, finding, work-item, leverage-point, watch-item, domain."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/migration.schema.yaml#/properties/migration/properties/inquiry_refs"
+        notes: "Optional unique typed list of inquiries the migration waits on."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/migrations.schema.yaml#/$defs/register_entry/properties/inquiry_refs"
+        notes: "The same list on a register entry."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/tracked-migrations.schema.yaml#/$defs/tracked_entry/properties/inquiry_refs"
+        notes: "The same list on a tracked register entry."
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/migration.schema.yaml#/$defs/entity_change/properties/after/description"
+        notes: "States that typed references in before and after bodies resolve against the model files and every migration; property_change entity_type and value say how a value is read."
+  - version: "2.8.112"
+    date: "2026-11-27"
+    step: "an infrastructure document states typed telemetry routes, log conventions, streams and viewpoints"
+    summary: |
+      An infrastructure document accepts an optional `telemetry` section, and a resource accepts
+      optional `telemetry_roles`. The section may appear in any infrastructure document; the
+      convention is one dedicated file per scope, such as `telemetry.infrastructure.yaml`, which
+      routes to the infrastructure schema like any other `<name>.infrastructure.yaml` file.
+
+      `telemetry.flows` holds telemetry flows (`TFL###`): one hop that carries one signal (logs,
+      metrics or traces) from a service or a resource to a collector or a store, in the environments
+      it names, with how the records move (`push`, `scrape`, `tail`), protocol, encoding, the
+      instrumenting packages, the named metrics and observability signals it carries, the stream it
+      lands in, and its implementation state and provenance. A tail flow states its `capture`: the
+      medium written to, who writes it, where the reader resumes after a restart, rotation, and the
+      flows whose records may overlap. A flow leaving a collector names its inputs in `fed_by` and
+      the processing applied to them in `transforms`; a collector forwards only what an outgoing flow
+      names. A log flow names the log convention its records follow. `legacy_sink` quotes one entry
+      of the source resource's `observability.logs_to` or `metrics_to` that the flow states as a
+      typed route.
+
+      `telemetry.log_conventions` holds versioned log record contracts (`LGC###`): record form,
+      the standard they build on, typed fields, severity levels with their OpenTelemetry severity
+      numbers, trace correlation, prohibited content and synthetic examples. `telemetry.viewpoints`
+      holds dashboard viewpoints (`VPT###`): the concerns a dashboard answers with the actors who
+      hold them, the viewers it is displayed in, the indicators it shows and references to deployed
+      dashboards, never their definitions.
+
+      `telemetry_roles` states the parts a resource plays: `collector` (agent or gateway), `store`
+      (retention, volume, and the streams `TSM###` inside it, each holding one signal with its own
+      retention and volume) and `viewer` (the stores and streams it queries). Stream volume uses
+      units for the signal the stream retains. Retention and volume
+      state their basis, `unknown` included, and carry no value when the basis is `unknown`. A
+      quality observability signal accepts an optional `id` (`OBS###`) a flow names in `carries`.
+
+      The migration entity vocabulary gains `telemetry-flow`, `log-convention` and
+      `telemetry-viewpoint`, which land in an infrastructure document. Every new reference resolves
+      like any other typed id, and the semantic checker reports a route that the references alone
+      do not rule out: a stream outside its target store or holding another signal, an input that
+      ends elsewhere, carries another signal or shares no environment, a relay without a collector
+      role, a transform that selects a flow outside `fed_by`, a collector output that names no
+      input, an as-is hop over parts not built yet, a convention change without a parse or map
+      step, a tail into a gateway, an endpoint not configured in the flow's environment, an
+      unmatched `legacy_sink`, a flow target or a viewpoint viewer without the role it needs, a
+      viewer reading a stream of another store, and instrumentation the source service does not
+      import.
+
+      `observability.logs_to` and `metrics_to` are unchanged and stay labels; generic `connects_to`
+      relations still say only that two resources are wired.
+
+      BACKWARD, PATCH: every document valid under 2.8.111 remains valid under 2.8.112, and no
+      instance migration is needed. Not FORWARD: validators predating 2.8.112 reject documents that
+      state `telemetry`, `telemetry_roles`, an observability signal `id` or one of the three new
+      migration entity types.
+    changes:
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/metamodel.schema.yaml#/$defs/telemetry_flow_ref"
+        notes: "Typed ids TFL###, LGC###, TSM###, VPT### and OBS### (five *_ref definitions) and the telemetry_signal vocabulary."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/infrastructure.schema.yaml#/properties/telemetry"
+        notes: "Optional telemetry section: flows, log_conventions, viewpoints."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/infrastructure.schema.yaml#/$defs/resource/properties/telemetry_roles"
+        notes: "Optional collector, store and viewer roles on a resource; streams inside a store."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_flow"
+        notes: "Twenty-three definitions: flow, capture, overlap, transform, log convention and its parts, viewpoint and its parts, roles, stream, retention, size, volume, viewer query."
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/design/infrastructure.schema.yaml#/$defs/observability_binding/description"
+        notes: "Says each entry is a label and how a telemetry flow quotes one in legacy_sink."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/quality.schema.yaml#/$defs/observability_signal/properties/id"
+        notes: "Optional OBS### id a telemetry flow names in carries."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/migration.schema.yaml#/$defs/entity_change/properties/entity_type"
+        notes: "Adds telemetry-flow, log-convention and telemetry-viewpoint."
+  - version: "2.8.111"
+    date: "2026-11-27"
+    step: "provenance says why the model represents an element this way in modeling_choice"
+    summary: |
+      Design entities and links that carry `provenance` accept an optional `modeling_choice`, a
+      non-blank string stating why the model represents the element or link the way it does: one
+      concept rather than several, an attribute rather than a concept, a boundary drawn here rather
+      than there. It is distinct from a rule's `rationale` (why something holds in the business),
+      from `description` (what the element is) and from the model's version history (what changed).
+      The metamodel and the decisions suite each gain one modeling guidance entry: a reason about
+      the model's own shape lands on its element, on the bounded context for a slice, or in a
+      constitution principle for the whole model, and is not a decision.
+
+      BACKWARD, PATCH: every document valid under 2.8.110 remains valid under 2.8.111, and no
+      instance migration is needed. Not FORWARD: validators predating 2.8.111 reject documents that
+      state `provenance.modeling_choice`.
+    changes:
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/metamodel.schema.yaml#/$defs/provenance/properties/modeling_choice"
+        notes: "Optional non-blank string: why the model represents this element or link this way."
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/metamodel.schema.yaml#/$defs/provenance/description"
+        notes: "Names modeling_choice beside the existing HOW SURE and on WHAT evidence."
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/metamodel.schema.yaml#/x-gdsm"
+        notes: "Adds one modeling guidance entry on where a modelling reason lands."
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/governance/decisions.schema.yaml#/x-gdsm"
+        notes: "Adds one modeling guidance entry: a note about the model's own shape is not a decision."
   - version: "2.8.110"
     date: "2026-11-26"
     step: "message traits compose in three layers and HTTP response headers are reusable"

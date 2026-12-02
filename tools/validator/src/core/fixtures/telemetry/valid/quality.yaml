@@ -1,0 +1,10 @@
+# Synthetic: the named measurements the flows carry.
+version: "1.0.0"
+schemaVersion: "2.8.0"
+metrics:
+  - { id: MT001, name: Checkout request duration, type: latency, unit: ms }
+observability:
+  traces:
+    strategy: "OpenTelemetry traces through the telemetry gateway"
+    signals:
+      - { id: OBS001, name: checkout.place-order, type: span, description: "Span around placing an order, with the payment call as a child." }

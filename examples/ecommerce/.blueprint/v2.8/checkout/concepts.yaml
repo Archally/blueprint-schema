@@ -5,6 +5,7 @@ concepts:
     term: "Cart"
     summary: "Shopping cart with selected products"
     definition: "Temporary basket of items before checkout"
+    description: "A temporary basket of the products a shopper has selected before creating an order. A shopper can fill it before signing in."
   - id: checkout.CN002
     term: "CartItem"
     summary: "One product line in a shopping cart"
@@ -12,3 +13,4 @@ concepts:
       A product, a quantity, and the unit price captured when the product was
       added. The captured price is what the cart totals, not whatever the
       catalog shows later.
+    description: "A line in the cart for one product and quantity. The cart totals the line using the unit price captured when the product was added."

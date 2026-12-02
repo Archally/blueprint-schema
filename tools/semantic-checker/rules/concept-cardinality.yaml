@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: concept-cardinality
+    severity: warn
+    description: >
+      Reports unsupported subject-end values and disagreeing claims at the same end of a concept
+      relationship. Checks a declaration in isolation and checks unique inverse containment pairs.
+    find:
+      entity_type_in: [Concept, Association]
+    check:
+      custom:
+        module: ./concept-cardinality.mjs
+        export: conceptCardinality
+    message: '{findings}'

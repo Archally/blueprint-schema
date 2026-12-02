@@ -81,6 +81,14 @@ export const ENTITY_TYPE = {
   // datacenter/host-pool. Nests via `parent`; resources join via `scope_ref`. Under
   // `design.infrastructure` (from `deployment_scopes[]` in infrastructure.yaml).
   DeploymentScope: 'DeploymentScope',
+  // Telemetry part of an infrastructure document (`telemetry` section and `telemetry_roles`), all
+  // under `design.infrastructure`: a flow is one hop of one signal (TFL###), a log convention one
+  // version of a record contract (LGC###), a viewpoint the purpose of a dashboard (VPT###), and a
+  // stream a place inside a store where one signal is retained (TSM###, declared in the store role).
+  TelemetryFlow: 'TelemetryFlow',
+  LogConvention: 'LogConvention',
+  TelemetryViewpoint: 'TelemetryViewpoint',
+  TelemetryStream: 'TelemetryStream',
   Party: 'Party',
   Department: 'Department',
   Team: 'Team',

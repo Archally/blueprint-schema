@@ -1,0 +1,78 @@
+# Declaration definitions from fc035b4495 (Blueprint 2.8.118).
+owned_relationship:
+  type: object
+  description: Relationship owned by the containing concept. Subject is implicit (the owning concept).
+  additionalProperties: false
+  required:
+    - predicate
+    - object
+  properties:
+    predicate:
+      type: string
+      enum:
+        - part-of
+        - contains
+        - owned-by
+        - derived-from
+        - extends
+        - classifies
+      description: Ownership-oriented relationship type.
+    object:
+      $ref: ../metamodel.schema.yaml#/$defs/concept_ref
+      description: Target concept of this relationship.
+    cardinality:
+      type: string
+      description: "Multiplicity (e.g. 1..*, 0..1, *..*). "
+    description:
+      type: string
+      description: Optional clarification of this specific relationship instance.
+    properties:
+      $ref: ../metamodel.schema.yaml#/$defs/entity_properties
+association:
+  type: object
+  description: Cross-concept relationship where neither side clearly owns the other.
+  additionalProperties: false
+  required:
+    - id
+    - predicate
+    - subject
+    - object
+  properties:
+    id:
+      $ref: ../metamodel.schema.yaml#/$defs/association_ref
+      description: Unique association identifier (e.g. ASC001 or billing.ASC001).
+    predicate:
+      type: string
+      enum:
+        - depends-on
+        - uses
+        - correlates-with
+        - maps-to
+        - triggers
+        - competes-with
+        - collaborates-with
+      description: Relationship type between the two concepts.
+    subject:
+      $ref: ../metamodel.schema.yaml#/$defs/concept_ref
+      description: Source concept of this association.
+    object:
+      $ref: ../metamodel.schema.yaml#/$defs/concept_ref
+      description: Target concept of this association.
+    cardinality:
+      type: string
+      description: "Multiplicity (e.g. 1..*, 0..1, *..*). "
+    description:
+      type: string
+      description: Optional clarification of this association.
+    properties:
+      $ref: ../metamodel.schema.yaml#/$defs/entity_properties
+    tags:
+      $ref: ../metamodel.schema.yaml#/$defs/tags
+    code_refs:
+      $ref: ../metamodel.schema.yaml#/$defs/code_refs
+    implementation:
+      $ref: ../metamodel.schema.yaml#/$defs/implementation
+      description: Whether the system has this association yet. Absent means unclear.
+    provenance:
+      $ref: ../metamodel.schema.yaml#/$defs/provenance
+      description: Epistemic provenance for this association (brownfield modeling confidence).

@@ -1,0 +1,161 @@
+# Synthetic: the telemetry section in its own file, which routes to the infrastructure schema.
+version: "1.0.0"
+schemaVersion: "2.8.0"
+
+telemetry:
+  flows:
+    # --- Checkout API: direct OTLP export of all three signals -------------------------------
+    - { id: TFL001, signal: logs, source: SVC001, target: IR102, environment_refs: [ENV001, ENV002],
+        acquisition: push, protocol: OTLP/gRPC, encoding: protobuf, convention_ref: LGC001,
+        instrumentation_refs: [PKG001, PKG002], implementation: to-be }
+    - { id: TFL002, signal: metrics, source: SVC001, target: IR102, environment_refs: [ENV001, ENV002],
+        acquisition: push, protocol: OTLP/gRPC, encoding: protobuf, instrumentation_refs: [PKG003],
+        carries: [MT001], implementation: to-be }
+    - { id: TFL003, signal: traces, source: SVC001, target: IR102, environment_refs: [ENV001, ENV002],
+        acquisition: push, protocol: OTLP/gRPC, encoding: protobuf, instrumentation_refs: [PKG003],
+        carries: [OBS001], implementation: to-be }
+
+    # --- Order worker: cannot rely on export at a crash, so its stdout is tailed --------------
+    - id: TFL004
+      signal: logs
+      source: SVC002
+      target: IR101
+      environment_refs: [ENV001, ENV002]
+      acquisition: tail
+      protocol: file read
+      encoding: json-lines
+      convention_ref: LGC001            # already structured: no parser needed
+      instrumentation_refs: [PKG001]
+      capture:
+        medium: stdout
+        written_by: runtime
+        location: "/var/log/containers/order-worker-*.log"
+        resume: persisted-offset
+        rotation: "runtime rotates at 10 MB; the reader follows renamed files"
+        description: "Records still buffered in the process at exit are lost; records the runtime wrote survive the crash."
+      implementation: to-be
+
+    # --- Batch importer: legacy plain-text file, parsed by the agent ---------------------------
+    - id: TFL011
+      signal: logs
+      source: SVC003
+      target: IR101
+      environment_refs: [ENV001]
+      acquisition: tail
+      protocol: file read
+      encoding: plain-text
+      convention_ref: LGC002
+      capture: { medium: file, written_by: application, location: "/var/log/batch-importer/*.log", resume: unknown }
+      implementation: to-be
+
+    # --- Agent to gateway ------------------------------------------------------------------
+    - id: TFL005
+      signal: logs
+      source: IR101
+      target: IR102
+      environment_refs: [ENV001, ENV002]
+      acquisition: push
+      protocol: OTLP/gRPC
+      encoding: protobuf
+      convention_ref: LGC001
+      fed_by: [TFL004, TFL011]
+      transforms:
+        - { kind: parse, applies_to: [TFL011], description: "regex parser turns the importer's text lines into Shop Log v1 records" }
+      implementation: to-be
+
+    # --- Gateway to stores: two log inputs, two distinct log outputs -------------------------
+    - { id: TFL006, signal: logs, source: IR102, target: IR103, stream_ref: TSM001,
+        environment_refs: [ENV001, ENV002], acquisition: push, protocol: OTLP/HTTP, encoding: protobuf,
+        convention_ref: LGC001, fed_by: [TFL001, TFL005], implementation: to-be }
+    - id: TFL009
+      signal: logs
+      source: IR102
+      target: IR107
+      stream_ref: TSM004
+      environment_refs: [ENV001]
+      acquisition: push
+      protocol: OTLP/HTTP
+      encoding: protobuf
+      convention_ref: LGC001
+      fed_by: [TFL001]                  # API logs only: worker and importer logs do not go to Azure
+      description: >
+        Collector contrib distribution exporting HTTP/protobuf to the logs OTLP endpoint URL shown on
+        the Application Insights Overview page, authenticated with Microsoft Entra ID through the
+        Azure Auth extension.
+      implementation: to-be
+    - { id: TFL007, signal: metrics, source: IR102, target: IR104, stream_ref: TSM002,
+        environment_refs: [ENV001, ENV002], acquisition: push, protocol: OTLP/HTTP, encoding: protobuf,
+        fed_by: [TFL002], carries: [MT001], implementation: to-be }
+    - { id: TFL008, signal: traces, source: IR102, target: IR105, stream_ref: TSM003,
+        environment_refs: [ENV001, ENV002], acquisition: push, protocol: OTLP/gRPC, encoding: protobuf,
+        fed_by: [TFL003], transforms: [ { kind: sample, description: "keep 10% of traces" } ],
+        carries: [OBS001], implementation: to-be }
+    - { id: TFL010, signal: traces, source: IR102, target: IR107, stream_ref: TSM005,
+        environment_refs: [ENV001], acquisition: push, protocol: OTLP/HTTP, encoding: protobuf,
+        fed_by: [TFL003], implementation: to-be }
+
+    # --- A legacy sink label stated as a typed route -----------------------------------------
+    - { id: TFL012, signal: logs, source: IR110, target: IR107, environment_refs: [ENV001],
+        acquisition: push, protocol: platform diagnostic setting, legacy_sink: "Shop Log Analytics",
+        implementation: to-be }
+
+  log_conventions:
+    - id: LGC001
+      name: Shop Log
+      version: "1"
+      record_form: structured
+      base: { standard: OpenTelemetry Logs Data Model, version: "1.38.0" }
+      fields:
+        - { name: Timestamp, type: string, format: date-time, presence: required, description: "UTC event time, millisecond precision." }
+        - { name: SeverityText, type: string, presence: required }
+        - { name: SeverityNumber, type: integer, presence: required }
+        - { name: Body, type: string, presence: required, description: "Rendered message." }
+        - { name: Resource.service.name, type: string, presence: required }
+        - { name: Attributes.message_template.text, type: string, presence: when-available, description: "Template kept apart from the rendered message." }
+        - { name: TraceId, type: string, format: hex, presence: when-available }
+        - { name: SpanId, type: string, format: hex, presence: when-available }
+      severity_levels:
+        - { level: Verbose, number: 1, text: TRACE }
+        - { level: Debug, number: 5, text: DEBUG }
+        - { level: Information, number: 9, text: INFO }
+        - { level: Warning, number: 13, text: WARN }
+        - { level: Error, number: 17, text: ERROR }
+        - { level: Fatal, number: 21, text: FATAL }
+      correlation:
+        context: w3c-trace-context
+        fields: [TraceId, SpanId]
+        description: "A record can name a trace that sampling dropped."
+      sensitive_data:
+        prohibited: [credentials, raw request bodies, personal identifiers]
+        handling: "Removed in the logging library before export and before writing to stdout."
+      examples:
+        - Timestamp: "2026-11-27T10:15:20.123Z"
+          SeverityText: ERROR
+          SeverityNumber: 17
+          Body: "Checkout failed for synthetic order DEMO-42"
+          Resource: { service.name: checkout-api }
+          TraceId: "4bf92f3577b34da6a3ce929d0e0e4736"
+          SpanId: "00f067aa0ba902b7"
+          Attributes: { message_template.text: "Checkout failed for synthetic order {OrderId}", OrderId: DEMO-42 }
+    - id: LGC002
+      name: Importer text log
+      version: "1"
+      record_form: plain-text
+      description: "One line per record: time, level, message. No trace correlation."
+      examples: ["2026-11-27 10:15:20 ERROR import batch DEMO-7 failed: synthetic reason"]
+
+  viewpoints:
+    - id: VPT001
+      name: Service health
+      concerns:
+        - { statement: "Is checkout degraded, and which dependency explains it?", actor_refs: [ACT001, ACT002] }
+      viewer_refs: [IR106]
+      indicator_refs: [MT001]
+      dashboards: [ { reference: "grafana:uid/checkout-health", kind: grafana-dashboard, title: Checkout health } ]
+      implementation: to-be
+    - id: VPT002
+      name: Support investigation
+      concerns:
+        - { statement: "What happened to the request a customer reported?", actor_refs: [ACT003] }
+      viewer_refs: [IR108]
+      implementation: to-be

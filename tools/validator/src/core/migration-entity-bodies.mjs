@@ -1,4 +1,5 @@
 import { SCHEMA_BASE_URI } from './schema-registry.mjs';
+import { MIGRATION_KINDS, appliedBodies, heldKindReason, isFieldMap } from './migration-kinds.mjs';
 
 // Explicit document keys read by placeAsWritten.ts; other underscore fields remain schema-checked.
 const REPLAY_PLACEMENT_FIELDS = [
@@ -6,32 +7,24 @@ const REPLAY_PLACEMENT_FIELDS = [
   '_owned_by_default', '_domain_ref_default', '_system_ref_default',
 ];
 
-// The migration vocabulary routes to definitions in the schema line being validated.
-// Aliases name definitions whose file vocabulary differs from the migration vocabulary.
-const ENTITY_SCHEMAS = {
-  concept: ['design/concepts', 'concept'], actor: ['design/concepts', 'actor'],
-  enumeration: ['design/concepts', 'enumeration'], association: ['design/concepts', 'association'],
-  operation: ['design/domain', 'operation'], error: ['design/domain', 'error_entry'], question: ['design/domain', 'question'],
-  rule: ['design/rules', 'rule'], transition: ['design/rules', 'transition_rule'],
-  model: ['design/models', 'model_schema'], process: ['design/story', 'process'],
-  'process-activity': ['design/story', 'process_activity'], 'user-story': ['design/story', 'user_story'],
-  'use-case': ['design/story', 'use_case'],
-  context: ['design/arch', 'context'], service: ['design/arch', 'service'], dependency: ['design/arch', 'dependency'],
-  party: ['governance/organization', 'party'], department: ['governance/organization', 'department'], team: ['governance/organization', 'team'],
-  goal: ['governance/motivation', 'goal'], 'non-goal': ['governance/motivation', 'non_goal'],
-  risk: ['governance/motivation', 'risk'], assumption: ['governance/motivation', 'assumption'],
-  'trade-off': ['governance/motivation', 'trade_off'], inquiry: ['governance/motivation', 'inquiry'],
-  decision: ['governance/decisions', 'decision'], capability: ['governance/capability', 'capability'],
-  'test-case': ['governance/test-cases', 'test_case'], 'fitness-function': ['governance/test-cases', 'fitness_function'],
-  metric: ['design/quality', 'metric'], kpi: ['design/quality', 'kpi'], slo: ['design/quality', 'slo'], sla: ['design/quality', 'sla'],
-  security: ['design/quality', 'security_requirement'], compliance: ['design/quality', 'compliance_requirement'],
-  resilience: ['design/quality', 'resilience_requirement'],
-  parallelism: ['design/dynamics', 'parallelism_opportunity'], ordering: ['design/dynamics', 'ordering_constraint'],
-  'race-condition': ['design/dynamics', 'race_condition'], screen: ['design/interactions', 'screen'],
-  'ui-action': ['design/interactions', 'action'], 'ui-navigation': ['design/interactions', 'navigation'],
-  resource: ['design/infrastructure', 'resource'], milestone: ['governance/roadmap', 'milestone'],
-  'value-stream': ['governance/value-stream', 'value_stream'], contract: ['design/arch', 'contracts'],
-};
+/**
+ * The schema document and definition a kind's bodies validate against, on the schema line being
+ * read: the definition a model file declares that kind with, from the kind registry. Earlier schema
+ * lines name three layer files differently. Null for a value that is not a kind.
+ *
+ * @param {unknown} entityType
+ * @param {(file: string) => boolean} hasFile whether the line's tree holds a schema document
+ * @returns {{ file: string, definition: string } | null}
+ */
+export function kindDefinition(entityType, hasFile) {
+  // The envelope already reports invalid vocabulary. Never coerce an authored object into a key.
+  if (typeof entityType !== 'string' || !Object.hasOwn(MIGRATION_KINDS, entityType)) return null;
+  let [file, definition] = MIGRATION_KINDS[entityType].definition;
+  if (!hasFile(`${file}.schema.yaml`)) {
+    file = file.replace('/organization', '/org').replace('/interactions', '/ui').replace('/infrastructure', '/rg');
+  }
+  return { file: `${file}.schema.yaml`, definition };
+}
 
 /** Check bodies independently of the migration envelope. Historical partial snapshots warn first. */
 export function migrationEntityBodyFindings(data, registry, ajv) {
@@ -39,16 +32,11 @@ export function migrationEntityBodyFindings(data, registry, ajv) {
   const changes = data?.changes?.entities;
   if (!Array.isArray(changes)) return findings;
   changes.forEach((change, changeIndex) => {
-    const entityType = change?.entity_type;
-    // The envelope already reports invalid vocabulary. Never coerce an authored object into a key.
-    if (typeof entityType !== 'string' || !Object.hasOwn(ENTITY_SCHEMAS, entityType)) return;
-    const route = ENTITY_SCHEMAS[entityType];
-    let [file, definition] = route;
-    // Earlier schema lines use the old layer names.
-    if (!registry.has(`${file}.schema.yaml`)) {
-      file = file.replace('/organization', '/org').replace('/interactions', '/ui').replace('/infrastructure', '/rg');
-    }
-    const schema = registry.get(`${file}.schema.yaml`);
+    const route = kindDefinition(change?.entity_type, (file) => registry.has(file));
+    if (!route) return;
+    const { definition } = route;
+    const file = route.file.replace(/\.schema\.yaml$/, '');
+    const schema = registry.get(route.file);
     if (!schema?.$defs?.[definition]) return;
     let validate;
     if (change.entity_type === 'contract') {
@@ -82,4 +70,34 @@ export function migrationEntityBodyFindings(data, registry, ajv) {
     }
   });
   return findings;
+}
+
+/**
+ * Entity changes no replay can apply, as errors: one naming a kind another entity holds (a process
+ * activity), whose parent a change cannot name, and one whose applied body (`after`, or a part of a
+ * split) is not a map of fields, such as an environment written as its plain name. A body that is a
+ * map but misses fields stays a body warning, since historical documents carry partial snapshots.
+ *
+ * @param {any} data a parsed migration document
+ * @returns {string[]}
+ */
+export function migrationEntityChangeErrors(data) {
+  const errors = [];
+  const changes = data?.changes?.entities;
+  if (!Array.isArray(changes)) return errors;
+  changes.forEach((change, changeIndex) => {
+    if (!isFieldMap(change)) return;
+    const kind = String(change.kind ?? '');
+    const at = `changes.entities[${changeIndex}] (${kind} ${String(change.target ?? '')})`;
+    const held = typeof change.entity_type === 'string' ? heldKindReason(change.entity_type) : null;
+    if (held) {
+      errors.push(`${at} ${held}`);
+      return;
+    }
+    for (const { label, body } of appliedBodies(kind, change.after)) {
+      if (isFieldMap(body)) continue;
+      errors.push(`${at} '${label}' is not a map of the entity's fields, so the change cannot be applied`);
+    }
+  });
+  return errors;
 }

@@ -1,0 +1,8 @@
+version: "1.0.0"
+schemaVersion: "2.8.0"
+name: Shop Telemetry
+description: >-
+  A synthetic shop model whose telemetry part declares every telemetry entity: flows of all three
+  signals, a tailed stdout and a tailed file, collector routing with a parser, stores with streams,
+  viewers, log conventions and viewpoints. The `telemetry` section lives in its own
+  `telemetry.infrastructure.yaml`, beside the resources in `infrastructure.yaml`.

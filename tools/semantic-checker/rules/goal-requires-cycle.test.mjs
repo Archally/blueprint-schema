@@ -28,7 +28,7 @@ test('keeps goal-only support and work advancing A from advancing B', () => {
   model.entities.push({id: 'work', type: 'WorkItem', data: {advances_goals: ['GL001']}});
   assert.equal(goalNotAdvanced(model, model.entities[0]).ok, true);
   assert.equal(goalNotAdvanced(model, model.entities[1]).ok, false);
-  assert.deepEqual(DEFAULT_ADVANCED_BY, ['capability', 'value_stream', 'leverage_point', 'milestone', 'work_item', 'decision']);
+  assert.deepEqual(DEFAULT_ADVANCED_BY, ['capability', 'value_stream', 'leverage_point', 'milestone', 'work_item', 'migration', 'decision']);
 });
 test('registers warn severity and respects off and error lint overrides', async () => {
   const pack = await loadRules(dirname(fileURLToPath(import.meta.url)));

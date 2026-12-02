@@ -8,11 +8,15 @@ import { resolveRef } from '../extraction/relations/resolver.js';
 import { MigrationError } from './migrationError.js';
 import { findEntityByRef, getNestedProperty } from './migrationApplyUtils.js';
 import { applyEntityChanges } from './changes/applyEntityChanges.js';
+import { appliedBodies, heldKindReason, isFieldMap } from './migrationKinds.js';
 import { applyPropertyChanges } from './changes/applyPropertyChanges.js';
 import { applyRelationshipChanges } from './changes/applyRelationshipChanges.js';
 import { normalizeRelationshipPredicate } from './changes/applyRelationshipChanges.js';
 import { applyMetaChanges } from './changes/applyMetaChanges.js';
 import { deriveFrom, rederiveRelations } from './rederiveRelations.js';
+import { validateServiceRunsInState } from './serviceRunsInValidation.js';
+import { activitiesAsWritten } from '../extraction/entities/story.js';
+import { ENTITY_TYPE } from '../model/entityTypes.js';
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -38,6 +42,18 @@ export { MigrationError };
 // ---------------------------------------------------------------------------
 // Migration validation (step-03)
 // ---------------------------------------------------------------------------
+
+/**
+ * A property's value as an author writes it, for comparing `old_value`: a process's activities
+ * without the `_next` the build derives on them, so an expected list copied from the file or from
+ * the built model compares the same.
+ */
+function asWritten(entity: Entity, property: string, value: unknown): unknown {
+  if (entity.type === ENTITY_TYPE.Process && property === 'activities') {
+    return activitiesAsWritten(value);
+  }
+  return value;
+}
 
 function pathFor(path: string, message: string): { path: string; message: string } {
   return { path, message };
@@ -177,6 +193,19 @@ function validateMigrationChanges(
     const kind = String(ch.kind ?? '');
     const target = String(ch.target ?? '');
     const p = `${pathPrefix}/entities/${i}`;
+    const entityType = String(ch.entity_type ?? '');
+    const held = heldKindReason(entityType);
+    if (held) {
+      errors.push(pathFor(p, `Entity ${kind} of ${entityType} ${target}: ${held}`));
+      continue;
+    }
+    const notMaps = appliedBodies(kind, ch.after).filter(({ body }) => !isFieldMap(body));
+    if (notMaps.length > 0) {
+      for (const { label } of notMaps) {
+        errors.push(pathFor(p, `Entity ${kind} of ${entityType} ${target}: '${label}' is not a map of the entity's fields`));
+      }
+      continue;
+    }
     if (kind === 'add') {
       const after = ch.after as Record<string, unknown> | undefined;
       const newId = after && (after.id != null) ? String(after.id) : target;
@@ -240,8 +269,8 @@ function validateMigrationChanges(
       continue;
     }
     const current = getNestedProperty(entity.data ?? {}, property);
-    if (kind === 'set' && ch.old_value !== undefined) {
-      if (JSON.stringify(current) !== JSON.stringify(ch.old_value)) {
+    if ((kind === 'set' || kind === 'unset') && ch.old_value !== undefined) {
+      if (JSON.stringify(asWritten(entity, property, current)) !== JSON.stringify(asWritten(entity, property, ch.old_value))) {
         errors.push(pathFor(p, `old_value mismatches current state for ${target}.${property}`));
       }
     }
@@ -369,6 +398,7 @@ function validateAndApply(
     expandErrors: expandAtomicGroupErrors,
     apply: applySingleMigration,
     rebuild: rederiveRelations,
+    validateAfter: (workingModel, migration) => validateServiceRunsInState(workingModel, migration.id),
   });
 }
 

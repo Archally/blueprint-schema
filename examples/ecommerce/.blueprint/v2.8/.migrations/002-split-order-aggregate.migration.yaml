@@ -8,7 +8,8 @@ migration:
   date: "2026-02-20"
   status: draft
   description: "Split Order into Order (header) and OrderLineItem (detail) for partial fulfillment."
-  depends_on: [MIG001]
+  dependencies:
+    - migration: MIG001
   related_decisions: [orders.DC001]
   breaking: true
   semver_impact: major

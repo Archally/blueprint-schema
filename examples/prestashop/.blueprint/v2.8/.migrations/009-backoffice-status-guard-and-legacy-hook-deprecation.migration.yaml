@@ -1,0 +1,418 @@
+schemaVersion: "2.8.0"
+migration:
+  id: MIG009
+  name: backoffice-status-guard-and-legacy-hook-deprecation
+  date: "2026-12-01"
+  status: pending
+  author: "architect"
+  breaking: false
+  semver_impact: minor
+  owned_by:
+    team: TM009
+  dependencies:
+    - migration: MIG006
+      reason: "Runs in parallel with MIG007/MIG008 after MIG006 establishes the durable order outbox; deliberately overlaps Orders and Shipping state-change and legacy hook surfaces."
+  related_decisions:
+    - DC011
+    - DC014
+  motivation_refs:
+    goals:
+      - orders.GL003
+  description: >
+    Parallel Phase 4 branch tightening orders.CR001 with a Corporate SSO RBAC status-override guard
+    (Warehouse Coordinator role or signed external event required once an order is dispatched, with
+    mandatory reason code and audit log) and marking legacy synchronous shipping hooks
+    (orders.EVT004 actionAdminOrdersTrackingNumberUpdate and shipping.EVT002 actionCarrierUpdate)
+    for deprecation.
+  rationale: |
+    Vanilla PrestaShop allows Back-Office staff to jump an order from almost any status to any
+    other status manually (orders.CR001). Once parcels are dispatched asynchronously to warehouses
+    or 3PL partners, silent overrides by Support Agents (BOK) to Cancelled or Shipped create
+    irreversible inventory and refund discrepancies.
+
+    Running this guardrail as a parallel branch owned by the Admin/Back-Office team (TM009) makes
+    the overlap on Orders and Shipping explicit before implementation begins.
+  tags:
+    - velohub
+    - phase-4
+    - parallel-branch
+    - rbac
+    - sso
+    - status-guard
+    - deprecation
+
+changes:
+  entities:
+    # --- Tighten orders.CR001 (deliberate overlap on Orders rules!) ---
+    - kind: modify
+      entity_type: rule
+      target: orders.CR001
+      description: "Tighten orders.CR001 to block unguarded manual Back-Office status jumps after warehouse dispatch."
+      reason: "Prevent silent Cancelled or Shipped overrides without Warehouse Coordinator RBAC authorization or signed warehouse confirmation."
+      before:
+        id: orders.CR001
+        name: "An order may move to any status other than its current one"
+        description: "PrestaShop keeps no table of allowed transitions between order statuses."
+        logic:
+          when: "an order status update is requested"
+          then: "the new status exists AND the new status differs from order.currentStatus"
+        concepts: [orders.CN002]
+        summary: "Any existing status may follow any other; only re-assigning the current status is refused."
+        fact: "OrderState(newStatusId).id == newStatusId AND Order.current_state != newStatusId"
+        scope: "order status update through UpdateOrderStatusCommand (back office and Admin API)"
+        on_violation:
+          action: reject
+          message: "The order has already been assigned this status."
+        implementation: as-is
+      after:
+        id: orders.CR001
+        name: "Post-dispatch order status changes require Warehouse Coordinator SSO RBAC or signed confirmation event"
+        description: >
+          Tightens PrestaShop's unrestricted status transition rule once any parcel has been handed
+          off to a warehouse or 3PL. Manual Back-Office overrides require Corporate SSO MFA with
+          the Warehouse Coordinator role, an explicit reason code, and an immutable audit entry;
+          otherwise only signed system events may advance dispatched order state.
+        logic:
+          when: "an order status update is requested via Back Office, Admin API, or bulk update"
+          then: "newStatus != currentStatus AND (order not handed off to warehouse OR caller holds Warehouse Coordinator SSO role with reason code OR transition comes from a signed system event)"
+        modality: obligatory
+        concepts: [orders.CN002, admin.CN002]
+        summary: "Blocks silent manual status overrides after warehouse handoff unless authorized by Warehouse Coordinator RBAC with reason code and audit log."
+        fact: "Order.handedOff => (Actor.ssoRole == 'WarehouseCoordinator' AND reasonCode != '' AND auditLogged) OR Event.signed == true"
+        scope: "UpdateOrderStatusCommand and BulkChangeOrderStatusCommand (Back Office and Admin API)"
+        on_violation:
+          action: reject
+          message: "Status override blocked: order has active warehouse/3PL handoff; requires Warehouse Coordinator role with reason code or warehouse confirmation event."
+        implementation: to-be
+        provenance: &velohub_p4
+          discovery_stage: hypothesis
+          certainty: speculative
+
+    # --- Guard & Audit Operations in Orders and Admin ---
+    - kind: add
+      entity_type: operation
+      target: orders.CMD048
+      description: "Add GuardManualOrderStatusOverride command enforcing RBAC and reason-code audit on dispatched orders."
+      after:
+        id: orders.CMD048
+        name: GuardManualOrderStatusOverride
+        kind: command
+        task_type: automated
+        dispatch: inprocess
+        description: >
+          Evaluates Back-Office status changes before OrderHistory persists the transition. Rejects
+          unauthorized overrides on warehouse-dispatched orders with a clear policy explanation
+          naming the blocking shipment/warehouse state and always emits an audit record.
+        implementation: to-be
+        initiated_by:
+          - orders.ACT003
+          - orders.ACT004
+          - admin.ACT002
+        produces:
+          operations:
+            - orders.EVT014
+          mode: all
+        governed_by:
+          - rule: orders.CR001
+        provenance: *velohub_p4
+
+    - kind: add
+      entity_type: operation
+      target: orders.EVT014
+      description: "Add OrderStatusOverrideAudited event recording approved and rejected override attempts."
+      after:
+        id: orders.EVT014
+        name: OrderStatusOverrideAudited
+        kind: event
+        description: "Immutable audit entry capturing employee SSO subject, RBAC role, target order, blocking warehouse/shipment state, reason code, and allow/reject decision."
+        implementation: to-be
+        provenance: *velohub_p4
+
+    - kind: add
+      entity_type: operation
+      target: admin.CMD046
+      description: "Add VerifyWarehouseCoordinatorRole command asserting Corporate SSO OIDC/SAML MFA RBAC claims."
+      after:
+        id: admin.CMD046
+        name: VerifyWarehouseCoordinatorRole
+        kind: command
+        task_type: automated
+        exchange:
+          protocol: http
+          endpoint:
+            path: /auth/rbac/verify-warehouse-coordinator
+            method: POST
+            group: admin
+        description: >
+          Validates Corporate SSO (OIDC/SAML with mandatory MFA) claims against the four VeloHub
+          Back-Office RBAC roles (Support Agent BOK, Warehouse Coordinator, Finance Controller,
+          Store Admin) and returns whether manual post-dispatch status override is permitted.
+        implementation: to-be
+        initiated_by:
+          - admin.ACT001
+          - admin.ACT002
+        produces:
+          operations:
+            - admin.EVT034
+          mode: all
+        provenance: *velohub_p4
+
+    - kind: add
+      entity_type: operation
+      target: admin.EVT034
+      description: "Add BackOfficeRoleChecked event emitted on Corporate SSO RBAC verification."
+      after:
+        id: admin.EVT034
+        name: BackOfficeRoleChecked
+        kind: event
+        description: "Recorded RBAC role verification outcome for an internal Back-Office operator."
+        implementation: to-be
+        provenance: *velohub_p4
+
+    # --- Deprecate legacy synchronous shipping hooks (deliberate overlap on Orders & Shipping!) ---
+    - kind: deprecate
+      entity_type: operation
+      target: orders.EVT004
+      description: "Deprecate legacy synchronous OrderShipped hook (actionAdminOrdersTrackingNumberUpdate)."
+      reason: "Whole-order synchronous tracking hook cannot represent multi-warehouse split shipments and blocks async fulfillment decoupling."
+
+    - kind: deprecate
+      entity_type: operation
+      target: shipping.EVT002
+      description: "Deprecate legacy synchronous CarrierUpdated hook (actionCarrierUpdate) for fulfillment integrations."
+      reason: "Synchronous in-process PHP carrier hooks are superseded by asynchronous event-driven fulfillment notifications."
+
+    # --- Security & Risk ---
+    - kind: add
+      entity_type: security
+      target: orders.SEC004
+      description: "Add Corporate SSO MFA and four-role RBAC authorization requirement for Back-Office order operations."
+      after:
+        id: orders.SEC004
+        name: "Corporate SSO MFA and RBAC Guard on Back-Office Order Status Overrides"
+        type: authorization
+        standard: "Corporate OIDC/SAML SSO with mandatory MFA"
+        requirement: >
+          Internal Back-Office operators must authenticate via Corporate SSO with MFA and hold one
+          of four RBAC roles (Support Agent BOK, Warehouse Coordinator, Finance Controller, Store
+          Admin). Only Warehouse Coordinator with a non-empty reason code, or signed warehouse
+          system events, may override order state after warehouse handoff.
+        operations:
+          - orders.CMD004
+          - orders.CMD005
+          - orders.CMD048
+          - admin.CMD046
+        concepts:
+          - orders.CN002
+          - admin.CN001
+          - admin.CN002
+        provenance: *velohub_p4
+
+    - kind: add
+      entity_type: risk
+      target: orders.RSK009
+      description: "Add risk for silent Back-Office status overrides diverging from 3PL warehouse dispatch state."
+      after:
+        id: orders.RSK009
+        statement: "Silent manual Back-Office status overrides diverge order state from warehouse and 3PL reality"
+        summary: "Unguarded Back-Office status override risk"
+        description: >
+          Allowing Support Agents (BOK) to jump a dispatched order directly to Cancelled or Shipped
+          without warehouse confirmation causes shipped goods to be refunded twice or inventory to
+          drift out of sync with external warehouses.
+        likelihood: high
+        impact: high
+        mitigation: "Enforce orders.CR001 via GuardManualOrderStatusOverride, Corporate SSO MFA RBAC roles, mandatory reason codes, and immutable audit logging."
+        contingency: "Review OrderStatusOverrideAudited logs daily and reconcile flagged orders with Warehouse Coordinators."
+        owner: orders.ACT004
+        status: identified
+        affects:
+          operation_refs:
+            - orders.CMD004
+            - orders.CMD005
+            - orders.CMD048
+          concept_refs:
+            - orders.CN002
+            - orders.CN010
+        goal_refs:
+          - orders.GL003
+        discovery_stage: hypothesis
+        certainty: speculative
+
+    # --- Concrete QA Test Cases covering tightened orders.CR001 ---
+    - kind: add
+      entity_type: test-case
+      target: orders.ER006
+      description: "Add QA error case verifying Support Agent (BOK) manual jump to Cancelled after warehouse handoff is rejected."
+      after:
+        id: orders.ER006
+        name: "Support Agent (BOK) manual jump to Cancelled after warehouse handoff is rejected and audited"
+        summary: "Blocked manual override returns policy explanation naming blocking shipment/warehouse state and emits audit event."
+        validates:
+          operations:
+            - orders.CMD004
+            - orders.CMD048
+            - orders.EVT014
+          rules:
+            - orders.CR001
+        given:
+          description: "Order has an active warehouse/3PL handoff; operator is logged in via Corporate SSO as Support Agent (BOK)."
+          state:
+            actorRole: "SupportAgentBOK"
+            orderHandedOffToWarehouse: true
+            targetStatus: "cancelled"
+        when:
+          operation: orders.CMD048
+          description: "Support Agent attempts to switch the dispatched order directly to Cancelled in Back Office."
+        expected_result:
+          status: failure
+          code: 403
+          behavior: "Status jump is rejected with an explicit policy explanation naming the blocking shipment/warehouse state; OrderStatusOverrideAudited records the denied attempt."
+        tags: [velohub, status-guard, rbac, negative]
+        provenance: *velohub_p4
+
+    - kind: add
+      entity_type: test-case
+      target: orders.TC010
+      description: "Add QA happy-path test verifying Warehouse Coordinator with SSO MFA and reason code succeeds with audit trail."
+      after:
+        id: orders.TC010
+        name: "Warehouse Coordinator with Corporate SSO MFA and reason code completes audited override"
+        summary: "Authorized Warehouse Coordinator status transition with explicit reason code succeeds and logs immutable audit record."
+        validates:
+          operations:
+            - admin.CMD046
+            - orders.CMD048
+            - orders.EVT014
+          rules:
+            - orders.CR001
+        given:
+          description: "Order has an active warehouse handoff; operator is authenticated via Corporate SSO MFA as Warehouse Coordinator and supplies a reason code."
+          state:
+            actorRole: "WarehouseCoordinator"
+            mfaVerified: true
+            reasonCode: "CARRIER_LOST_PARCEL_CONFIRMED"
+        when:
+          operation: orders.CMD048
+          description: "Warehouse Coordinator submits an audited status override with reason code."
+        expected_result:
+          status: success
+          code: 200
+          behavior: "RBAC verification passes, status transition executes, and OrderStatusOverrideAudited records actor, role, reason code, and shipment state."
+        tags: [velohub, status-guard, rbac, audit]
+        provenance: *velohub_p4
+
+    # --- Architectural Decision ---
+    - kind: add
+      entity_type: decision
+      target: DC014
+      placement:
+        file: decisions.yaml
+      description: "Record ADR DC014 enforcing Corporate SSO RBAC status guards and deprecating legacy synchronous shipping hooks."
+      after:
+        id: DC014
+        title: "Enforce Corporate SSO RBAC order-status guard and deprecate legacy synchronous shipping hooks"
+        summary: "Eliminate silent Back-Office status overrides on dispatched orders and retire synchronous whole-order shipping hooks."
+        date: "2026-12-01"
+        status: proposed
+        decision_scope: orders
+        description: >
+          Tightens orders.CR001 with Warehouse Coordinator RBAC authorization and audit logging,
+          and marks orders.EVT004 (actionAdminOrdersTrackingNumberUpdate) and shipping.EVT002
+          (actionCarrierUpdate) deprecated as fulfillment moves off synchronous PHP hooks.
+        rationale:
+          problem: >
+            Unrestricted manual status transitions in UpdateOrderStatusHandler and legacy
+            synchronous shipping hooks conflict with asynchronous multi-warehouse fulfillment.
+          options:
+            - name: "Manual BOK training runbooks only"
+              description: "Leave orders.CR001 unrestricted and ask support staff not to override dispatched orders."
+              pros:
+                - "Zero changes to UpdateOrderStatusHandler or Corporate SSO RBAC integration."
+              cons:
+                - "Silent manual jumps continue to create irreversible inventory and refund discrepancies with NordLogix 3PL."
+            - name: "Corporate SSO RBAC guard with audit trail and hook deprecation"
+              description: "Enforce Warehouse Coordinator role plus reason code on post-dispatch overrides and deprecate legacy synchronous shipping hooks."
+              pros:
+                - "Eliminates silent status overrides, produces immutable audit records, and signals module migration off legacy hooks."
+              cons:
+                - "Requires coordinated rollout across Admin, Orders, and Shipping alongside MIG007/MIG008."
+          chosen: >
+            Option B enforces zero silent status overrides in code, separates Support Agent (BOK)
+            from Warehouse Coordinator permissions, and gives module authors a tracked deprecation
+            signal on legacy shipping hooks.
+        links:
+          related:
+            - DC011
+        owned_by:
+          team: TM009
+        discovery_stage: hypothesis
+        certainty: speculative
+
+  properties:
+    - kind: append
+      entity_type: service
+      target: OrderService
+      property: contracts.inprocess.provide
+      description: "Bind GuardManualOrderStatusOverride to OrderService."
+      value: orders.CMD048
+
+    - kind: append
+      entity_type: service
+      target: OrderService
+      property: contracts.inprocess.provide
+      description: "Bind OrderStatusOverrideAudited to OrderService."
+      value: orders.EVT014
+
+    - kind: append
+      entity_type: service
+      target: AdminService
+      property: contracts.openapi.expose
+      description: "Expose VerifyWarehouseCoordinatorRole on AdminService OpenAPI contract."
+      value: admin.CMD046
+
+    - kind: set
+      entity_type: service
+      target: AdminService
+      property: contracts.inprocess
+      description: "Bind BackOfficeRoleChecked event to AdminService."
+      value:
+        provide:
+          - admin.EVT034
+
+    - kind: set
+      entity_type: context
+      target: Admin
+      property: dependencies
+      description: "Declare Admin dependency on Orders for post-dispatch Back-Office status override enforcement."
+      value:
+        - name: Orders
+          bounded_context_ref: prestashop.BC008
+          coupling: inprocess
+          relationship: customer-supplier
+          direction: downstream
+          description: "Admin enforces Corporate SSO RBAC role checks on Orders manual status override commands (orders.CR001)."
+
+  relationships:
+    - kind: add
+      subject: Admin
+      predicate: context_depends_on
+      object: Orders
+      edge_properties:
+        relationship: customer-supplier
+        direction: downstream
+      description: "Admin guards Orders manual status transitions via Corporate SSO RBAC verification."
+
+    - kind: add
+      subject: orders.RSK009
+      predicate: related_to
+      object: orders.SEC004
+      description: "SEC004 Corporate SSO RBAC guard mitigates RSK009 silent Back-Office overrides."
+
+rollback:
+  automatic: true
+  data_loss: false
+  warnings:
+    - "Rolling back removes the Back-Office post-dispatch status override guard and restores unrestricted manual status jumps."
+  external_actions:
+    - "Re-enable legacy synchronous hook listeners only if multi-warehouse fulfillment is not active."

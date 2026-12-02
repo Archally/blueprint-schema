@@ -117,7 +117,7 @@ $defs:
         description: "Conditions that must be met for this decision to be considered fully implemented."
       links:
         $ref: "#/$defs/decision_links"
-        description: "External references: issue tracker, PRs, docs, and decision chain (supersedes/superseded_by)."
+        description: "External references: issue tracker, PRs, docs, and the decision chain, which the replacing decision states in `supersedes`."
       owned_by:
         $ref: "../metamodel.schema.yaml#/$defs/owned_by"
         description: "Decision-level ownership override."
@@ -448,17 +448,27 @@ $defs:
         type: array
         items:
           type: string
-        description: "Related decisions or ADRs (URLs or IDs). Relevance without replacement - use supersedes/superseded_by when one decision actually replaces another."
+        description: "Related decisions or ADRs (URLs or IDs). Relevance without replacement - when one decision actually replaces another, the replacing decision lists it in `supersedes`."
       supersedes:
         type: array
         items:
           $ref: "../metamodel.schema.yaml#/$defs/decision_ref"
-        description: "Decisions this one replaces. Array supports many-to-one merge (multiple old decisions consolidated)."
+        description: >
+          Decisions this one replaces, stated on the replacing decision so the replaced record is
+          not edited. Several entries record a merge; several decisions naming the same replaced
+          decision record a split. Readers take what replaced a decision from the `supersedes`
+          lists of the other decisions.
       superseded_by:
         type: array
+        deprecated: true
         items:
           $ref: "../metamodel.schema.yaml#/$defs/decision_ref"
-        description: "Decisions that replace this one. Array supports one-to-many split (one decision divided)."
+        description: >
+          Deprecated optional declaration of decisions that replace this decision. Model readers
+          derive this relationship from the replacing decisions' `supersedes` declarations. Still
+          accepted and read on this line. Where the replacing decision already lists this
+          decision in `supersedes`, the entry here can be removed; otherwise add this decision to
+          the replacing decision's `supersedes` before removing it here.
 
   option:
     type: object
@@ -567,3 +577,14 @@ x-gdsm:
       category: semantics
       date: "2026-10-27"
       schema_version: "2.8.79"
+    - lesson: >
+        A decision records a choice people made about the system or the product, with a lifecycle
+        and the people who agreed. A sentence about how the model itself represents something is
+        not a decision and has no decider: it belongs in the element's
+        `provenance.modeling_choice`, on the bounded context when it holds for a slice, or in a
+        constitution principle when it holds for the whole model. A fact about the system as built
+        belongs on the element it describes, and an intended change is a proposed decision with a
+        draft migration.
+      category: semantics
+      date: "2026-11-27"
+      schema_version: "2.8.111"

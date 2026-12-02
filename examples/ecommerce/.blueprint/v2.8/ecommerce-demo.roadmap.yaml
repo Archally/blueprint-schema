@@ -544,7 +544,7 @@ work_items:
     owned_by:
       team: TM003
     note: >
-      Tentative because where the readings are kept is undecided. infrastructure.yaml declares
-      an observability stack (IR011), and no service or app in the shop carries a telemetry
-      library that would send to it, so choosing the destination is part of the work.
+      Tentative pending implementation of PRB002. The staging design sends timed storefront
+      observations through the OpenTelemetry Gateway to Prometheus (TFL006 and TFL007). The
+      timer, export and persisted readings still need deployment evidence.
     tags: [to-be, instrument]

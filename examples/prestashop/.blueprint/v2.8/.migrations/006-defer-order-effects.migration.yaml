@@ -426,11 +426,6 @@ changes:
       property: status
       value: deprecated
       old_value: proposed
-    - kind: append
-      entity_type: decision
-      target: DC001
-      property: links.superseded_by
-      value: DC011
     - kind: set
       entity_type: use-case
       target: orders.UC001

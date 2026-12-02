@@ -273,6 +273,8 @@ resources:
         description: "Intended (to-be): runs on the managed application cluster."
     hosting_model: container
     exposure: private
+    system_ref: PRT002
+    serves_context_refs: [BC002, BC003, BC004, BC005]
   - id: IR007
     kind: cache
     name: Session Cache
@@ -325,6 +327,8 @@ resources:
     relations: []
     hosting_model: managed-service
     exposure: private
+    system_ref: PRT002
+    serves_context_refs: [BC002, BC003]
   - id: IR009
     kind: database
     name: Catalog Database
@@ -349,6 +353,8 @@ resources:
     relations: []
     hosting_model: managed-service
     exposure: private
+    system_ref: PRT002
+    serves_context_refs: [BC001]
   - id: IR010
     kind: vault
     name: Secrets Vault
@@ -519,6 +525,8 @@ resources:
         params:
           intent: to-be
     relations: []
+    system_ref: PRT002
+    serves_context_refs: [BC007]
   - id: IR016
     kind: cluster
     name: Application Cluster

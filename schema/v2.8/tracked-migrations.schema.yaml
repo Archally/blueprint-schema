@@ -13,6 +13,22 @@ $defs:
     description: "Identifier of a migration in this register. Numbered in the order the register allocated them, from MIG001, and unscoped: a register belongs to one project, so nothing needs qualifying."
     examples: ["MIG001", "MIG042"]
 
+  tracked_dependency:
+    type: object
+    additionalProperties: false
+    required: [migration]
+    description: "One migration of this register that this migration waits for, with the reason when its author states one."
+    properties:
+      migration:
+        $ref: "#/$defs/tracked_migration_ref"
+        description: "The migration waited for: another entry of this register. An id the register does not hold is a cross-reference error."
+        examples: [MIG001]
+      reason:
+        type: string
+        pattern: "\\S"
+        description: "Why this migration waits for that one, in plain language, for example a table both change or a decision that must be taken first. Without it the dependency states no reason."
+        examples: ["Both migrations change the order table, and the column split must land first."]
+
   tracked_dependency_reason:
     type: object
     additionalProperties: false
@@ -339,14 +355,26 @@ $defs:
         type: boolean
         default: false
         description: "Whether applying this migration breaks readers of the model as it stands."
+      dependencies:
+        type: array
+        minItems: 1
+        description: >
+          The migrations of this register that must apply before this one, each item naming one
+          predecessor and, optionally, why this migration waits for it. Each predecessor is listed
+          once: one named twice, or named both here and in `depends_on` or `depends_on_reasons`, is
+          a validation error.
+        items:
+          $ref: "#/$defs/tracked_dependency"
+        examples:
+          - [{ migration: MIG001, reason: "Both migrations change the order table, and the column split must land first." }]
       depends_on:
         type: array
-        description: "Migrations that must apply before this one."
+        description: "Deprecated: write `dependencies` instead. Migrations that must apply before this one, read as `dependencies` are; validation warns where it is used."
         items:
           $ref: "#/$defs/tracked_migration_ref"
       depends_on_reasons:
         type: array
-        description: "Why this migration waits for a migration in `depends_on`: one entry per dependency with a stated reason. A dependency without an entry states no reason."
+        description: "Deprecated: write `dependencies` instead. Why this migration waits for a migration in `depends_on`: one entry per dependency with a stated reason. A dependency without an entry states no reason; validation warns where it is used."
         items:
           $ref: "#/$defs/tracked_dependency_reason"
         examples:
@@ -376,6 +404,31 @@ $defs:
         examples:
           - [LP001]
           - [LP001, platform.LP004]
+      inquiry_refs:
+        type: array
+        uniqueItems: true
+        items:
+          $ref: "metamodel.schema.yaml#/$defs/inquiry_ref"
+        description: >-
+          Inquiries (INQ###) whose answer this migration waits on, each listed once: open questions
+          that must be settled before it is applied, or whose answer may change what it does. It is
+          distinct from an inquiry naming the migration in `affects.element_refs`, which says the
+          inquiry is about the migration. An id no model file declares is a cross-reference error. An
+          entry that is `applied` while an inquiry it waits on is still open, investigating or
+          deferred is reported as a warning by validation. Without the list, the entry records no
+          inquiry; it does not state that it waits on none.
+        examples:
+          - [INQ014]
+      motivation_refs:
+        $ref: "metamodel.schema.yaml#/$defs/migration_motivation_refs"
+        description: >-
+          The goals this migration supports, as its author states them, in `goals`. Each goal
+          names a Goal the model the register sits beside declares, in a model file or a migration
+          document; an id nothing declares, an id declared only as something other than a goal, and
+          a goal that only a pending tracked change introduces are cross-reference errors. A tracked entry is not a graph node, so the list draws no link.
+          Without it, the entry states no goal of its own.
+        examples:
+          - { goals: [GL002] }
       owned_by:
         $ref: "metamodel.schema.yaml#/$defs/owned_by"
         description: "The team that carries out this migration, as one release. Exactly one: a change too large for one team is several migrations joined by `depends_on`. Distinct from `author`, who staged the record."

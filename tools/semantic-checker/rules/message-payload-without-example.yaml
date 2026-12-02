@@ -1,0 +1,23 @@
+engineVersion: "0.1"
+rules:
+  - id: message-payload-without-example
+    severity: warn
+    description: >-
+      A message whose payload model gives no example value. A message is an operation whose
+      `exchange` names a topic or a queue, or one a contract lists under `send` or `receive`, and
+      this rule reads those whose `payload.schema` resolves to a model. Neither that
+      model nor any model it references through `$ref` carries an `example` or a non-empty
+      `examples` list, on the model itself or on any property, item or `allOf` / `oneOf` / `anyOf`
+      branch. A generated AsyncAPI document composes a message's example only from such values, so
+      this message reaches its readers with a payload structure and no sample of it. Add an
+      `example` to the payload model or to its properties. An operation without a payload is left to
+      `exchange-missing-payload`, and a payload reference that resolves to no model to
+      `payload-schema-unresolved`. An example on the headers model alone does not satisfy this rule,
+      because the payload still has no sample. Override per-project via .blueprint-lint.yaml.
+    find:
+      entity_type: Operation
+    check:
+      custom:
+        module: ./message-payload-without-example.mjs
+        export: messagePayloadWithoutExample
+    message: 'Message "{displayId}" ({name|''unnamed''}) has a payload model ("{payload}") that gives no example value - add an `example` to that model or to its properties so the contract can show a sample message.'

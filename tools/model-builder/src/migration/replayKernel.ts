@@ -301,6 +301,7 @@ export interface ReplayAdapter<Model, Entry extends ReplayEntry, Derived> {
   expandErrors(migration: Entry, errors: Diagnostic[]): Diagnostic[];
   apply(model: Model, migration: Entry): void;
   rebuild(model: Model, derived: Derived): Derived;
+  validateAfter?(model: Model, migration: Entry): Diagnostic[];
 }
 
 /** Clone, validate, apply and rebuild through domain hooks. A refused batch returns no model. */
@@ -327,6 +328,13 @@ export function replayValidated<Model, Entry extends ReplayEntry, Derived>(
       const message = error instanceof MigrationError ? error.message : String(error);
       errors.push({ path: migration.id, message: `Apply failed: ${message}` });
       return { validation: { valid: false, errors, warnings }, model: null };
+    }
+    if (adapter.validateAfter) {
+      const postErrors = adapter.validateAfter(workingModel, migration);
+      if (postErrors.length > 0) {
+        errors.push(...adapter.expandErrors(migration, postErrors));
+        return { validation: { valid: false, errors, warnings }, model: null };
+      }
     }
   }
   return { validation: { valid: true, errors, warnings }, model: workingModel };

@@ -34,9 +34,12 @@
  * line: the `schemaVersion` the model's metadata records, else the line its built processes were
  * derived on (a process with activities carries `_ends` on the v2.8 line only), else the newest line.
  *
- * Two kinds of entity are derived too, and follow the same rule. The Contract entities the build
+ * Three kinds of entity are derived too, and follow the same rule. The Contract entities the build
  * extracts from a service's `contracts:` map are re-extracted for a service whose map the migration
- * changed, so a contract a migration adds or extends is a node with edges. The placeholder and code
+ * changed, so a contract a migration adds or extends is a node with edges. The Subdomain entities the
+ * build extracts from a domain's `subdomains:` are re-extracted, with the domain extractor itself, for
+ * a domain the migration added, changed or removed, so a subdomain a migration adds is a node with
+ * its parent edge and one it drops, or whose domain it removes, is gone. The placeholder and code
  * file entities `buildRelations` creates are added when a new edge needs one and removed when no
  * edge needs it any more. And an event's reach is annotated again from the finished relations, as
  * the build annotates it.
@@ -51,6 +54,7 @@ import { ENTITY_TYPE } from '../model/entityTypes.js';
 import { buildRelations } from '../extraction/relations/index.js';
 import { annotateEventReach } from '../extraction/entities/eventReach.js';
 import { activitiesAsWritten, deriveProcess } from '../extraction/entities/story.js';
+import { extractDomains } from '../extraction/entities/domains.js';
 import { resolveSchemaLine, type ServedSchemaLine } from '../extraction/entities/ownershipDefaults.js';
 import { WRITTEN_IN, writtenFileOf } from './changes/placeAsWritten.js';
 
@@ -70,6 +74,8 @@ export interface DerivedState {
   services: Map<string, { key: string; state: string }>;
   /** Per process id: the fields its derivation reads, as JSON, to see which processes a migration changed. */
   processes: Map<string, string>;
+  /** Per domain id: its declared id and its subdomains and file as JSON, to see which domains a migration changed. */
+  domains: Map<string, { key: string; state: string }>;
   /** The schema line a process's order is read on. */
   line: ServedSchemaLine;
 }
@@ -118,6 +124,89 @@ function servicesOf(model: BlueprintModel): Map<string, { key: string; state: st
     services.set(entity.id, { key: serviceKeyOf(entity), state: JSON.stringify([data.contracts ?? null, placement]) });
   }
   return services;
+}
+
+function domainsOf(model: BlueprintModel): Map<string, { key: string; state: string }> {
+  const domains = new Map<string, { key: string; state: string }>();
+  for (const entity of model.entities) {
+    if (entity.type !== ENTITY_TYPE.Domain) {
+      continue;
+    }
+    domains.set(entity.id, { key: entity.displayId, state: JSON.stringify([dataOf(entity).subdomains ?? null, writtenFileOf(entity)]) });
+  }
+  return domains;
+}
+
+/**
+ * Re-extract the Subdomain entities of every domain the migration added, changed or removed, as the
+ * domain extractor shapes them from the domain's own entry. A subdomain the domain still declares
+ * keeps its entity id and place; one it no longer declares, or whose domain is gone, is removed; a new
+ * one is appended, read from the file its domain is read from.
+ */
+function syncSubdomains(model: BlueprintModel, before: Map<string, { key: string; state: string }>): void {
+  const now = domainsOf(model);
+  const differs = (previous: { key: string; state: string } | undefined, current: { key: string; state: string } | undefined): boolean =>
+    !previous
+    || !current
+    || previous.state !== current.state
+    || previous.key !== current.key;
+  const changedKeys = new Set<string>();
+  for (const [id, previous] of before) {
+    if (differs(previous, now.get(id))) {
+      changedKeys.add(previous.key);
+    }
+  }
+  const changedDomains = model.entities.filter((entity) => entity.type === ENTITY_TYPE.Domain && differs(before.get(entity.id), now.get(entity.id)));
+  for (const domain of changedDomains) {
+    changedKeys.add(domain.displayId);
+  }
+  if (changedKeys.size === 0) {
+    return;
+  }
+
+  const subdomainKey = (entity: Entity): string => `${String(dataOf(entity)._domain ?? '')}::${entity.displayId}`;
+  const fresh = new Map<string, Entity>();
+  for (const domain of changedDomains) {
+    const written = dataOf(domain)[WRITTEN_IN];
+    const extracted = extractDomains({ data: { domains: [dataOf(domain)] }, filePath: domain.fileOrigin ?? '' } as Parameters<typeof extractDomains>[0]);
+    for (const subdomain of extracted) {
+      if (subdomain.type !== ENTITY_TYPE.Subdomain) {
+        continue;
+      }
+      const data = dataOf(subdomain);
+      if (typeof written === 'string') {
+        data[WRITTEN_IN] = written;
+      }
+      fresh.set(subdomainKey(subdomain), { ...subdomain, layer: domain.layer, data });
+    }
+  }
+
+  const placed = new Set<string>();
+  const entities: Entity[] = [];
+  for (const entity of model.entities) {
+    const derivedFromChanged = entity.type === ENTITY_TYPE.Subdomain && changedKeys.has(String(dataOf(entity)._domain ?? ''));
+    if (!derivedFromChanged) {
+      entities.push(entity);
+      continue;
+    }
+    const key = subdomainKey(entity);
+    const replacement = fresh.get(key);
+    // A subdomain the domain no longer declares, or a second entity for one key, is dropped.
+    if (replacement === undefined) {
+      continue;
+    }
+    if (placed.has(key)) {
+      continue;
+    }
+    entities.push({ ...replacement, id: entity.id });
+    placed.add(key);
+  }
+  for (const [key, subdomain] of fresh) {
+    if (!placed.has(key)) {
+      entities.push(subdomain);
+    }
+  }
+  model.entities = entities;
 }
 
 /** The fields a process's derivation reads, as written. */
@@ -198,7 +287,7 @@ export function deriveFrom(model: BlueprintModel, line: ServedSchemaLine = proce
   for (const relation of built.relations) if (!relations.has(relation.id)) relations.set(relation.id, relation);
   const entities = new Map<string, Entity>();
   for (const entity of built.addedEntities) if (!entities.has(entity.id)) entities.set(entity.id, entity);
-  return { relations, entities, services: servicesOf(model), processes: processesOf(model), line };
+  return { relations, entities, services: servicesOf(model), processes: processesOf(model), domains: domainsOf(model), line };
 }
 
 /**
@@ -286,6 +375,7 @@ function sameRelation(a: Relation, b: Relation): boolean {
 export function rederiveRelations(model: BlueprintModel, before: DerivedState): DerivedState {
   syncProcesses(model, before);
   syncContracts(model, before.services);
+  syncSubdomains(model, before.domains);
   const after = deriveFrom(model, before.line);
 
   const relations: Relation[] = [];

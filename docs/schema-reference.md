@@ -119,10 +119,101 @@ derived from where its contexts are declared.
 |-------|-------|----------|---------|
 | Schema definition | `$id` (URN) | Yes | `urn:archally:blueprint:concepts:2.0.0` |
 | Document | `version` | Yes | `"1.3.0"` |
-| Document | `schemaVersion` | No | `"2.0.0"` |
+| Document | `schemaVersion` | No | `"2.8.119"` |
 | Entity | `version` | No | `"1.0.0"` |
 
 SemVer rules: **major** = breaking change, **minor** = new optional capability, **patch** = docs/clarification.
+
+### Schema target and content revision
+
+```yaml
+name: Orders
+version: "1.4.0"
+schemaVersion: "2.8.119"
+```
+
+The optional `schemaVersion` targets a schema release. The `version` identifies this model's
+content revision. The v2.8 schema accepts canonical strings `2.8.<patch>` with no leading zero
+in the patch, plus `2.2.0` through `2.7.0` at minor intervals. A legacy `2.8.0` declaration
+may record the line the author used. A nonzero patch requires a validator with schema 2.8.120
+or newer on this line.
+
+Validation uses the local schema tree and independently checks document shapes and references.
+If the root targets a newer patch on the installed line, validation reports the two versions
+in an advisory when the installed patch is known. Other documents may declare their targets too.
+Only the root declaration triggers the advisory. A custom schema tree without a release stamp
+has unknown patch capability.
+
+When the root omits `schemaVersion`, the standalone validator uses the directory's version or
+a schema selection supplied through a flag, configuration or the environment. If a tree is
+supplied and the validator cannot infer the line, it applies the current semantic checks.
+Server discovery requires a declaration in versioned major/minor directories. It can treat
+omission in legacy directories as `2.0.0` when configured. Omitting the field on another
+document leaves its target unspecified.
+
+**Version 2.8.119.** Inline relationships and named associations accept the optional
+`subject_cardinality` field. Tools using an earlier closed schema require the previous
+representation. When converting for those tools, use an equivalent legacy pair if the predicate
+allows it and both bounds and the relation's meaning can be preserved. Leave other conversions for
+author review, including named associations whose identity or meaning would change.
+
+### Concept relationship multiplicities
+
+An inline relationship takes the declaring concept as its subject. A named association specifies
+`subject` explicitly. In either form, a single-end `cardinality` tells how many objects can be
+related to each subject. `subject_cardinality` tells how many subjects can be related to each
+object. Use values such as `"0..1"`, `"1..*"` and `"0..*"`.
+
+This Whole contains one or more Parts. Each Part belongs to zero or one Whole.
+
+```yaml
+version: "1.0.0"
+concepts:
+  - id: parts.CN001
+    name: Whole
+    relationships:
+      - predicate: contains
+        object: parts.CN002
+        cardinality: "1..*"
+        subject_cardinality: "0..1"
+  - id: parts.CN002
+    name: Part
+```
+
+In this named association, each Import uses one or more Templates. Each Template may be used
+by any number of Imports, including none.
+
+```yaml
+version: "1.0.0"
+concepts:
+  - id: imports.CN001
+    name: Import
+  - id: imports.CN002
+    name: Template
+associations:
+  - id: imports.ASC001
+    predicate: uses
+    subject: imports.CN001
+    object: imports.CN002
+    cardinality: "1..*"
+    subject_cardinality: "0..*"
+```
+
+A legacy `cardinality` ratio such as `"1:*"` supplies the maximum at each end in subject-to-object
+order. Both minima remain unknown unless a separate claim supplies one. Omit bounds you do not
+know. An unsupported spelling remains visible as raw text and supplies no interpreted bound.
+Claims that disagree about the same end in one declaration or a unique inverse containment pair
+produce an advisory with the declaration locations. The claims remain available for review.
+
+Blueprint also accepts compatible legacy pairs. Write the Whole and Part example as a
+`contains` row on Whole with `cardinality: "1..*"` and a `part-of` row on Part with
+`cardinality: "0..1"`. When Blueprint can establish that the pair agrees, reads show the bounds
+it contributes and the evidence from both declarations.
+
+Use the Archally Pro Blueprint CLI's `bp neighbors <project> <id> --direction both` or Blueprint
+MCP `get_neighbors` with `direction: both` from either concept. Each bound stays tied to its
+authored endpoint. Text reads label derived whole/part wording. Structured reads retain the
+declared predicate and direction, and each legacy row keeps its own identity.
 
 ---
 
@@ -185,6 +276,11 @@ Rule prefixes: `SR`=structural, `CR`=classification, `DR`=derivation, `EQ`=equiv
 | Resource type | `RT\d{3,}` | `RT001` |
 | Binding | `BND\d{3,}` | `BND001` |
 | Deployment scope | `DSC\d{3,}` | `DSC001` |
+| Telemetry flow | `TFL\d{3,}` | `TFL001`, `shop.TFL001` |
+| Log convention | `LGC\d{3,}` | `LGC001` |
+| Telemetry stream | `TSM\d{3,}` | `TSM001` (declared inside a store's `telemetry_roles`) |
+| Telemetry viewpoint | `VPT\d{3,}` | `VPT001` |
+| Observability signal | `OBS\d{3,}` | `OBS001` (optional id on a quality observability signal) |
 
 ### Narrative
 
@@ -499,7 +595,11 @@ Cross-layer reference paths for tooling validation:
 | Decision | Bounded contexts / Services / Third-party packages | `declared_impact.direct.bounded_contexts`, `declared_impact.direct.services`, `declared_impact.direct.packages` | Optional (v2.8) |
 | Service | Libraries it is built on: a service (SVC###), normally `kind: library`, or a third-party package (PKG###), in one list | `service.imports` | Optional (v2.8) |
 | Service | Services it forwards requests to (SVC###), stated by a gateway or a backend for frontend (`service.role`) | `service.routes_to` | Optional (v2.8) |
+| Service | Deployable host service (SVC###) or nonempty unique list of host services supplying its runtime boundary; each host must be `webapp`, `api`, `service` or `worker` (or another non-library service with `standalone_runtime: true`) with no `runs_in` of its own, and hosted service may not declare `servers` or `standalone_runtime` | `service.runs_in` | Optional (v2.8) |
+| Service | Bounded contexts (BC###) explicitly served by a standalone or hosting service container | `service.serves_context_refs` | Optional (v2.8) |
 | Infrastructure resource | A service it forwards requests to (SVC###), for `type: routes_to` only; every other verb names a resource (IR###) | `resource.relations[].target` | Optional (v2.8) |
+| Infrastructure resource | System party (PRT###, `kind: system`) a logical `database` or `broker` container belongs to | `resource.system_ref` | Optional (v2.8) |
+| Infrastructure resource | Bounded contexts (BC###) explicitly served by a logical `database` or `broker` resource that declares `system_ref` | `resource.serves_context_refs` | Optional (v2.8) |
 | Package | Supplier party (PRT###) | `package.vendor_ref` | Optional (v2.8) |
 | Shared-data contract | The store the shared data lives in (IR###) | `contracts.shareddata.store_ref` | Optional (v2.8) |
 | Link evidence | The target of a link its owner already states, as a map key: a service, package, resource, operation, broker, store or channel | `link_provenance.<field>.<target>` on a service, a contract, a channel, a subscription, a topic or a queue | Optional (v2.8) |

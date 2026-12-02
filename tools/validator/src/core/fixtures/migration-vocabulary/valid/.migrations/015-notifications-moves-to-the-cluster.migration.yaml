@@ -1,0 +1,34 @@
+schemaVersion: "2.8.0"
+migration:
+  id: MIG015
+  name: notifications-moves-to-the-cluster
+  date: "2026-11-27"
+  status: draft
+  description: "The Notifications API moves from the web host pool onto the platform cluster, into the shop namespace."
+  dependencies:
+    - { migration: MIG012, reason: "The cluster and the shop namespace must exist before a module can run there." }
+  inquiry_refs: [INQ015, INQ016]
+changes:
+  properties:
+    - kind: remove-item
+      target: IR013
+      entity_type: resource
+      property: relations
+      value: { type: hosted_on, target: IR010 }
+    - kind: append
+      target: IR013
+      entity_type: resource
+      property: relations
+      value: { type: hosted_on, target: IR020 }
+    - kind: set
+      target: IR013
+      entity_type: resource
+      property: scope_ref
+      old_value: DSC002
+      value: DSC004
+    - kind: set
+      target: IR013
+      entity_type: resource
+      property: hosting_model
+      old_value: vm
+      value: container

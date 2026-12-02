@@ -1,0 +1,6 @@
+# A generic shop whose three web modules run on one host pool in its own datacenter. The migrations
+# in .migrations/ bring a Kubernetes cluster in and move the modules onto it. Nothing here describes
+# a real system.
+name: Shop runtime
+version: 1.0.0
+schemaVersion: "2.8.0"

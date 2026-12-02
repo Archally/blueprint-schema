@@ -24,6 +24,8 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { validateModel } from "./core/validate.mjs";
+import { loadYaml } from "./core/utils.mjs";
+import { declaredSchemaTarget } from "./core/schema-version.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -87,10 +89,14 @@ function versionFromPath(value) {
 /** The version a model DECLARES in its root file, or null. */
 function versionFromDeclaration(modelDir) {
   try {
-    const rootFile = path.join(modelDir, "blueprint.yaml");
-    if (!fs.existsSync(rootFile)) return null;
-    const declared = /^schemaVersion:\s*["']?(\d+)\.(\d+)/m.exec(fs.readFileSync(rootFile, "utf8"));
-    return declared ? { major: Number(declared[1]), minor: Number(declared[2]) } : null;
+    const rootFile = ["blueprint.yaml", "blueprint.yml"]
+      .map((name) => path.join(modelDir, name))
+      .find((file) => fs.existsSync(file));
+    if (!rootFile) return null;
+    const target = declaredSchemaTarget(loadYaml(rootFile));
+    // Routing needs a line. The selected schema still judges the entire declaration.
+    const line = target === undefined ? null : /^(\d+)\.(\d+)/.exec(target);
+    return line ? { major: Number(line[1]), minor: Number(line[2]) } : null;
   } catch {
     return null;
   }
@@ -349,6 +355,10 @@ function main() {
       args.schemaVersion ? `${args.schemaVersion.major}.${args.schemaVersion.minor}` : yellow("undetermined")
     } (${args.schemaVersionSource})`,
   );
+  if (result.declaredSchemaVersion !== undefined) {
+    console.log(`${cyan("Declared schema target:")} ${JSON.stringify(result.declaredSchemaVersion)}`);
+  }
+  console.log(`${cyan("Installed schema release:")} ${result.installedSchemaRelease ?? "unknown"}`);
   console.log(`${cyan("Mode:")}      ${args.compat ? yellow("compat") : "strict"}`);
   console.log(`${cyan("Files:")}     ${green(result.filesValidated)} validated, ${result.filesSkipped} skipped`);
   // A skipped file is NAMED, not only counted. A file outside the model is listed here; one whose

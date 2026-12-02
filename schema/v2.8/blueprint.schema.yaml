@@ -13,7 +13,7 @@ properties:
     description: "Blueprint content revision (SemVer)."
   schemaVersion:
     $ref: "metamodel.schema.yaml#/$defs/schema_version"
-    description: "Blueprint schema version. Omit to assume latest."
+    description: "Schema version targeted by this model. The version field identifies its content revision."
   name:
     type: string
     pattern: "^\\S(?:.*\\S)?$"

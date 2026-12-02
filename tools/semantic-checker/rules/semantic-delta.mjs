@@ -1,8 +1,8 @@
 // @ts-check
 import { createHash } from 'node:crypto';
-import { createRequire } from 'node:module';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { loadRules, loadExtensions, runChecker } from '@archally/semantic-checker';
 /** The model fields the comparison reads: entity identity and the file each entity came from.
  * @typedef {{entities: Array<{id: string, displayId: string, fileOrigin?: string, data?: Record<string, unknown>}>}} Model */
@@ -35,12 +35,20 @@ export function semanticPackIdentity(directory) {
   }
   return semanticDigest(records(''));
 }
-const ruleDirectory = dirname(createRequire(import.meta.url).resolve('@archally/blueprint-semantic-rules/package.json'));
+/** @type {string | null} */
+let cachedRuleDirectory = null;
+/** Resolve the semantic-rules package directory lazily on first use. @returns {string} */
+export function defaultRuleDirectory() {
+  if (cachedRuleDirectory === null) {
+    cachedRuleDirectory = dirname(fileURLToPath(import.meta.url));
+  }
+  return cachedRuleDirectory;
+}
 /** @type {Map<string,string>} */
 const loadedIdentities = new Map();
 /** One immutable checker/config snapshot shared by both checks; extension changes require restart.
  * @param {string} specDir @param {SemanticHost} host @param {string} [rulesDirectory] @param {string} [explicitConfigPath] */
-export async function loadSemanticEnvironment(specDir, host, rulesDirectory = ruleDirectory, explicitConfigPath) {
+export async function loadSemanticEnvironment(specDir, host, rulesDirectory = defaultRuleDirectory(), explicitConfigPath) {
   const identity = semanticPackIdentity(rulesDirectory);
   const previousIdentity = loadedIdentities.get(rulesDirectory);
   if (previousIdentity && previousIdentity !== identity) throw new Error('Semantic rule pack changed; restart the process to reload extensions.');
@@ -51,7 +59,7 @@ export async function loadSemanticEnvironment(specDir, host, rulesDirectory = ru
   loadedIdentities.set(rulesDirectory, identity);
   const config = explicitConfigPath ? { path: resolve(explicitConfigPath), config: host.readLintConfigFile(resolve(explicitConfigPath)) } : host.readLintConfig(specDir);
   const configIdentity = semanticDigest({ path: config.path, bytes: config.path ? readFileSync(config.path, 'utf8') : null, config: config.config });
-  return { identity, configIdentity, config, rules, extensions, toCheckableModel: host.toCheckableModel };
+  return { identity, configIdentity, config, rules, extensions, rulesDirectory, toCheckableModel: host.toCheckableModel };
 }
 /** @param {Model['entities'][number]} entity */
 function authoredId(entity) {

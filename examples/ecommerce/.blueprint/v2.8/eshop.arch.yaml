@@ -38,6 +38,7 @@ contexts:
               - catalog.QRY001
               - catalog.QRY002
         resource_refs: [IR002]
+        runs_in: [SVC010]
       - id: SVC002
         name: ProductCatalogAdminService
         kind: api
@@ -55,6 +56,12 @@ contexts:
               - catalog.CMD001
               - catalog.CMD002
               - catalog.CMD003
+        resource_refs: [IR002]
+        runs_in: [SVC010]
+      - id: SVC010
+        name: Catalog API
+        kind: api
+        standalone_runtime: true
         resource_refs: [IR002]
     code_refs:
       - path: services/products-service/src
@@ -159,6 +166,7 @@ contexts:
               - PRC006
               - PRC007
         resource_refs: [IR003]
+        standalone_runtime: true
     code_refs:
       - path: services/orders-service/src
         role: implementation
@@ -211,6 +219,8 @@ contexts:
             subscription:
               channel_ref: MCH006
         resource_refs: [IR004]
+        imports: [PKG001, PKG002]
+        standalone_runtime: true
     code_refs:
       - path: services/inventory-service
         role: implementation
@@ -244,6 +254,7 @@ contexts:
               - checkout.EVT001
             broker_ref: IR006
         resource_refs: [IR005]
+        standalone_runtime: true
 
   - id: BC005
     name: Storefront
@@ -381,6 +392,7 @@ contexts:
             broker_ref: IR006
             subscription:
               channel_ref: MCH007
+        standalone_runtime: true
     code_refs:
       - path: apps/storefront/src
         role: implementation
@@ -507,6 +519,7 @@ contexts:
               - customers.CMD006
               - customers.CMD007
               - customers.QRY005
+        standalone_runtime: true
     code_refs:
       - path: apps/shop-admin/src/app/features/products
         role: implementation
@@ -580,6 +593,7 @@ contexts:
               - customers.CMD007
               - customers.QRY005
         resource_refs: [IR014]
+        standalone_runtime: true
     code_refs:
       - path: services/customer-service
         role: implementation
@@ -717,3 +731,25 @@ channels:
     description: Speculative Shipment Dispatched destination, retaining the topic
       already declared by delivery.EVT001. No service contract or broker placement
       is stated in the model.
+packages:
+  - id: PKG001
+    name: Serilog
+    ecosystem: nuget
+    license:
+      expression: Apache-2.0
+    description: Proposed for the InventoryService telemetry path. Emits structured
+      records with an approved set of fields and the active trace context.
+    tags:
+      - to-be
+      - telemetry
+  - id: PKG002
+    name: Serilog.Sinks.OpenTelemetry
+    ecosystem: nuget
+    license:
+      expression: Apache-2.0
+    description: Proposed InventoryService exporter for the Serilog event subset
+      sent to the OpenTelemetry Gateway over OTLP. Package version is pending
+      implementation.
+    tags:
+      - to-be
+      - telemetry

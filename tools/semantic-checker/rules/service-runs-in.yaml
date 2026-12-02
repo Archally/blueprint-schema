@@ -1,0 +1,46 @@
+engineVersion: "0.1"
+rules:
+  - id: service-runs-in-invalid
+    severity: error
+    description: >-
+      A service declaring runs_in, standalone_runtime or serves_context_refs must obey runtime
+      containment and responsibility invariants: each host must be a different non-library service
+      of kind webapp, api, service or worker (or another non-library service declaring
+      standalone_runtime: true) with no runs_in of its own and no conflicting known effective
+      system; no duplicates, chains, cycles, servers or standalone_runtime on a hosted service;
+      no standalone_runtime or array runs_in on a library; and serves_context_refs must name
+      unique existing bounded contexts on a standalone or hosting service.
+    find:
+      entity_type: Service
+    check:
+      custom:
+        module: ./service-runs-in.mjs
+        export: serviceRunsInInvalid
+    message: '{findings}'
+
+  - id: service-library-runs-in
+    severity: warn
+    description: >-
+      Advisory for a legacy scalar runs_in declared on a service of kind library. Libraries are
+      build dependencies (expressed with imports) and do not produce C4 runtime occurrences.
+    find:
+      entity_type: Service
+    check:
+      custom:
+        module: ./service-runs-in.mjs
+        export: serviceLibraryRunsIn
+    message: '{findings}'
+
+  - id: resource-container-invalid
+    severity: error
+    description: >-
+      An infrastructure resource declaring system_ref or serves_context_refs must be of kind
+      database or broker; system_ref must resolve to a party of kind system; and
+      serves_context_refs requires system_ref and must name unique existing bounded contexts.
+    find:
+      entity_type: InfraResource
+    check:
+      custom:
+        module: ./service-runs-in.mjs
+        export: resourceContainerInvalid
+    message: '{findings}'

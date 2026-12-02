@@ -22,7 +22,8 @@ migration:
   name: orders-publishes-order-confirmed
   date: "2026-09-23"
   status: pending
-  depends_on: [MIG009]
+  dependencies:
+    - migration: MIG009
   author: "architect"
   description: >
     Give Orders an event for the one thing it does to an order that anybody outside it cares

@@ -53,6 +53,21 @@ metrics:
       status: no-instrument
       probe_ref: PRB002
       work_item_ref: WI016
+  - id: storefront.MT003
+    name: Storefront interaction throughput
+    description: Proposed count per second of completed timed storefront
+      interactions, calculated from the same observations as Storefront
+      interaction latency. Counts completed error responses as well as successes.
+    type: throughput
+    unit: interactions/s
+    quality_characteristic: performance-efficiency
+    quality_subcharacteristic: time-behaviour
+    collection:
+      method: automated
+      source: Completed observations from the planned storefront timing probe
+      status: no-instrument
+      probe_ref: PRB002
+      work_item_ref: WI016
 slos:
   - id: storefront.SLO001
     name: The shop runs around the clock

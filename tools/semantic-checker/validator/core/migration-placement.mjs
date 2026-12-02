@@ -1,6 +1,7 @@
 // @ts-check
 import { modelSlices } from "./root-scope.mjs";
 import { detectSchemaType } from "./schema-types.mjs";
+import { MIGRATION_KINDS } from "./migration-kinds.mjs";
 
 /**
  * Where a migration document says an entity lands, checked against the model.
@@ -13,29 +14,6 @@ import { detectSchemaType } from "./schema-types.mjs";
  * meta operation `move-to-slice` or `document-move` whose target is an entity id moves nothing when
  * the migration applies, and is reported so that a reader does not take it for a move.
  */
-
-/** The file layers each migration entity type is declared in; a type absent here is not checked. */
-const LAYERS_OF_ENTITY_TYPE = {
-  concept: ["concepts"], actor: ["concepts"], enumeration: ["concepts"], association: ["concepts"],
-  operation: ["domain"], error: ["domain"], question: ["domain"],
-  rule: ["rules"], transition: ["rules"],
-  model: ["models"],
-  process: ["story"], "process-activity": ["story"], "user-story": ["story"], "use-case": ["story"],
-  party: ["org", "organization", "arch"], department: ["org", "organization"], team: ["org", "organization"],
-  context: ["arch"], service: ["arch"], contract: ["arch"], dependency: ["arch"],
-  goal: ["motivation"], "non-goal": ["motivation"], risk: ["motivation"], assumption: ["motivation"],
-  "trade-off": ["motivation"], inquiry: ["motivation"],
-  decision: ["decisions"],
-  capability: ["capability"],
-  "test-case": ["test-cases"], "fitness-function": ["test-cases"],
-  metric: ["quality"], kpi: ["quality"], slo: ["quality"], sla: ["quality"], security: ["quality"],
-  compliance: ["quality"], resilience: ["quality"],
-  parallelism: ["dynamics"], ordering: ["dynamics"], "race-condition": ["dynamics"],
-  screen: ["ui", "interactions"], "ui-action": ["ui", "interactions"], "ui-navigation": ["ui", "interactions"],
-  resource: ["infrastructure", "rg"],
-  milestone: ["roadmap"],
-  "value-stream": ["value-stream"],
-};
 
 const PLACED_KINDS = new Set(["add", "split", "merge", "move"]);
 const META_MOVES = new Set(["move-to-slice", "document-move"]);
@@ -105,8 +83,11 @@ export function migrationPlacementFindings(documents, isDeclared) {
           }
           if (placement.file) {
             const layer = detectSchemaType(placement.file);
-            const layers = LAYERS_OF_ENTITY_TYPE[change.entity_type];
-            if (!layer || layer === "migration" || layer === "migrations" || layer === "blueprint") {
+            const layers = typeof change.entity_type === "string" && Object.hasOwn(MIGRATION_KINDS, change.entity_type)
+              ? MIGRATION_KINDS[change.entity_type].layers
+              : undefined;
+            const holdsEntities = layer && layer !== "migration" && layer !== "migrations" && (layer !== "blueprint" || layers?.includes("blueprint"));
+            if (!holdsEntities) {
               errors.push({ file: relFile, message: `${at} ${key} names file '${placement.file}', whose name routes to no layer of the model` });
             } else if (layers && !layers.includes(layer)) {
               warnings.push({ file: relFile, message: `${at} ${key} names file '${placement.file}', a ${layer} file, which does not hold a ${change.entity_type}` });

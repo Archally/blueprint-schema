@@ -1,0 +1,8 @@
+# Synthetic: the actors the viewpoints name.
+version: "1.0.0"
+schemaVersion: "2.8.0"
+concepts: []
+actors:
+  - { id: ACT001, name: On-call SRE, type: role }
+  - { id: ACT002, name: Checkout service owner, type: role }
+  - { id: ACT003, name: Support engineer, type: role }

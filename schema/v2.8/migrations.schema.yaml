@@ -75,14 +75,26 @@ $defs:
         type: string
         pattern: "^\\d{4}-\\d{2}-\\d{2}$"
         description: "When this migration was carried out, or is planned for (YYYY-MM-DD)."
+      dependencies:
+        type: array
+        minItems: 1
+        items:
+          $ref: "metamodel.schema.yaml#/$defs/migration_dependency"
+        description: >
+          The migrations that apply before this one, each item naming one predecessor and,
+          optionally, why this migration waits for it. Each predecessor is listed once: one named
+          twice, or named both here and in `depends_on` or `depends_on_reasons`, is a validation
+          error. Without the list, and without `depends_on`, the entry records no predecessor.
+        examples:
+          - [{ migration: MIG002, reason: "Both migrations change the order table, and the column split must land first." }]
       depends_on:
         type: array
         items:
           $ref: "metamodel.schema.yaml#/$defs/migration_ref"
-        description: "Migrations that apply before this one."
+        description: "Deprecated: write `dependencies` instead. Migrations that apply before this one, read as `dependencies` are; validation warns where it is used."
       depends_on_reasons:
         type: array
-        description: "Why this migration waits for a migration in `depends_on`: one entry per dependency with a stated reason. A dependency without an entry states no reason."
+        description: "Deprecated: write `dependencies` instead. Why this migration waits for a migration in `depends_on`: one entry per dependency with a stated reason. A dependency without an entry states no reason; validation warns where it is used."
         items:
           $ref: "metamodel.schema.yaml#/$defs/migration_dependency_reason"
         examples:
@@ -112,6 +124,31 @@ $defs:
         examples:
           - [LP001]
           - [LP001, platform.LP004]
+      inquiry_refs:
+        type: array
+        uniqueItems: true
+        items:
+          $ref: "metamodel.schema.yaml#/$defs/inquiry_ref"
+        description: >-
+          Inquiries (INQ###) whose answer this migration waits on, each listed once: the link a
+          migration document states in `migration.inquiry_refs`. It is distinct from an inquiry naming
+          the migration in `affects.element_refs`, which says the inquiry is about the migration. An id
+          that no model file or migration declares is a cross-reference error. An entry that is
+          `completed` while an inquiry it waits on is still open, investigating or deferred is
+          reported as a warning by validation. Without the list, the register records no inquiry for
+          this migration; it does not state that it waits on none.
+        examples:
+          - [INQ014]
+      motivation_refs:
+        $ref: "metamodel.schema.yaml#/$defs/migration_motivation_refs"
+        description: >-
+          The goals this migration supports, as its author states them, in `goals`: the statement a
+          migration document makes in `migration.motivation_refs`. Each goal names a Goal a model
+          file declares or a migration document in the model adds, changes or removes; the graph draws the `goal` link of `motivation_refs`
+          from the entry's migration to each goal in the states where the goal exists. Without it,
+          the entry states no goal of its own.
+        examples:
+          - { goals: [GL002] }
       owned_by:
         $ref: "metamodel.schema.yaml#/$defs/owned_by"
         description: "The team that carries out this migration, as one release. Exactly one: a change too large for one team is several migrations joined by `depends_on`. Distinct from `author`, who wrote the record."

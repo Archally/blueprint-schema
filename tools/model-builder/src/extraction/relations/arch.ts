@@ -171,6 +171,181 @@ export function extractServiceDependencyRelations(entities: Entity[]): Relation[
 }
 
 /**
+ * Runtime containment: Service -> Service (`service_runs_in`), from `service.runs_in` (scalar or
+ * nonempty unique list of host service ids).
+ *
+ * Resolves by exact declared service id (`data.id`), scope prefix included, matching `imports`,
+ * `uses` and `routes_to`. Unresolved or ambiguous references emit no edge and no placeholder; the
+ * validator reports them. Each resolved edge carries the declaring service and field as its
+ * witness in `origin_ref` and `data.declaration_sources`.
+ */
+export function extractServiceRunsInRelations(entities: Entity[]): Relation[] {
+  const serviceDeclarations: RefDeclaration[] = [];
+  for (const entity of entities) {
+    if (entity.type !== ENTITY_TYPE.Service) {
+      continue;
+    }
+    const declaredId = (entity.data as Record<string, unknown> | undefined)?.id;
+    if (typeof declaredId !== 'string') {
+      continue;
+    }
+    if (declaredId.length === 0) {
+      continue;
+    }
+    serviceDeclarations.push({ id: declaredId, handle: entity.id });
+  }
+  if (serviceDeclarations.length === 0) {
+    return [];
+  }
+  const serviceIndex = indexDeclarations(serviceDeclarations);
+
+  const relations: Relation[] = [];
+  const emitted = new Set<string>();
+  for (const entity of entities) {
+    if (entity.type !== ENTITY_TYPE.Service) {
+      continue;
+    }
+    const data = (entity.data as Record<string, unknown> | undefined) ?? {};
+    const runsIn = data.runs_in;
+    if (typeof runsIn === 'string') {
+      if (runsIn.length === 0) {
+        continue;
+      }
+      const resolution = resolveReference(serviceIndex, runsIn);
+      if (resolution.status !== 'resolved') {
+        continue;
+      }
+      const id = `${entity.id}--${RELATION_TYPE.ServiceRunsIn}--${resolution.handle}`;
+      if (emitted.has(id)) {
+        continue;
+      }
+      emitted.add(id);
+      relations.push({
+        id,
+        source_entity_id: entity.id,
+        target_entity_id: resolution.handle,
+        type: RELATION_TYPE.ServiceRunsIn,
+        origin_ref: declarationOrigin(entity, 'runs_in'),
+        data: {
+          declaration_sources: [linkWitness(entity, 'runs_in', {})],
+        },
+      });
+      continue;
+    }
+    if (!Array.isArray(runsIn)) {
+      continue;
+    }
+    for (const item of runsIn) {
+      if (typeof item !== 'string') {
+        continue;
+      }
+      if (item.length === 0) {
+        continue;
+      }
+      const resolution = resolveReference(serviceIndex, item);
+      if (resolution.status !== 'resolved') {
+        continue;
+      }
+      const id = `${entity.id}--${RELATION_TYPE.ServiceRunsIn}--${resolution.handle}`;
+      if (emitted.has(id)) {
+        continue;
+      }
+      emitted.add(id);
+      const selector = `runs_in[target=${encodeURIComponent(item)}]`;
+      relations.push({
+        id,
+        source_entity_id: entity.id,
+        target_entity_id: resolution.handle,
+        type: RELATION_TYPE.ServiceRunsIn,
+        origin_ref: declarationOrigin(entity, selector),
+        data: {
+          declaration_sources: runsIn.flatMap((target, occurrence) => target === item
+            ? [linkWitness(entity, `${selector}[occurrence=${occurrence}]`, {})]
+            : []),
+        },
+      });
+    }
+  }
+
+  return relations;
+}
+
+/**
+ * Explicit served contexts: Service -> Context (`service_serves_context`), from
+ * `service.serves_context_refs[]`.
+ *
+ * Resolves each entry by exact declared bounded-context id (`data.id`), scope prefix included.
+ * Unresolved or ambiguous references emit no edge and no placeholder; the validator reports them.
+ * Each resolved edge carries the declaring service and field as its witness in `origin_ref` and
+ * `data.declaration_sources`.
+ */
+export function extractServiceServesContextRelations(entities: Entity[]): Relation[] {
+  const contextDeclarations: RefDeclaration[] = [];
+  for (const entity of entities) {
+    if (entity.type !== ENTITY_TYPE.Context) {
+      continue;
+    }
+    const declaredId = (entity.data as Record<string, unknown> | undefined)?.id;
+    if (typeof declaredId !== 'string') {
+      continue;
+    }
+    if (declaredId.length === 0) {
+      continue;
+    }
+    contextDeclarations.push({ id: declaredId, handle: entity.id });
+  }
+  if (contextDeclarations.length === 0) {
+    return [];
+  }
+  const contextIndex = indexDeclarations(contextDeclarations);
+
+  const relations: Relation[] = [];
+  const emitted = new Set<string>();
+  for (const entity of entities) {
+    if (entity.type !== ENTITY_TYPE.Service) {
+      continue;
+    }
+    const data = (entity.data as Record<string, unknown> | undefined) ?? {};
+    const refs = data.serves_context_refs;
+    if (!Array.isArray(refs)) {
+      continue;
+    }
+    for (const item of refs) {
+      if (typeof item !== 'string') {
+        continue;
+      }
+      if (item.length === 0) {
+        continue;
+      }
+      const resolution = resolveReference(contextIndex, item);
+      if (resolution.status !== 'resolved') {
+        continue;
+      }
+      const id = `${entity.id}--${RELATION_TYPE.ServiceServesContext}--${resolution.handle}`;
+      if (emitted.has(id)) {
+        continue;
+      }
+      emitted.add(id);
+      const selector = `serves_context_refs[target=${encodeURIComponent(item)}]`;
+      relations.push({
+        id,
+        source_entity_id: entity.id,
+        target_entity_id: resolution.handle,
+        type: RELATION_TYPE.ServiceServesContext,
+        origin_ref: declarationOrigin(entity, selector),
+        data: {
+          declaration_sources: refs.flatMap((target, occurrence) => target === item
+            ? [linkWitness(entity, `${selector}[occurrence=${occurrence}]`, {})]
+            : []),
+        },
+      });
+    }
+  }
+
+  return relations;
+}
+
+/**
  * The party that supplies a package: Package -> Party (`package_vendor`), from `package.vendor_ref`.
  *
  * `vendor_ref` is a typed party reference, resolved against the id each party DECLARES, exactly as

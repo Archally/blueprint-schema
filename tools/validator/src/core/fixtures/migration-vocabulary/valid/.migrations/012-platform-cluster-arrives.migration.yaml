@@ -1,0 +1,53 @@
+schemaVersion: "2.8.0"
+migration:
+  id: MIG012
+  name: platform-cluster-arrives
+  date: "2026-11-27"
+  status: draft
+  description: >
+    A Kubernetes cluster arrives: its scope and the namespace the shop uses, the cluster itself,
+    a performance environment that targets the namespace, and the binding that realizes the
+    application runtime there. No module moves yet.
+  inquiry_refs: [INQ014]
+changes:
+  entities:
+    - kind: add
+      entity_type: deployment-scope
+      target: DSC003
+      placement: { file: infrastructure.yaml }
+      after: { id: DSC003, name: Platform cluster, kind: cluster, substrate: cloud, provider: k8s }
+    - kind: add
+      entity_type: deployment-scope
+      target: DSC004
+      placement: { file: infrastructure.yaml }
+      after: { id: DSC004, name: Shop namespace, kind: namespace, parent: DSC003 }
+    - kind: add
+      entity_type: resource
+      target: IR020
+      placement: { file: infrastructure.yaml }
+      after:
+        id: IR020
+        kind: cluster
+        name: Platform cluster
+        hosting_model: container
+        scope_ref: DSC003
+    - kind: add
+      entity_type: environment
+      target: ENV003
+      placement: { file: infrastructure.yaml }
+      after:
+        id: ENV003
+        name: performance
+        env_class: test
+        substrate: cloud
+        target_scope: { ref: DSC004 }
+    - kind: add
+      entity_type: binding
+      target: BND020
+      placement: { file: infrastructure.yaml }
+      after:
+        id: BND020
+        type_ref: RT001
+        environment_ref: ENV003
+        resource_ref: IR020
+        module: { ref: "charts/app-runtime", version_pin: "1.4.0", system: helm }

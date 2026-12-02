@@ -39,8 +39,10 @@ $defs:
 
   schema_version:
     type: string
-    enum: ["2.8.0", "2.7.0", "2.6.0", "2.5.0", "2.4.0", "2.3.0", "2.2.0"]
-    description: "Blueprint schema version. v2.8 schemas accept v2.7, v2.6, v2.5, v2.4, v2.3, and v2.2 documents for backward compatibility."
+    anyOf:
+      - pattern: '^2\.8\.(0|[1-9][0-9]*)$'
+      - enum: ["2.7.0", "2.6.0", "2.5.0", "2.4.0", "2.3.0", "2.2.0"]
+    description: "Blueprint schema version targeted by the document. Accepts canonical 2.8 patch versions and the base versions 2.2.0 through 2.7.0."
 
   # ---------------------------------------------------------------------------
   # Entity Properties (v2.3)
@@ -948,6 +950,57 @@ $defs:
       from the file-scope prefix (authoring grouping). A deployment scope's id was a
       free string on the 2.7 line; from 2.8 only the typed form validates.
 
+  telemetry_flow_ref:
+    type: string
+    pattern: "^([a-z][a-z0-9-]*\\.)?TFL\\d{3,}$"
+    description: >
+      Reference to a telemetry flow by its typed id (e.g. TFL001 or shop.TFL001): one hop that
+      carries one signal from a source to a collector or a store. A reference to a flow nobody
+      declares is a cross-reference error.
+    examples: [TFL001, shop.TFL004]
+
+  log_convention_ref:
+    type: string
+    pattern: "^([a-z][a-z0-9-]*\\.)?LGC\\d{3,}$"
+    description: >
+      Reference to a log convention by its typed id (e.g. LGC001 or platform.LGC001). Each version of
+      a convention is its own entry with its own id, so a reference names one version. A reference to
+      a convention nobody declares is a cross-reference error.
+    examples: [LGC001]
+
+  telemetry_stream_ref:
+    type: string
+    pattern: "^([a-z][a-z0-9-]*\\.)?TSM\\d{3,}$"
+    description: >
+      Reference to a telemetry stream by its typed id (e.g. TSM001 or platform.TSM001): a place
+      inside one store where one signal is retained, such as a table, an index, a tenant or a
+      time-series database. A reference to a stream nobody declares is a cross-reference error.
+    examples: [TSM001]
+
+  telemetry_viewpoint_ref:
+    type: string
+    pattern: "^([a-z][a-z0-9-]*\\.)?VPT\\d{3,}$"
+    description: >
+      Reference to a telemetry viewpoint by its typed id (e.g. VPT001): the concerns, actors and
+      viewers a dashboard is built to serve.
+    examples: [VPT001]
+
+  observability_signal_ref:
+    type: string
+    pattern: "^([a-z][a-z0-9-]*\\.)?OBS\\d{3,}$"
+    description: >
+      Reference to an observability signal of the quality layer by its typed id (e.g. OBS001). Only a
+      signal that declares an `id` can be referenced.
+    examples: [OBS001]
+
+  telemetry_signal:
+    type: string
+    enum: [logs, metrics, traces]
+    description: >
+      The kind of telemetry a flow or a stream carries: logs=timestamped records, metrics=numeric
+      measurements, traces=spans of distributed requests. The same words name the pillars of the
+      quality layer's `observability` strategy.
+
   infra_relation:
     type: string
     enum:
@@ -1097,6 +1150,22 @@ $defs:
         examples:
           - [DMN001]
 
+  migration_dependency:
+    type: object
+    additionalProperties: false
+    required: [migration]
+    description: "One migration this migration waits for, with the reason when its author states one. The predecessor is applied first in every replay and every model state."
+    properties:
+      migration:
+        $ref: "#/$defs/migration_ref"
+        description: "The migration waited for. An id no migration of the model declares is a cross-reference error."
+        examples: [MIG002]
+      reason:
+        type: string
+        pattern: "\\S"
+        description: "Why this migration waits for that one, in plain language, for example a table both change or a decision that must be taken first. Without it the dependency states no reason; the graph carries a stated reason on the migration's dependency link."
+        examples: ["Both migrations change the order table, and the column split must land first."]
+
   migration_dependency_reason:
     type: object
     additionalProperties: false
@@ -1112,6 +1181,39 @@ $defs:
         pattern: "\\S"
         description: "Why this migration waits for that one, in plain language, for example a table both change or a decision that must be taken first."
         examples: ["Both migrations change the order table, and the column split must land first."]
+
+  migration_motivation_refs:
+    type: object
+    additionalProperties: false
+    required: [goals]
+    description: >
+      What a migration is carried out for, stated on the migration itself. It holds only the goals
+      the migration supports, under the same `motivation_refs.goals` path a decision uses. A
+      migration's goals can be one part of what a decision it cites serves, or a goal that none of
+      its decisions or leverage points names; the list is the author's statement and is not
+      compared with them. Without the object the migration states no goal of its own, and the goals
+      of its decisions and leverage points stay reachable through those links. An empty object is
+      not accepted: a migration that states goals names at least one.
+    properties:
+      goals:
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items:
+          $ref: "#/$defs/goal_ref"
+        description: >
+          Goals (GL###) this migration supports, each listed once. Each id must name a Goal that a
+          model file declares or that a migration document in the model adds, changes or removes, so
+          a goal another migration document adds resolves. An id nothing declares, an id declared
+          only as something other than a goal, and a goal that only a pending tracked change
+          introduces are cross-reference errors. Validation checks the type, existence and
+          uniqueness of each goal only. On a migration document and a register entry the graph draws the
+          `goal` link of `motivation_refs`, the one a decision's goals draw, from the migration to
+          each goal, in every model state in which that goal exists. A tracked register entry is
+          not a graph node, so its list is validated and draws no link.
+        examples:
+          - [GL002]
+          - [GL002, platform.GL004]
 
   migration_business_case:
     type: object
@@ -1569,7 +1671,8 @@ $defs:
       Epistemic provenance for a design-plane entity discovered or authored with
       varying confidence (e.g. brownfield reverse-engineering). Complements code_refs:
       code_refs say WHERE the entity is implemented; provenance says HOW SURE the
-      modeling judgement is and on WHAT evidence.
+      modeling judgement is and on WHAT evidence, and modeling_choice says WHY the
+      model represents the entity this way.
     properties:
       discovery_stage:
         $ref: "#/$defs/discovery_stage"
@@ -1580,6 +1683,21 @@ $defs:
       evidence:
         $ref: "#/$defs/evidence"
         description: "Evidence chain justifying discovery_stage and certainty."
+      modeling_choice:
+        type: string
+        pattern: "\\S"
+        description: >
+          Why the model represents this element or link the way it does, where a reader or a
+          later modeller could reasonably expect another representation: one concept rather
+          than several, an attribute rather than a concept, a boundary drawn here rather than
+          there. Not why the element exists in the business (a rule's `rationale`), not what
+          it is (`description`), and not what changed in the model or when (the model's
+          version history). One to three sentences.
+        examples:
+          - >-
+            One concept with attribute values rather than one concept per attribute group:
+            every group is stored in one table and behaves the same, so a size and a colour
+            differ only in data.
 
   # ---------------------------------------------------------------------------
   # Shared Traceability Links (use typed refs)
@@ -1693,6 +1811,7 @@ x-retired-bands:
 # added deliberately and pruned on curation; nothing writes here automatically, and nothing
 # here is loaded into a session unless it is asked for.
 x-gdsm:
+  schema_release: "2.8.120"
   version: "1.0.0"
   methodology: "GDSM v1.0 (Goal-Driven Schema Modeling)"
   status: draft
@@ -1857,8 +1976,9 @@ x-gdsm:
         `leverage_point.enables` is the authored inverse of `depends_on`, and 7 of 7 authored
         edges across the readable models are exact mirrors. Extraction folds the two into one
         relation type, so a consumer reading the authored array answers from what that model
-        happened to write. `governance/decisions.schema.yaml` carries `supersedes` and
-        `superseded_by` as an authored pair, so the suite holds both shapes.
+        happened to write. In 2.8.12, `governance/decisions.schema.yaml` carried `supersedes` and
+        `superseded_by` as an authored pair, so the suite held both shapes; since 2.8.116 the
+        replacing decision states `supersedes` and `superseded_by` is deprecated.
       schema_version: "2.8.12"
     - lesson: >
         Choose a rename's reach from what references the thing being renamed, not from what the
@@ -2376,3 +2496,33 @@ x-gdsm:
         that accepted the id, so their targets were written in prose and no map or board could place
         the question beside the element it was about.
       schema_version: "2.8.106"
+    - lesson: >
+        A reason that explains how the model represents one element belongs on that element, in
+        `provenance.modeling_choice`. A reason that holds for a whole slice belongs on the slice's
+        bounded context, and one that holds for the whole model belongs in a constitution
+        principle. None of them is a decision: a decision record claims a lifecycle and people who
+        agreed, and a note about the model's own shape has neither. What changed between two
+        versions of the model belongs in the version history that holds both, not in any field.
+      category: semantics
+      date: "2026-11-27"
+      evidence: >
+        A sample concept description holds three kinds of text at once: what the concept is, a
+        dated correction, and why it is modeled inside its parent rather than beside it. Each has
+        a different home, and only the last one needs to stay with the element for its next
+        reader.
+      schema_version: "2.8.111"
+    - lesson: >
+        A replacement between two decisions is authored once, on the replacing decision, in
+        `links.supersedes`. The replaced decision is often landed and append-only, so a link that
+        had to be written on it would mean editing a closed record for every later decision. One
+        directed pair answers both questions, what a decision replaces and what replaced it, and
+        lists on several decisions express a split or a merge. `superseded_by` stays accepted and
+        is deprecated; a reader takes the successors of a decision from the other decisions'
+        `supersedes`, so a successor stated only on the newer decision is still found.
+      category: structure
+      date: "2026-11-29"
+      evidence: >
+        Across five sampled models, 14 `supersedes` and 11 `superseded_by` declarations formed 11
+        agreeing pairs and 3 pairs stated only on the newer decision, with none stated only on the
+        older one and none in conflict. Every reverse declaration restated a forward one.
+      schema_version: "2.8.116"

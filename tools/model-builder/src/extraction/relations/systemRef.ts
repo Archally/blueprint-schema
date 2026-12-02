@@ -5,6 +5,7 @@ import { createPlaceholder } from './resolver.js';
 import { indexDeclarations, resolveReference, type RefDeclaration } from './refResolution.js';
 import { partyIdentityKey } from '../entities/partyIdentity.js';
 import { SYSTEM_REF_DEFAULT } from '../entities/systemDefaults.js';
+import { declarationOrigin, linkWitness } from './linkEvidence.js';
 
 /**
  * The system a service is a component of, and the systems a context spans, as edges.
@@ -126,6 +127,38 @@ export function extractSystemRelations(
     const contextKey = placementKey(entity, typeof data._context === 'string' ? data._context : '');
     const context = contextKey === null ? undefined : contextsByPlacement.get(contextKey);
     if (context) addSpan(context.id, targetId);
+  }
+
+  for (const entity of entities) {
+    if (entity.type !== ENTITY_TYPE.InfraResource) {
+      continue;
+    }
+    const data = dataOf(entity);
+    const ref = data.system_ref;
+    if (typeof ref !== 'string') {
+      continue;
+    }
+    if (ref.length === 0) {
+      continue;
+    }
+    const resolution = resolveReference(partyIndex, ref);
+    if (resolution.status !== 'resolved') {
+      continue;
+    }
+    const party = partyRowByKey.get(resolution.handle);
+    if (!party) {
+      continue;
+    }
+    relations.push({
+      id: `${entity.id}--${RELATION_TYPE.SystemRef}--${party.id}`,
+      source_entity_id: entity.id,
+      target_entity_id: party.id,
+      type: RELATION_TYPE.SystemRef,
+      origin_ref: declarationOrigin(entity, 'system_ref'),
+      data: {
+        declaration_sources: [linkWitness(entity, 'system_ref', {})],
+      },
+    });
   }
 
   for (const [contextId, partyIds] of spans) {

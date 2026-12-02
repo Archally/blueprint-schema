@@ -33,7 +33,7 @@ it('loads the bundled extension and pure diagnostics without checkout dependenci
   const imports = Object.values(metadata.outputs).flatMap((output) => output.imports);
   expect(imports.filter((entry) => entry.external && entry.path !== 'vscode' && !isBuiltin(entry.path))).toEqual([]);
   expect(Object.keys(metadata.inputs).some(file => /validator\/core\/references.mjs$/.test(file))).toBe(true);
-  expect(Object.keys(metadata.inputs).filter(file => /model-builder|viewer\/v2\/core|semantic-checker/.test(file))).toEqual([]);
+  expect(Object.keys(metadata.inputs).filter(file => /model-builder|servers\/blueprint\/model|semantic-checker/.test(file))).toEqual([]);
   expect(existsSync(join(directory, 'out/extension.js.map'))).toBe(true);
   const notices = readFileSync(join(directory, 'THIRD-PARTY-LICENSES.txt'), 'utf8');
   for (const dependency of ['ajv', 'ajv-formats', 'yaml', 'fast-deep-equal', 'json-schema-traverse', 'fast-uri']) {

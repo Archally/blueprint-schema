@@ -73,6 +73,13 @@ properties:
       shared file so several contexts reference one subscription (concat-merge).
     items:
       $ref: "#/$defs/deployment_scope"
+  telemetry:
+    $ref: "#/$defs/telemetry_section"
+    description: >
+      Typed telemetry routes, log conventions and dashboard viewpoints. Optional. The section may
+      appear in any infrastructure document; the convention is one dedicated file per scope, such as
+      `telemetry.infrastructure.yaml` at the model root or in a slice folder, which routes to this
+      schema like any other `<name>.infrastructure.yaml` file.
 
 $defs:
 
@@ -93,6 +100,23 @@ $defs:
       - id
       - kind
       - name
+    allOf:
+      - if:
+          anyOf:
+            - required:
+                - system_ref
+            - required:
+                - serves_context_refs
+        then:
+          properties:
+            kind:
+              enum: [database, broker]
+      - if:
+          required:
+            - serves_context_refs
+        then:
+          required:
+            - system_ref
     properties:
       id:
         $ref: "../metamodel.schema.yaml#/$defs/infra_resource_ref"
@@ -168,6 +192,32 @@ $defs:
       scope_ref:
         $ref: "../metamodel.schema.yaml#/$defs/deployment_scope_ref"
         description: "Optional management/lifecycle partition (DSC###) this resource is owned in - its resource-group / namespace / host-pool. Distinct from `hosted_on` (runtime placement): a logical DB may be `scope_ref` its own resource-group yet `hosted_on` a shared SQL elastic pool (the RG-vs-pool distinction). Absent => tooling may derive grouping from the id scope-prefix."
+      system_ref:
+        $ref: "../metamodel.schema.yaml#/$defs/party_ref"
+        description: >
+          The system party (PRT###) that this logical database or message broker container belongs
+          to. Applies only to resources with `kind: database` or `kind: broker`. Must resolve to a
+          declared party of `kind: system`; cross-system consumption does not change this system
+          home. Distinct from `owned_by` (accountability) and `scope_ref` (management partition).
+          The model graph draws a `system_ref` edge from this resource to that system party.
+          Optional.
+      serves_context_refs:
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items:
+          $ref: "../metamodel.schema.yaml#/$defs/bounded_context_ref"
+          pattern: "^([a-z][a-z0-9-]*\\.)?BC\\d{3,}$"
+        description: >
+          Bounded contexts (BC###) whose data or messaging responsibility this logical database or
+          message broker container explicitly serves. Nonempty unique list of exact declared
+          bounded context ids, scope prefix included; each item must resolve to a declared bounded
+          context. Applies only to resources with `kind: database` or `kind: broker` that also
+          declare `system_ref`. The model graph draws one `resource_serves_context` edge per listed
+          context. Optional.
+        examples:
+          - ["BC103"]
+          - ["staff.BC103", "admin.BC102"]
       hosting_model:
         type: string
         enum:
@@ -225,6 +275,9 @@ $defs:
       observability:
         $ref: "#/$defs/observability_binding"
         description: "Optional per-resource telemetry wiring - where this resource sends logs/metrics (AVM calls this 'diagnostics'). Neutral: cloud diagnostics OR on-prem syslog/SNMP/Prometheus. Distinct from the quality-layer observability STRATEGY."
+      telemetry_roles:
+        $ref: "#/$defs/telemetry_roles"
+        description: "Optional parts this resource plays for telemetry: collector, store, viewer, or several."
       redundancy:
         $ref: "#/$defs/redundancy"
         description: "Optional availability-domain spread (AVM calls this 'zones'). Neutral: cloud AZs/regions OR on-prem sites/racks."
@@ -793,7 +846,9 @@ $defs:
       Where this resource sends its telemetry - named for the concern (AVM calls this 'diagnostics'):
       logs and metrics sinks. Substrate-neutral: cloud diagnostic settings OR on-prem
       syslog/SNMP/Prometheus. Distinct from the quality-layer `observability` STRATEGY
-      (product-wide); this is per-resource wiring.
+      (product-wide); this is per-resource wiring. Each entry is a label: it names no entity. A
+      telemetry flow (`telemetry.flows`) states one entry as a typed route by quoting it in its
+      `legacy_sink`; every entry no flow names stays a plain label.
     additionalProperties: false
     properties:
       logs_to:
@@ -856,3 +911,752 @@ $defs:
         items:
           type: string
         description: "Output names this unit exposes to other units (the cross-unit wiring boundary)."
+
+  # ---------------------------------------------------------------------------
+  # Telemetry section of an infrastructure document
+  # ---------------------------------------------------------------------------
+
+  telemetry_section:
+    type: object
+    additionalProperties: false
+    description: >
+      The telemetry routes, log conventions and dashboard viewpoints this infrastructure document
+      declares. The roles a resource plays for telemetry (collector, store, viewer) are stated on the
+      resource in `telemetry_roles`. Every list is optional, and the section may appear in any
+      infrastructure document; references cross documents by full id.
+    properties:
+      flows:
+        type: array
+        items: { $ref: "#/$defs/telemetry_flow" }
+        description: "Telemetry flows: one entry per hop, per signal, from a source to a collector or a store."
+      log_conventions:
+        type: array
+        items: { $ref: "#/$defs/log_convention" }
+        description: "Versioned log record contracts that log flows name in `convention_ref`."
+      viewpoints:
+        type: array
+        items: { $ref: "#/$defs/telemetry_viewpoint" }
+        description: "Dashboard viewpoints: the concerns a dashboard answers, who holds them, and where it is displayed."
+
+  # ---------------------------------------------------------------------------
+  # Telemetry flow (TFL###)
+  # ---------------------------------------------------------------------------
+
+  telemetry_flow:
+    type: object
+    additionalProperties: false
+    description: >
+      One hop of telemetry: one signal, from one source to one collector or store, in the
+      environments it names. The arrow points the way the data travels, also when the receiving side
+      opens the connection (a scrape or a file tail). A route through collectors is a chain of flows
+      joined by `fed_by`; nothing joins two flows unless a flow states it, so a collector with several
+      inputs forwards only what its outgoing flows name. A flow states the route as the model knows
+      it; `implementation` and `provenance` say whether it exists and on what evidence.
+    required: [id, signal, source, target]
+    properties:
+      id:
+        $ref: "../metamodel.schema.yaml#/$defs/telemetry_flow_ref"
+        description: "Typed flow id (TFL###)."
+      signal:
+        $ref: "../metamodel.schema.yaml#/$defs/telemetry_signal"
+        description: "The one signal this flow carries. Logs, metrics and traces of the same source travel as separate flows."
+        examples: [logs]
+      source:
+        anyOf:
+          - $ref: "../metamodel.schema.yaml#/$defs/service_ref"
+          - $ref: "../metamodel.schema.yaml#/$defs/infra_resource_ref"
+        description: >
+          Where the records come from: a service (SVC###) that emits them, or a resource (IR###) that
+          emits them or forwards them as a collector. A flow that leaves a collector names the
+          collector here and its inputs in `fed_by`.
+        examples: [SVC001, IR102]
+      target:
+        $ref: "../metamodel.schema.yaml#/$defs/infra_resource_ref"
+        description: >
+          The resource (IR###) that receives the records: a collector, or a store that retains them.
+          Its `telemetry_roles` say which.
+        examples: [IR102]
+      stream_ref:
+        $ref: "../metamodel.schema.yaml#/$defs/telemetry_stream_ref"
+        description: >
+          The stream (TSM###) of the target store the records land in. It must be a stream the target
+          declares. Absent: the flow names the store only, and the store's own retention applies.
+        examples: [TSM001]
+      environment_refs:
+        type: array
+        uniqueItems: true
+        minItems: 1
+        items: { $ref: "../metamodel.schema.yaml#/$defs/environment_ref" }
+        description: >
+          The environments (ENV###) in which this hop exists. Absent: the environments are not stated,
+          and the flow is not placed in any one environment's route.
+        examples: [[ENV001, ENV002]]
+      acquisition:
+        type: string
+        enum: [push, scrape, tail]
+        description: >
+          How the records move. push=the source sends them; scrape=the target reads them from an
+          endpoint of the source on an interval; tail=the target reads records the source already
+          wrote to a file or that the runtime captured from its output, which `capture` describes.
+      protocol:
+        type: string
+        pattern: "^\\S(?:.*\\S)?$"
+        description: "Wire protocol and transport (e.g. OTLP/gRPC, OTLP/HTTP, Prometheus exposition, file read)."
+        examples: ["OTLP/gRPC", "OTLP/HTTP"]
+      encoding:
+        type: string
+        pattern: "^\\S(?:.*\\S)?$"
+        description: "How a record is serialized on this hop (e.g. protobuf, json, json-lines, plain-text)."
+        examples: [protobuf, json-lines]
+      convention_ref:
+        $ref: "../metamodel.schema.yaml#/$defs/log_convention_ref"
+        description: >
+          The log convention (LGC###) that the records on this flow follow: their fields, levels,
+          correlation and permitted content. Log flows only. A reader opens the flow and reads the
+          record shape from the convention.
+        examples: [LGC001]
+      instrumentation_refs:
+        type: array
+        uniqueItems: true
+        items:
+          anyOf:
+            - $ref: "../metamodel.schema.yaml#/$defs/package_ref"
+            - $ref: "../metamodel.schema.yaml#/$defs/service_ref"
+        description: >
+          The libraries that create or export the records in the source: a third-party package
+          (PKG###), such as a logging library and its exporter, or a library the organization builds
+          (a service of kind library). Named on the flow because one source can use different
+          libraries per signal.
+        examples: [[PKG001, PKG002]]
+      capture:
+        $ref: "#/$defs/telemetry_capture"
+        description: "For a tail flow: where the records were written and how the reader picks them up. Required with `acquisition: tail` and allowed only there."
+      fed_by:
+        type: array
+        uniqueItems: true
+        minItems: 1
+        items: { $ref: "../metamodel.schema.yaml#/$defs/telemetry_flow_ref" }
+        description: >
+          The incoming flows whose records this flow carries onward. Each named flow ends at this
+          flow's source, which is then a collector, and carries the same signal. A flow that leaves a
+          collector without `fed_by` states no input, and the route from any input to it is unknown.
+        examples: [[TFL001, TFL005]]
+      transforms:
+        type: array
+        items: { $ref: "#/$defs/telemetry_transform" }
+        description: >
+          What the source collector does to the records before they leave on this flow: parsing,
+          mapping, redaction, filtering, sampling or aggregation. A flow whose convention differs from
+          the convention of an input in `fed_by` names the transform that changes the shape.
+      carries:
+        type: array
+        uniqueItems: true
+        items:
+          anyOf:
+            - $ref: "../metamodel.schema.yaml#/$defs/metric_ref"
+            - $ref: "../metamodel.schema.yaml#/$defs/observability_signal_ref"
+        description: >
+          Named measurements this flow carries: quality metrics (MT###) and observability signals of
+          the quality layer that declare an id (OBS###).
+        examples: [[MT001], [OBS001]]
+      legacy_sink:
+        type: string
+        pattern: "^\\S(?:.*\\S)?$"
+        description: >
+          An entry of the source resource's `observability.logs_to` or `observability.metrics_to`,
+          written exactly as it appears there, that this flow states as a typed route. A consumer
+          that shows both reads the typed flow in place of that entry; every entry no flow names
+          stays a plain sink label.
+        examples: ["ESB Log Analytics"]
+      implementation:
+        $ref: "../metamodel.schema.yaml#/$defs/implementation"
+        description: "Whether this hop exists yet. Absent means unclear."
+      provenance:
+        $ref: "../metamodel.schema.yaml#/$defs/provenance"
+        description: >
+          How sure the model is that this hop exists as stated, and on what evidence, such as a
+          collector configuration or an exporter setting. It is about the hop alone, not about its
+          source or target.
+      description:
+        type: string
+        description: "What a reader needs to know about this hop that its fields do not say."
+      tags:
+        $ref: "../metamodel.schema.yaml#/$defs/tags"
+    allOf:
+      - if: { properties: { signal: { not: { const: logs } } }, required: [signal] }
+        then: { properties: { convention_ref: false } }
+      - if: { properties: { acquisition: { const: tail } }, required: [acquisition] }
+        then: { required: [capture] }
+        else: { properties: { capture: false } }
+
+  telemetry_capture:
+    type: object
+    additionalProperties: false
+    description: >
+      Where tailed records sit before a reader takes them, which is what lets them outlive the
+      process that wrote them. Records still in the process's buffers when it exits, and files lost
+      with their host, are not captured.
+    required: [medium]
+    properties:
+      medium:
+        type: string
+        enum: [stdout, stderr, file]
+        description: "Where the source writes the records: its standard output, its standard error, or a file."
+      location:
+        type: string
+        pattern: "^\\S(?:.*\\S)?$"
+        description: "The path or pattern the reader follows (e.g. /var/log/containers/order-worker-*.log). A logical location, not a secret."
+        examples: ["/var/log/containers/order-worker-*.log"]
+      written_by:
+        type: string
+        enum: [application, runtime]
+        description: >
+          Who puts the records in the file the reader follows: the application itself, or the
+          runtime that captures its stdout or stderr (a container runtime or a service manager).
+      resume:
+        type: string
+        enum: [persisted-offset, end-of-file, start-of-file, unknown]
+        description: >
+          Where the reader continues after it restarts. persisted-offset=from the position it stored,
+          so nothing is skipped or repeated; end-of-file=from the end, skipping what was written while
+          it was down; start-of-file=from the beginning, repeating records; unknown=not established.
+      rotation:
+        type: string
+        description: "How the file is rotated and whether the reader follows a rotated file (e.g. 'runtime rotates at 10 MB, reader follows renamed files')."
+      overlap:
+        $ref: "#/$defs/telemetry_overlap"
+        description: "Other flows that may carry the same records from the same source, such as a direct export."
+      description:
+        type: string
+        description: "What else a reader needs to know about this capture, such as what can still be lost."
+
+  telemetry_overlap:
+    type: object
+    additionalProperties: false
+    required: [flow_refs, handling]
+    description: "Flows of the same source and signal whose records may coincide with this flow's, and what keeps them from arriving twice."
+    properties:
+      flow_refs:
+        type: array
+        uniqueItems: true
+        minItems: 1
+        items: { $ref: "../metamodel.schema.yaml#/$defs/telemetry_flow_ref" }
+        description: "The overlapping flows (TFL###)."
+      handling:
+        type: string
+        enum: [disjoint, deduplicated, duplicated, unknown]
+        description: >
+          disjoint=the flows carry different records (e.g. this one only output written before
+          exporting starts or after a crash); deduplicated=a stage removes repeated records;
+          duplicated=records can arrive twice; unknown=not established.
+
+  telemetry_transform:
+    type: object
+    additionalProperties: false
+    required: [kind]
+    description: "One processing step a collector applies before records leave on a flow."
+    properties:
+      kind:
+        type: string
+        enum: [parse, map, redact, filter, sample, aggregate]
+        description: >
+          parse=turns plain text into structured records; map=renames or restructures fields;
+          redact=removes or masks content; filter=drops records; sample=keeps a share of records or
+          traces; aggregate=combines records into fewer.
+      applies_to:
+        type: array
+        uniqueItems: true
+        items: { $ref: "../metamodel.schema.yaml#/$defs/telemetry_flow_ref" }
+        description: "The inputs in `fed_by` this step applies to. Absent: all of them."
+      description:
+        type: string
+        description: "The rule in words (e.g. 'regex parser for the batch job's text lines', 'keep 10% of traces')."
+
+  # ---------------------------------------------------------------------------
+  # Log convention (LGC###)
+  # ---------------------------------------------------------------------------
+
+  log_convention:
+    type: object
+    additionalProperties: false
+    description: >
+      A versioned contract for log records: which fields a record has and of what type, which levels
+      it uses and how they map to standard severities, how it is correlated with traces, and what it
+      must never contain. Log flows name it, so every flow that carries the same records points at
+      one definition. A new version is a new entry that names the one it supersedes.
+    required: [id, name, version]
+    properties:
+      id:
+        $ref: "../metamodel.schema.yaml#/$defs/log_convention_ref"
+        description: "Typed convention id (LGC###)."
+      name:
+        type: string
+        pattern: "^\\S(?:.*\\S)?$"
+        description: "Convention name, shared by its versions (e.g. 'Shop Log')."
+      version:
+        type: string
+        pattern: "^\\S+$"
+        description: "The version of the convention this entry defines, compared as text (e.g. '1', '2.1')."
+        examples: ["1"]
+      supersedes:
+        $ref: "../metamodel.schema.yaml#/$defs/log_convention_ref"
+        description: "The earlier version this entry replaces, when there is one."
+      record_form:
+        type: string
+        enum: [structured, plain-text]
+        description: >
+          structured=each record is a set of named, typed fields; plain-text=each record is a line of
+          text, whose fields a parser has to extract before the record can be structured.
+      base:
+        $ref: "#/$defs/log_convention_base"
+        description: "The standard this convention builds on, at a pinned version."
+      fields:
+        type: array
+        items: { $ref: "#/$defs/log_field" }
+        description: "The fields of a record, each with its type and whether it is always present."
+      severity_levels:
+        type: array
+        items: { $ref: "#/$defs/severity_level" }
+        description: "The levels records use and the standard severity each one maps to."
+      correlation:
+        $ref: "#/$defs/log_correlation"
+        description: "How a record is tied to the trace and span that were active when it was written."
+      sensitive_data:
+        $ref: "#/$defs/log_sensitive_data"
+        description: "What a record must never contain, and how that is enforced."
+      examples:
+        type: array
+        items:
+          type: [object, string]
+        description: >
+          Synthetic sample records, as logical fields (an object) or as one written line (a string).
+          Samples contain no real personal data, credentials or customer identifiers.
+      description:
+        type: string
+        description: "Where the convention applies and anything a reader needs before changing it."
+      provenance:
+        $ref: "../metamodel.schema.yaml#/$defs/provenance"
+        description: "How sure the model is that records follow this convention, and on what evidence."
+      tags:
+        $ref: "../metamodel.schema.yaml#/$defs/tags"
+
+  log_convention_base:
+    type: object
+    additionalProperties: false
+    required: [standard]
+    description: "A published standard a log convention builds on."
+    properties:
+      standard:
+        type: string
+        pattern: "^\\S(?:.*\\S)?$"
+        description: "Standard name (e.g. 'OpenTelemetry Logs Data Model', 'Elastic Common Schema')."
+      version:
+        type: string
+        pattern: "^\\S+$"
+        description: "The pinned version of the standard or of its semantic conventions (e.g. '1.38.0')."
+
+  log_field:
+    type: object
+    additionalProperties: false
+    required: [name, type]
+    description: "One field of a log record."
+    properties:
+      name:
+        type: string
+        pattern: "^\\S+$"
+        description: "Field name as it appears in the record (e.g. Timestamp, SeverityText, Attributes.OrderId)."
+      type:
+        type: string
+        enum: [string, number, integer, boolean, object, array]
+        description: "Value type, as a JSON Schema type name."
+      format:
+        type: string
+        description: "Format of a string value (e.g. date-time, hex)."
+      presence:
+        type: string
+        enum: [required, when-available, optional]
+        description: >
+          required=every record has it; when-available=present whenever the source has the value,
+          such as a trace id while a span is active; optional=may be absent.
+      description:
+        type: string
+        description: "What the field means and the rule for an absent or malformed value."
+      example:
+        description: "A synthetic sample value."
+
+  severity_level:
+    type: object
+    additionalProperties: false
+    required: [level]
+    description: "One level a record can carry, and the standard severity it maps to."
+    properties:
+      level:
+        type: string
+        pattern: "^\\S+$"
+        description: "The level as the logging library names it (e.g. Information, Fatal)."
+      number:
+        type: integer
+        minimum: 1
+        maximum: 24
+        description: "The OpenTelemetry severity number it maps to (1-24: TRACE 1-4, DEBUG 5-8, INFO 9-12, WARN 13-16, ERROR 17-20, FATAL 21-24)."
+      text:
+        type: string
+        description: "The severity text the record carries (e.g. INFO, ERROR)."
+
+  log_correlation:
+    type: object
+    additionalProperties: false
+    description: "How records are tied to traces."
+    properties:
+      context:
+        type: string
+        enum: [w3c-trace-context, other, none]
+        description: "The trace context standard whose ids the records carry, or none."
+      fields:
+        type: array
+        items: { type: string, pattern: "^\\S+$" }
+        description: "The record fields that carry the correlation ids (e.g. TraceId, SpanId)."
+      description:
+        type: string
+        description: "Rules a reader needs, such as that a record can name a trace that sampling dropped."
+
+  log_sensitive_data:
+    type: object
+    additionalProperties: false
+    description: "Content records must never carry."
+    properties:
+      prohibited:
+        type: array
+        items: { type: string, pattern: "\\S" }
+        description: "Kinds of content that are prohibited (e.g. credentials, raw request bodies, personal identifiers)."
+      handling:
+        type: string
+        description: "Where prohibited content is removed and how (e.g. 'redacted in the library before export and before writing to a file')."
+
+  # ---------------------------------------------------------------------------
+  # Dashboard viewpoint (VPT###)
+  # ---------------------------------------------------------------------------
+
+  telemetry_viewpoint:
+    type: object
+    additionalProperties: false
+    description: >
+      What a dashboard is for: the concerns it answers, the actors who hold them, and the viewers it
+      is displayed in. It describes the purpose, not the dashboard: panels, queries and layout stay in
+      the dashboard itself, which `dashboards` may point at.
+    required: [id, name, concerns]
+    properties:
+      id:
+        $ref: "../metamodel.schema.yaml#/$defs/telemetry_viewpoint_ref"
+        description: "Typed viewpoint id (VPT###)."
+      name:
+        type: string
+        pattern: "^\\S(?:.*\\S)?$"
+        description: "Viewpoint name (e.g. 'Service health')."
+      concerns:
+        type: array
+        minItems: 1
+        items: { $ref: "#/$defs/viewpoint_concern" }
+        description: "The questions this viewpoint answers, each with the actors who hold it."
+      viewer_refs:
+        type: array
+        uniqueItems: true
+        items: { $ref: "../metamodel.schema.yaml#/$defs/infra_resource_ref" }
+        description: "The viewers (IR### with a viewer role) this viewpoint is displayed in."
+        examples: [[IR106]]
+      indicator_refs:
+        type: array
+        uniqueItems: true
+        items:
+          anyOf:
+            - $ref: "../metamodel.schema.yaml#/$defs/metric_ref"
+            - $ref: "../metamodel.schema.yaml#/$defs/slo_ref"
+            - $ref: "../metamodel.schema.yaml#/$defs/kpi_ref"
+        description: "Quality metrics, SLOs and KPIs the viewpoint shows."
+      dashboards:
+        type: array
+        items: { $ref: "#/$defs/dashboard_reference" }
+        description: "Deployed dashboards that realize this viewpoint, by reference only."
+      description:
+        type: string
+        description: "What a reader needs to know about this viewpoint that its fields do not say."
+      implementation:
+        $ref: "../metamodel.schema.yaml#/$defs/implementation"
+        description: "Whether a dashboard realizing this viewpoint exists yet. Absent means unclear."
+      provenance:
+        $ref: "../metamodel.schema.yaml#/$defs/provenance"
+        description: "How sure the model is that these actors hold these concerns, and on what evidence."
+      tags:
+        $ref: "../metamodel.schema.yaml#/$defs/tags"
+
+  viewpoint_concern:
+    type: object
+    additionalProperties: false
+    required: [statement]
+    description: "One question a viewpoint answers, and who asks it."
+    properties:
+      statement:
+        type: string
+        pattern: "\\S"
+        description: "The question in the actors' words (e.g. 'Is checkout degraded, and which dependency explains it?')."
+      actor_refs:
+        type: array
+        uniqueItems: true
+        items: { $ref: "../metamodel.schema.yaml#/$defs/actor_ref" }
+        description: "The actors (ACT###) who hold this concern and use the viewpoint to address it."
+        examples: [[ACT001, ACT002]]
+
+  dashboard_reference:
+    type: object
+    additionalProperties: false
+    required: [reference]
+    description: "A pointer to one deployed dashboard. The model never holds the dashboard's definition."
+    properties:
+      reference:
+        type: string
+        pattern: "^\\S(?:.*\\S)?$"
+        description: "Where the dashboard is found: a URL, a dashboard uid, or a file path in source control."
+        examples: ["grafana:uid/checkout-health"]
+      kind:
+        type: string
+        description: "The product's name for it (e.g. grafana-dashboard, azure-workbook)."
+      title:
+        type: string
+        description: "The dashboard's title as its viewer shows it."
+
+  # ---------------------------------------------------------------------------
+  # Resource roles
+  # ---------------------------------------------------------------------------
+
+  telemetry_roles:
+    type: object
+    additionalProperties: false
+    minProperties: 1
+    description: >
+      The parts this resource plays in moving, keeping and showing telemetry. A resource may play
+      several, such as a managed service that both stores telemetry and offers a query experience.
+      Distinct from `observability`, which states where the resource sends its own telemetry.
+    properties:
+      collector:
+        $ref: "#/$defs/collector_role"
+      store:
+        $ref: "#/$defs/store_role"
+      viewer:
+        $ref: "#/$defs/viewer_role"
+
+  collector_role:
+    type: object
+    additionalProperties: false
+    required: [placement]
+    description: "This resource receives or reads telemetry, may process it, and forwards it on flows that name their inputs in `fed_by`."
+    properties:
+      placement:
+        type: string
+        enum: [agent, gateway]
+        description: >
+          agent=runs on the same host or node as the workloads it serves, so it can read their files
+          and captured output; gateway=a shared endpoint that receives telemetry from many sources and
+          agents.
+      description:
+        type: string
+        description: "What this collector does that its flows do not say."
+
+  store_role:
+    type: object
+    additionalProperties: false
+    description: >
+      This resource retains telemetry so that it can be queried later. A store declared without
+      retention or volume still places the data: a reader is told the values are not stated.
+    properties:
+      retention:
+        $ref: "#/$defs/retention_policy"
+        description: "Retention for every stream of this store that states none of its own."
+      volume:
+        type: array
+        items: { $ref: "#/$defs/volume_measure" }
+        description: "Ingest into the whole store."
+      streams:
+        type: array
+        items: { $ref: "#/$defs/telemetry_stream" }
+        description: "The places inside this store where one signal is retained, when they differ in retention or matter to a reader."
+
+  telemetry_stream:
+    type: object
+    additionalProperties: false
+    required: [id, name, signal]
+    description: "A place inside one store where one signal is retained: a table, an index, a tenant, a label stream or a time-series database."
+    properties:
+      id:
+        $ref: "../metamodel.schema.yaml#/$defs/telemetry_stream_ref"
+        description: "Typed stream id (TSM###)."
+      name:
+        type: string
+        pattern: "^\\S(?:.*\\S)?$"
+        description: "Stream name (e.g. 'Application logs')."
+      signal:
+        $ref: "../metamodel.schema.yaml#/$defs/telemetry_signal"
+        description: "The signal retained here."
+      selector:
+        type: string
+        description: "How the product identifies this stream (e.g. a table name, an index pattern, a tenant id, a label selector)."
+      retention:
+        $ref: "#/$defs/retention_policy"
+        description: "Retention of this stream. Absent: the store's retention applies."
+      volume:
+        type: array
+        items: { $ref: "#/$defs/volume_measure" }
+        description: "Ingest into this stream. Logs use records/s, MB/day or GB/day. Metrics use active-series or samples/s. Traces use spans/s."
+      description:
+        type: string
+        description: "What a reader needs to know about this stream."
+    allOf:
+      - if: { properties: { signal: { const: logs } }, required: [signal] }
+        then:
+          properties:
+            volume:
+              items:
+                properties:
+                  unit: { enum: [records/s, MB/day, GB/day] }
+      - if: { properties: { signal: { const: metrics } }, required: [signal] }
+        then:
+          properties:
+            volume:
+              items:
+                properties:
+                  unit: { enum: [active-series, samples/s] }
+      - if: { properties: { signal: { const: traces } }, required: [signal] }
+        then:
+          properties:
+            volume:
+              items:
+                properties:
+                  unit: { const: spans/s }
+
+  retention_policy:
+    type: object
+    additionalProperties: false
+    required: [basis]
+    description: >
+      How long or how much telemetry is kept. A period is a whole number followed by h (hours),
+      d (days), w (weeks) or y (years), the form compliance retention periods use.
+    properties:
+      period:
+        type: string
+        pattern: "^[1-9][0-9]*(h|d|w|y)$"
+        description: "How long data stays available for interactive queries (e.g. 30d)."
+        examples: ["30d"]
+      total_period:
+        type: string
+        pattern: "^[1-9][0-9]*(h|d|w|y)$"
+        description: "How long data is kept in any tier, archive included, when longer than `period`."
+        examples: ["365d"]
+      size_limit:
+        $ref: "#/$defs/size_limit"
+        description: "A size cap after which the oldest data is removed."
+      basis:
+        type: string
+        enum: [configured, product-default, unknown]
+        description: >
+          configured=set in the deployment; product-default=the product's default, nothing set;
+          unknown=looked for and not established, in which case no value is stated.
+      description:
+        type: string
+        description: "Tiers, exceptions and where the setting lives."
+    allOf:
+      - if: { properties: { basis: { const: unknown } }, required: [basis] }
+        then:
+          properties:
+            period: false
+            total_period: false
+            size_limit: false
+        else:
+          anyOf:
+            - required: [period]
+            - required: [size_limit]
+
+  size_limit:
+    type: object
+    additionalProperties: false
+    required: [value, unit]
+    description: "A storage size."
+    properties:
+      value:
+        type: number
+        exclusiveMinimum: 0
+        description: "The size, in `unit`."
+      unit:
+        type: string
+        enum: [MB, GB, TB]
+        description: "Decimal storage unit."
+
+  volume_measure:
+    type: object
+    additionalProperties: false
+    required: [unit, basis]
+    description: "One measurement or estimate of how much telemetry arrives."
+    properties:
+      value:
+        type: number
+        minimum: 0
+        description: "The amount, in `unit`."
+      unit:
+        type: string
+        enum: [records/s, spans/s, samples/s, active-series, MB/day, GB/day]
+        description: "Unit of the amount."
+      statistic:
+        type: string
+        enum: [average, peak]
+        description: "Whether the amount is an average or a peak over `window`."
+      window:
+        type: string
+        pattern: "^[1-9][0-9]*(h|d|w|y)$"
+        description: "The period the amount was measured or estimated over (e.g. 7d)."
+      bytes:
+        type: string
+        enum: [payload, billable, stored]
+        description: "For MB/day and GB/day: whether the size is the sent payload, the billed ingestion or the stored size."
+      basis:
+        type: string
+        enum: [measured, estimated, unknown]
+        description: "measured=read from the running system; estimated=calculated; unknown=looked for and not established, in which case no value is stated."
+      measured_on:
+        type: string
+        format: date
+        description: "The date (YYYY-MM-DD) of the measurement or estimate."
+      description:
+        type: string
+        description: "Where the number comes from and what it includes, such as sampling or fan-out."
+    allOf:
+      - if: { properties: { basis: { const: unknown } }, required: [basis] }
+        then: { properties: { value: false } }
+        else: { required: [value] }
+      - if: { properties: { unit: { enum: [MB/day, GB/day] } }, required: [unit] }
+        else: { properties: { bytes: false } }
+
+  viewer_role:
+    type: object
+    additionalProperties: false
+    description: "This resource is where people query and look at telemetry, such as Grafana or Application Insights."
+    properties:
+      queries:
+        type: array
+        items: { $ref: "#/$defs/viewer_query" }
+        description: "The stores this viewer reads from. Reading is not a data flow: nothing is copied into the viewer."
+
+  viewer_query:
+    type: object
+    additionalProperties: false
+    required: [store_ref]
+    description: "One store a viewer queries."
+    properties:
+      store_ref:
+        $ref: "../metamodel.schema.yaml#/$defs/infra_resource_ref"
+        description: "The store (IR### with a store role) the viewer queries."
+      stream_refs:
+        type: array
+        uniqueItems: true
+        items: { $ref: "../metamodel.schema.yaml#/$defs/telemetry_stream_ref" }
+        description: "The streams of that store the viewer reads. Absent: every stream of the store."
+      description:
+        type: string
+        description: "How the viewer reaches the store (e.g. a data source name)."

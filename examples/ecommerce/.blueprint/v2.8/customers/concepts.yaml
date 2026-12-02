@@ -60,6 +60,7 @@ concepts:
           full list price without a single operation reporting the fact
           (customers.FN001).
         example: "true"
+    description: "The account a shopper registers with the shop. It holds their contact and delivery details and whether the account is active, while the rest of the shop refers to it by customer ID."
   - id: customers.CN002
     code_refs:
       - path: services/customer-service/Models/Discount.cs
@@ -91,6 +92,7 @@ concepts:
         id: customers.CAT008
         description: "Proportional reduction, when the concession is expressed that way instead"
         example: "5"
+    description: "A standing price concession on a customer account, expressed as an amount or a percentage. Orders reads the customer's discount set when pricing a new order."
   - id: customers.CN003
     code_refs:
       - path: services/customer-service/Services/SessionStore.cs
@@ -138,6 +140,7 @@ concepts:
           record id rather than by login, which is why changing an email address
           moves the login and leaves every live session standing.
         example: "customer-1"
+    description: "A sign-in record for a shopper or shop operator, identified by an opaque token. The token resolves to that person's record for the life of the session."
   - id: customers.CN004
     code_refs:
       - path: services/customer-service/Services/PasswordHasher.cs
@@ -182,3 +185,4 @@ concepts:
           It leaves the service in no response and appears in no payload this
           model declares.
         example: "pbkdf2-sha256$100000$<salt>$<digest>"
+    description: "The email login and salted password hash held for an account. Together they let the shop verify the person's sign-in."

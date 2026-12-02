@@ -16,6 +16,7 @@ structural:
       then: "Order.lines.count > 0"
     modality: necessary
     concepts: [orders.CN001]
+    description: "An order line tells the shop what the customer wants and how many units to supply. Requiring one keeps empty purchase requests out of the order book."
 
 # The Order lifecycle, stated as the six moves that are legal and nothing else.
 #
@@ -63,6 +64,7 @@ transition:
             status and the move is refused when the requested status is not in
             the result.
           confidence_impact: supports
+    description: "Confirmation records that the shop has accepted the pending order before it can be shipped."
 
   - id: orders.TR003
     code_refs:
@@ -86,6 +88,7 @@ transition:
     on_violation:
       action: reject
       code: 400
+    description: "Cancellation lets the shop stop a purchase request while it is still pending, before accepting it for fulfillment."
 
   - id: orders.TR004
     code_refs:
@@ -108,6 +111,7 @@ transition:
     on_violation:
       action: reject
       code: 400
+    description: "The shipped status lets an operator record that an accepted order has left the shop with the carrier."
 
   - id: orders.TR005
     code_refs:
@@ -131,6 +135,7 @@ transition:
     on_violation:
       action: reject
       code: 400
+    description: "Cancellation lets the shop stop an accepted order before it leaves the building. Any stock already held for the order stays reserved until separately released or expired."
 
   - id: orders.TR006
     code_refs:
@@ -153,6 +158,7 @@ transition:
     on_violation:
       action: reject
       code: 400
+    description: "Recording arrival closes the order's forward path. Once delivered, the order is final."
 
   - id: orders.TR007
     code_refs:
@@ -177,3 +183,4 @@ transition:
     on_violation:
       action: reject
       code: 400
+    description: "Cancellation gives the shop a way to close an order it will no longer fulfill even after handing the parcel to the carrier, up until delivery."

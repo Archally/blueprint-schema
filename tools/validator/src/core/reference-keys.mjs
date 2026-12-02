@@ -68,6 +68,8 @@ const DEFS_REF = /^([^#]*)#\/\$defs\/([A-Za-z0-9_-]+)$/;
  * @property {(parent: string, key: string) => boolean} acceptsKeyedForm the `scope:key` shape is legal here
  * @property {(schemaFile: string | null, sourcePath: Array<string | number>, key: string, parent: string) => boolean} acceptsKeyedFormAt
  * @property {(parent: string, key: string) => boolean} isKeyReference this property is a map whose KEYS may be references
+ * @property {SchemaReferenceReader} schema the same tree read at a schema position, for bodies the
+ *   document schema leaves open
  */
 
 /**
@@ -87,43 +89,8 @@ export function deriveReferenceKeys(registry) {
   /** @type {Map<string, ExactReferencePath>} */
   const exactPathsByKey = new Map();
 
-  const refDefNames = collectReferenceDefinitions(registry);
-
-  /** Resolve a `$ref` string from `fromFile` to `{ file, name, schema }`, or null. */
-  const resolve = (ref, fromFile) => {
-    const match = DEFS_REF.exec(ref);
-    if (!match) {
-      const file = normalise(fromFile, ref);
-      const schema = registry.get(file);
-      return schema ? { file, name: null, schema } : null;
-    }
-    const file = match[1] ? normalise(fromFile, match[1]) : fromFile;
-    const schema = registry.get(file)?.$defs?.[match[2]];
-    return schema ? { file, name: match[2], schema } : null;
-  };
-
-  /** The reference definitions a property schema resolves to, through arrays and alternatives. */
-  const refDefsOf = (schema, fromFile) => {
-    if (!schema || typeof schema !== "object") {
-      return [];
-    }
-    if (typeof schema.$ref === "string") {
-      const target = resolve(schema.$ref, fromFile);
-      if (!target || !target.name) {
-        return [];
-      }
-      const qualified = `${target.file}#${target.name}`;
-      return refDefNames.has(qualified) ? [target.name] : [];
-    }
-    const found = [];
-    for (const alternative of [...(schema.anyOf ?? []), ...(schema.oneOf ?? [])]) {
-      found.push(...refDefsOf(alternative, fromFile));
-    }
-    if (schema.type === "array" || schema.items) {
-      found.push(...refDefsOf(schema.items, fromFile));
-    }
-    return found;
-  };
+  const schemaReader = schemaReferenceReader(registry);
+  const { resolve, refDefsOf } = schemaReader;
 
   /** Walk one object-shaped schema, recording every property under `parent` and `schemaPath`. */
   const descend = (schema, parent, fromFile, rootFile, schemaPath, visited) => {
@@ -276,7 +243,70 @@ export function deriveReferenceKeys(registry) {
       return false;
     },
     isKeyReference: (parent, key) => keyPairs.has(`${parent}/${key}`),
+    schema: schemaReader,
   };
+}
+
+/**
+ * @typedef {object} SchemaReferenceReader
+ * @property {(file: string) => boolean} hasFile the tree holds this schema document
+ * @property {(ref: string, fromFile: string) => { file: string, name: string | null, schema: any } | null} resolve
+ *   a `$ref` string read from `fromFile`, to the document or definition it names
+ * @property {(schema: any, fromFile: string) => string[]} refDefsOf the reference definitions a property
+ *   schema resolves to, through arrays and alternatives; empty when it holds no typed reference
+ */
+
+/**
+ * Read a schema tree's reference definitions at a schema position.
+ *
+ * `deriveReferenceKeys` answers by parent and key, for documents the schema describes from their
+ * root. A migration's entity body has the shape of one definition, written where the migration
+ * schema leaves the shape open, so it is read by walking that definition beside the body
+ * (`migration-body-references.mjs`). Both read the tree through this one reader.
+ *
+ * @param {Map<string, any>} registry schema documents keyed by path relative to the schema root
+ * @returns {SchemaReferenceReader}
+ */
+export function schemaReferenceReader(registry) {
+  const refDefNames = collectReferenceDefinitions(registry);
+
+  /** Resolve a `$ref` string from `fromFile` to `{ file, name, schema }`, or null. */
+  const resolve = (ref, fromFile) => {
+    const match = DEFS_REF.exec(ref);
+    if (!match) {
+      const file = normalise(fromFile, ref);
+      const schema = registry.get(file);
+      return schema ? { file, name: null, schema } : null;
+    }
+    const file = match[1] ? normalise(fromFile, match[1]) : fromFile;
+    const schema = registry.get(file)?.$defs?.[match[2]];
+    return schema ? { file, name: match[2], schema } : null;
+  };
+
+  /** The reference definitions a property schema resolves to, through arrays and alternatives. */
+  const refDefsOf = (schema, fromFile) => {
+    if (!schema || typeof schema !== "object") {
+      return [];
+    }
+    if (typeof schema.$ref === "string") {
+      const target = resolve(schema.$ref, fromFile);
+      if (!target || !target.name) {
+        return [];
+      }
+      const qualified = `${target.file}#${target.name}`;
+      return refDefNames.has(qualified) ? [target.name] : [];
+    }
+    const found = [];
+    for (const alternative of [...(schema.anyOf ?? []), ...(schema.oneOf ?? [])]) {
+      found.push(...refDefsOf(alternative, fromFile));
+    }
+    if (schema.type === "array" || schema.items) {
+      found.push(...refDefsOf(schema.items, fromFile));
+    }
+    return found;
+  };
+
+  return { hasFile: (file) => registry.has(file), resolve, refDefsOf };
 }
 
 /**

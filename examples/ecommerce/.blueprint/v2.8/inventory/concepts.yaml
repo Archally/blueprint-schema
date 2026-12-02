@@ -11,6 +11,7 @@ concepts:
     term: "StockLevel"
     summary: "Available quantity for a SKU"
     definition: "Current stock count for a product in a warehouse"
+    description: "The warehouse's current stock count for one SKU, showing how many units are available and how many are reserved."
   - id: inventory.CN002
     code_refs:
       - path: services/inventory-service/Models/Reservation.cs
@@ -30,6 +31,7 @@ concepts:
       - name: expired
     initial_state: active
     terminal_states: [fulfilled, released, expired]
+    description: "A hold on a quantity of one SKU for one order line, placed at order submission. The hold ends when it is fulfilled, released, or expires."
 actors:
   - id: inventory.ACT002
     name: "Warehouse Manager"

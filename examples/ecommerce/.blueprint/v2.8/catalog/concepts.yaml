@@ -13,7 +13,9 @@ concepts:
     term: "Product"
     summary: "A sellable item (laptop or electronics)"
     definition: "Catalog entry with SKU, name, price, and category"
+    description: "A sellable item in the catalog, identified by its SKU and listed with a name, a quoted price, and one category."
   - id: catalog.CN002
     term: "Category"
     summary: "Product grouping (e.g. Laptops, Monitors)"
     definition: "Hierarchical classification for browsing and search"
+    description: "A group in the catalog hierarchy that shoppers use to browse or search for products."

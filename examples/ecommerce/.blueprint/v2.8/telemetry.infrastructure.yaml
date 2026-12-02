@@ -1,0 +1,331 @@
+version: "1.0.0"
+name: E-Shop Telemetry
+description: >
+  Proposed staging telemetry for the Ecommerce Observability Stack (IR011).
+  The example follows selected applications in ENV002 and one illustrative external branch.
+
+resources:
+  - id: IR017
+    kind: collector
+    name: OpenTelemetry Gateway
+    implementation: to-be
+    description: The shared Collector contrib instance of the observability bundle receives application and agent exports in staging.
+    environments: { ENV002: { params: { intent: to-be } } }
+    relations: [{ type: hosted_on, target: IR016 }]
+    telemetry_roles:
+      collector: { placement: gateway }
+  - id: IR018
+    kind: collector
+    name: Node Log Agent
+    implementation: to-be
+    description: A proposed OpenTelemetry Collector DaemonSet mounts the relevant node log paths read-only and keeps file offsets in node-local storage.
+    environments: { ENV002: { params: { intent: to-be } } }
+    relations: [{ type: hosted_on, target: IR016 }]
+    telemetry_roles:
+      collector: { placement: agent }
+  - id: IR019
+    kind: logging
+    name: Loki
+    implementation: to-be
+    description: The proposed staging log store receives application and node-captured records through the gateway.
+    environments: { ENV002: { params: { intent: to-be } } }
+    relations: [{ type: hosted_on, target: IR016 }]
+    telemetry_roles:
+      store:
+        retention:
+          period: 14d
+          basis: configured
+          description: Target Loki retention setting for staging. The modeled policy awaits deployment.
+        streams:
+          - id: TSM001
+            name: Staging application logs
+            signal: logs
+            selector: '{deployment_environment_name="staging"}'
+            description: The planned Loki stream includes direct InventoryService export and both paths read by the Node Log Agent.
+            volume:
+              - value: 0.2
+                unit: GB/day
+                statistic: average
+                window: 7d
+                bytes: payload
+                basis: estimated
+                description: Illustrative estimate at 200,000 records per day and 1,000 bytes per record, averaged over a synthetic seven-day window.
+  - id: IR020
+    kind: monitoring
+    name: Prometheus
+    implementation: to-be
+    description: The proposed staging metrics store scrapes the gateway's Prometheus exporter endpoint for storefront interaction observations.
+    environments: { ENV002: { params: { intent: to-be } } }
+    relations: [{ type: hosted_on, target: IR016 }]
+    telemetry_roles:
+      store:
+        retention: { period: 15d, basis: configured, description: Target staging TSDB setting awaiting deployment. }
+        streams:
+          - id: TSM002
+            name: Storefront interaction time series
+            signal: metrics
+            selector: '{job="ecommerce-telemetry-gateway"}'
+            description: Staging series scraped from the gateway, including the duration histogram and its observation count.
+  - id: IR021
+    kind: tracing
+    name: Tempo
+    implementation: to-be
+    description: The proposed staging trace backend retains InventoryService spans for querying by trace ID.
+    environments: { ENV002: { params: { intent: to-be } } }
+    relations: [{ type: hosted_on, target: IR016 }]
+    telemetry_roles:
+      store:
+        retention: { basis: unknown, description: The staging trace retention setting is undecided. }
+        streams:
+          - id: TSM003
+            name: Inventory request traces
+            signal: traces
+            description: Retained spans from the planned InventoryService tracing path.
+            volume:
+              - unit: spans/s
+                basis: unknown
+                description: The request rate and effective sampling policy needed to estimate ingress are undecided.
+  - id: IR022
+    kind: dashboard
+    name: Grafana
+    implementation: to-be
+    description: The proposed staging dashboard viewer queries the observability stores for latency, log and trace investigation.
+    environments: { ENV002: { params: { intent: to-be } } }
+    relations: [{ type: hosted_on, target: IR016 }]
+    telemetry_roles:
+      viewer:
+        queries:
+          - { store_ref: IR019, stream_refs: [TSM001], description: Loki data source for application logs. }
+          - { store_ref: IR020, stream_refs: [TSM002], description: Prometheus data source for storefront metrics. }
+          - { store_ref: IR021, stream_refs: [TSM003], description: Tempo data source for trace lookup. }
+  - id: IR023
+    kind: logging
+    name: Azure Log Analytics Workspace
+    implementation: to-be
+    description: Illustrative workspace backing the proposed workspace-based Application Insights resource. This branch receives only the selected direct log export.
+    environments: { ENV002: { params: { intent: to-be } } }
+    telemetry_roles:
+      store:
+        retention: { basis: unknown, description: Illustrative workspace with no selected retention policy. }
+        streams:
+          - id: TSM004
+            name: Inventory application trace logs
+            signal: logs
+            selector: AppTraces
+            description: Illustrative destination table for OpenTelemetry log records ingested through Application Insights.
+            volume:
+              - unit: GB/day
+                bytes: billable
+                basis: unknown
+                description: Illustrative destination without a billable ingest estimate.
+  - id: IR024
+    kind: dashboard
+    name: Application Insights
+    implementation: to-be
+    description: Illustrative Azure Monitor resource that exposes workspace-backed log queries and supplies the per-signal OTLP ingest endpoint.
+    environments: { ENV002: { params: { intent: to-be } } }
+    telemetry_roles:
+      viewer:
+        queries:
+          - { store_ref: IR023, stream_refs: [TSM004], description: Proposed Azure Monitor Logs query scoped to the Application Insights resource. }
+
+telemetry:
+  flows:
+    - id: TFL001
+      signal: logs
+      source: SVC004
+      target: IR017
+      environment_refs: [ENV002]
+      acquisition: push
+      protocol: OTLP/gRPC
+      encoding: protobuf
+      convention_ref: LGC001
+      instrumentation_refs: [PKG001, PKG002]
+      implementation: to-be
+      description: InventoryService sends approved Serilog application events with the active trace context to the gateway's direct application logs receiver.
+    - id: TFL002
+      signal: logs
+      source: IR004
+      target: IR018
+      environment_refs: [ENV002]
+      acquisition: tail
+      protocol: file read
+      encoding: json-lines
+      convention_ref: LGC001
+      capture:
+        medium: file
+        written_by: application
+        location: /var/log/ecommerce/inventory/diagnostics.jsonl
+        resume: persisted-offset
+        rotation: The application renames the file on rotation. The agent follows the old file while retained and opens its replacement.
+        description: A proposed node-mounted file survives the workload process. Buffered lines and files lost with the node can be lost.
+      implementation: to-be
+      description: The inventory runtime writes a dedicated process diagnostics stream to a mounted file, separate from the application events exported over OTLP.
+    - id: TFL003
+      signal: logs
+      source: IR014
+      target: IR018
+      environment_refs: [ENV002]
+      acquisition: tail
+      protocol: file read
+      encoding: CRI-wrapped json-lines
+      convention_ref: LGC001
+      capture:
+        medium: stdout
+        written_by: runtime
+        location: /var/log/containers/customer-api-*_staging_*.log
+        resume: persisted-offset
+        rotation: The container runtime rotates the CRI logs. The agent can finish reading only while the old file is still present.
+        description: Runtime-captured stdout remains readable after workload exit while the node retains the log. Abruptly lost buffers and node loss leave gaps.
+      implementation: to-be
+      description: Customer API emits structured diagnostic records to stdout. The node agent reads the container runtime's capture, including already written records after the workload exits.
+    - id: TFL004
+      signal: logs
+      source: IR018
+      target: IR017
+      environment_refs: [ENV002]
+      acquisition: push
+      protocol: OTLP/gRPC
+      encoding: protobuf
+      convention_ref: LGC001
+      fed_by: [TFL002, TFL003]
+      transforms:
+        - { kind: parse, applies_to: [TFL002], description: Decode application JSON Lines into the logical fields in LGC001. }
+        - { kind: parse, applies_to: [TFL003], description: Unwrap the runtime record and decode the JSON payload into the logical fields in LGC001. }
+      implementation: to-be
+      description: The Node Log Agent forwards both tail inputs to a separate gateway logs receiver and keeps their source identity.
+    - id: TFL005
+      signal: logs
+      source: IR017
+      target: IR019
+      stream_ref: TSM001
+      environment_refs: [ENV002]
+      acquisition: push
+      protocol: OTLP/HTTP
+      encoding: protobuf
+      convention_ref: LGC001
+      fed_by: [TFL001, TFL004]
+      implementation: to-be
+      description: >
+        The gateway exports both inputs to Loki's OTLP endpoint. The Loki configuration
+        promotes the deployment.environment.name resource attribute to an index label.
+    - id: TFL006
+      signal: metrics
+      source: SVC006
+      target: IR017
+      environment_refs: [ENV002]
+      acquisition: push
+      protocol: OTLP/HTTP
+      encoding: protobuf
+      carries: [storefront.MT002, storefront.MT003]
+      implementation: to-be
+      description: The planned browser timer submits observations to the same-origin storefront server, which sends a duration histogram over OTLP. Its observation count yields the interaction rate.
+    - id: TFL007
+      signal: metrics
+      source: IR017
+      target: IR020
+      stream_ref: TSM002
+      environment_refs: [ENV002]
+      acquisition: scrape
+      protocol: Prometheus exposition over HTTP
+      encoding: Prometheus text
+      fed_by: [TFL006]
+      carries: [storefront.MT002, storefront.MT003]
+      implementation: to-be
+      description: Prometheus scrapes the gateway's histogram series and computes the rate from its count series.
+    - id: TFL008
+      signal: traces
+      source: SVC004
+      target: IR017
+      environment_refs: [ENV002]
+      acquisition: push
+      protocol: OTLP/gRPC
+      encoding: protobuf
+      implementation: to-be
+      description: Proposed OpenTelemetry .NET instrumentation creates spans for InventoryService requests, propagates W3C trace context and exports finished spans.
+    - id: TFL009
+      signal: traces
+      source: IR017
+      target: IR021
+      stream_ref: TSM003
+      environment_refs: [ENV002]
+      acquisition: push
+      protocol: OTLP/gRPC
+      encoding: protobuf
+      fed_by: [TFL008]
+      implementation: to-be
+      description: The gateway forwards the InventoryService spans it receives to the Tempo OTLP receiver.
+    - id: TFL010
+      signal: logs
+      source: IR017
+      target: IR023
+      stream_ref: TSM004
+      environment_refs: [ENV002]
+      acquisition: push
+      protocol: OTLP/HTTP
+      encoding: protobuf
+      convention_ref: LGC001
+      fed_by: [TFL001]
+      implementation: to-be
+      description: >
+        Illustrative branch. A separate logs pipeline selects direct InventoryService input.
+        Collector contrib sends HTTP/protobuf to the Application Insights (IR024) logs endpoint using
+        Microsoft Entra authentication through the Azure Auth extension. The linked workspace
+        retains the records.
+  log_conventions:
+    - id: LGC001
+      name: E-Shop Structured Log
+      version: "1.0"
+      record_form: structured
+      base: { standard: OpenTelemetry Logs Data Model, version: "1.38.0" }
+      description: >
+        Proposed logical record for the E-Shop staging log routes. The JSON Lines payload and
+        OTLP protobuf carry the same logical fields. The example values are synthetic.
+      fields:
+        - { name: Timestamp, type: string, format: date-time, presence: required, example: "2026-11-27T12:00:00Z" }
+        - { name: SeverityNumber, type: integer, presence: required, example: 9 }
+        - { name: SeverityText, type: string, presence: required, example: Information }
+        - { name: Body, type: string, presence: required, example: Stock reservation completed }
+        - { name: Resource, type: object, presence: required, example: { service.name: inventory-service, deployment.environment.name: staging } }
+        - { name: TraceId, type: string, format: hex, presence: when-available, example: "0123456789abcdef0123456789abcdef" }
+        - { name: SpanId, type: string, format: hex, presence: when-available, example: "0123456789abcdef" }
+      severity_levels:
+        - { level: Verbose, number: 1, text: Verbose }
+        - { level: Debug, number: 5, text: Debug }
+        - { level: Information, number: 9, text: Information }
+        - { level: Warning, number: 13, text: Warning }
+        - { level: Error, number: 17, text: Error }
+        - { level: Fatal, number: 21, text: Fatal }
+      correlation:
+        context: w3c-trace-context
+        fields: [TraceId, SpanId]
+        description: Copy active ids at emission. A trace may be absent from the store if sampling dropped it or export failed.
+      sensitive_data:
+        prohibited: [credentials, raw request bodies, personal identifiers, payment data]
+        handling: Emit approved message templates and allowlisted attributes before writing files or exporting.
+      examples:
+        - Timestamp: "2026-11-27T12:00:00Z"
+          SeverityNumber: 9
+          SeverityText: Information
+          Body: Stock reservation completed
+          Resource: { service.name: inventory-service, deployment.environment.name: staging }
+          TraceId: "0123456789abcdef0123456789abcdef"
+          SpanId: "0123456789abcdef"
+  viewpoints:
+    - id: VPT001
+      name: Storefront responsiveness
+      implementation: to-be
+      viewer_refs: [IR022]
+      indicator_refs: [storefront.MT002, storefront.MT003]
+      concerns:
+        - statement: Are storefront interactions slowing down, and how many are completing while that happens?
+          actor_refs: [ACT002]
+      description: The Shop Operator uses the proposed staging view to relate shopper wait time to completed interaction rate.
+    - id: VPT002
+      name: Stock reservation investigation
+      implementation: to-be
+      viewer_refs: [IR022, IR024]
+      concerns:
+        - statement: What did InventoryService report when the stock reservation failed?
+          actor_refs: [inventory.ACT002]
+      description: The Warehouse Manager can inspect the relevant logs in either proposed viewer. Grafana also offers trace lookup. The Application Insights view is illustrative.

@@ -22,6 +22,7 @@ concepts:
       in place and keeps no record of what it replaced (catalog.QN003). The
       concept is here because this is the last point in the shop at which the
       old price and the new one are both known.
+    description: "A proposed selling price for a product that a manager enters in the back office. At that point the manager can see both the current price and the proposed figure."
   - id: shop-admin.CN002
     code_refs:
       - path: apps/shop-admin/src/app/features/products/product-list/product-list.ts
@@ -38,3 +39,4 @@ concepts:
       separately; nothing upstream holds the range as one object, and a manager
       deciding what to add or reprice is reasoning about exactly that shape.
       It is composed on request from the catalog and kept nowhere.
+    description: "The published products a manager reviews when deciding what to add or reprice. The back office assembles the range from Catalog on request."

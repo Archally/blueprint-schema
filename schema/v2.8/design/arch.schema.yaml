@@ -710,6 +710,36 @@ $defs:
     required:
       - id
       - name
+    allOf:
+      - if:
+          required:
+            - runs_in
+        then:
+          properties:
+            servers: false
+            standalone_runtime: false
+      - if:
+          required:
+            - kind
+            - standalone_runtime
+          properties:
+            kind:
+              const: library
+        then:
+          properties:
+            standalone_runtime: false
+      - if:
+          required:
+            - kind
+            - runs_in
+          properties:
+            kind:
+              const: library
+            runs_in:
+              type: array
+        then:
+          properties:
+            runs_in: false
     properties:
       id:
         $ref: "../metamodel.schema.yaml#/$defs/service_ref"
@@ -798,6 +828,54 @@ $defs:
         examples:
           - ["orders.SVC001"]
           - ["orders.SVC001", "catalog.SVC002"]
+      runs_in:
+        oneOf:
+          - $ref: "../metamodel.schema.yaml#/$defs/service_ref"
+          - type: array
+            minItems: 1
+            uniqueItems: true
+            items:
+              $ref: "../metamodel.schema.yaml#/$defs/service_ref"
+        description: >
+          The deployable host service (SVC###), or nonempty unique list of host services, that
+          supplies this service's runtime boundary in the selected model state. Array order carries
+          no runtime meaning. Written on a module that runs inside one or more host services, by
+          each host's exact declared id, scope prefix included. A hosted service keeps its own
+          kind, identity, contracts and resource needs, and may not declare `servers` or
+          `standalone_runtime`. Each host must be a different non-library service of kind `webapp`,
+          `api`, `service` or `worker` (or another non-library service with
+          `standalone_runtime: true`), with no `runs_in` of its own and no conflicting effective
+          system. A library may not declare an array `runs_in`. The model graph draws one
+          `service_runs_in` edge per host from the hosted service to that host. Optional.
+        examples:
+          - "SVC001"
+          - "shop.SVC001"
+          - ["SVC101", "SVC102", "SVC103"]
+      standalone_runtime:
+        const: true
+        description: >
+          Asserts that this service runs as its own separately executing runtime boundary in the
+          selected model state, independent of `servers` or infrastructure placement. Written only
+          as `true`; its absence makes no assertion. May not be combined with `runs_in` or declared
+          on a service of `kind: library`. Optional.
+      serves_context_refs:
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items:
+          $ref: "../metamodel.schema.yaml#/$defs/bounded_context_ref"
+          pattern: "^([a-z][a-z0-9-]*\\.)?BC\\d{3,}$"
+        description: >
+          Bounded contexts (BC###) that this container explicitly serves in the selected model
+          state, beside its declaring context and the declaring contexts of modules that run inside
+          it. Nonempty unique list of exact declared bounded context ids, scope prefix included;
+          each item must resolve to a declared bounded context. Supported on a service that
+          declares `standalone_runtime: true` or validly hosts at least one service through
+          `runs_in`. The model graph draws one `service_serves_context` edge per listed context.
+          Optional.
+        examples:
+          - ["BC102"]
+          - ["admin.BC102", "staff.BC103"]
       summary:
         type: string
         description: "Brief description of what this service does."

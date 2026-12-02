@@ -22,8 +22,14 @@
 import { retiredBandOf, rebanded, outOfBandFinding } from "./id-bands.mjs";
 import { indexDeclarations, resolveReference, suggestDeclaredIds } from "./ref-resolve.mjs";
 import { goalRelationFindings } from "./goal-relations.mjs";
+import { decisionSupersessionFindings } from "./decision-supersession-findings.mjs";
+import { conceptCardinalityFindings } from "./concept-cardinality.mjs";
+import { serviceRunsInFindings } from "./service-runs-in.mjs";
 import { idSliceWarnings } from "./id-slice.mjs";
 import { migrationPlacementFindings } from "./migration-placement.mjs";
+import { readMigrationBodies } from "./migration-body-references.mjs";
+import { migrationInquiryFindings } from "./migration-inquiries.mjs";
+import { declaredGoals, isMigrationGoalReference } from "./migration-goals.mjs";
 import { detectSchemaType, FILENAME_TO_SCHEMA } from "./schema-types.mjs";
 import {
   collectIds,
@@ -313,6 +319,19 @@ export function resolveModelReferences(documents, refKeys, bandTable, declaredBa
       allRefs.push({ ...ref, file: relFile, source: { relFile, ...ref.source } });
     }
   }
+  // A migration's entity bodies and property values have the shape of the entity each change names,
+  // so they are read by that kind's definition. A reference the walk above already holds is kept once.
+  /** @type {Array<{ file: string, message: string }>} */
+  let migrationKindConflicts = [];
+  if (refKeys.schema) {
+    const held = new Set(allRefs.map((ref) => `${ref.file}${SPACE}${JSON.stringify(ref.source.path)}${SPACE}${ref.source.target}`));
+    const bodies = readMigrationBodies(documents, refKeys.schema);
+    migrationKindConflicts = bodies.kindConflicts;
+    for (const ref of bodies.references) {
+      if (held.has(`${ref.file}${SPACE}${JSON.stringify(ref.source.path)}${SPACE}${ref.source.target}`)) continue;
+      allRefs.push(ref);
+    }
+  }
 
   for (const { relFile, data } of documents) {
     if (!data || typeof data !== "object") continue;
@@ -328,10 +347,16 @@ export function resolveModelReferences(documents, refKeys, bandTable, declaredBa
   }
 
   const index = indexDeclarations(declarations);
+  // A migration's goal reference resolves to a Goal only, never to another declaration of its id.
+  const goals = declaredGoals(documents);
   const missing = [];
   for (const ref of allRefs) {
     if (CATALOG_REF_RE.test(ref.value)) continue;
-    if (resolveReference(index, ref.value).status !== "unresolved") continue;
+    if (isMigrationGoalReference(ref.file, ref.source.path)) {
+      if (goals.has(ref.value)) continue;
+    } else if (resolveReference(index, ref.value).status !== "unresolved") {
+      continue;
+    }
     missing.push({ value: ref.value, loc: ref.loc, file: ref.file, suggestions: suggestDeclaredIds(index.byId.keys(), ref.value), source: ref.source });
   }
 
@@ -344,7 +369,12 @@ export function resolveModelReferences(documents, refKeys, bandTable, declaredBa
   return {
     idSliceWarnings: idSliceWarnings(documents),
     migrationPlacement: migrationPlacementFindings(documents, (id) => resolveReference(index, id).status !== "unresolved"),
+    migrationInquiries: migrationInquiryFindings(documents),
+    migrationKindConflicts: { errors: migrationKindConflicts },
     goalRelations: goalRelationFindings(documents),
+    decisionSupersession: decisionSupersessionFindings(documents),
+    serviceRunsIn: serviceRunsInFindings(documents),
+    conceptCardinality: conceptCardinalityFindings(documents),
     missing,
     duplicates,
     parentCycles: findParentCycles(parentEdges),

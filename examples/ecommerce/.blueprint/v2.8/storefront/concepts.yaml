@@ -23,6 +23,7 @@ concepts:
       shape - Catalog knows nothing of stock and Inventory knows nothing of
       price - which is why it is a concept here rather than a copy of one of
       theirs.
+    description: "The product detail a shopper sees on the storefront, assembled when the page is requested. It brings the catalog name, price, and category together with availability."
   - id: storefront.CN002
     code_refs:
       - path: apps/storefront/src/pages/OrdersPage.tsx
@@ -37,3 +38,4 @@ concepts:
       of any one of them on request. Orders owns the orders; this concept is
       the shopper-facing reading of them, scoped to one customer and showing
       only what a customer is allowed to see of their own order.
+    description: "The storefront's list of orders for the signed-in customer. The shopper can open any of those orders to see its details."

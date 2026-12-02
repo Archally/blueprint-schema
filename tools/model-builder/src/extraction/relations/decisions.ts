@@ -1,8 +1,9 @@
 import type { Entity, Relation } from '../../model/types.js';
 import { ENTITY_TYPE } from '../../model/entityTypes.js';
 import { RELATION_TYPE } from '../../model/relationTypes.js';
-import { entityDomain, resolveOrPlaceholder } from './resolver.js';
+import { entityDomain, resolveOrPlaceholder, resolveRefDetailed } from './resolver.js';
 import { resolveModelRefOrPlaceholder } from './modelRef.js';
+import { resolveDecisionSupersession, type DecisionSupersession } from './decisionSupersession.js';
 
 const MOTIVATION_GROUPS: ReadonlyArray<{ key: string; predicate: string }> = [
   { key: 'goals', predicate: 'goal' },
@@ -48,11 +49,53 @@ const IMPACT_UI_GROUPS: ReadonlyArray<{ key: string; predicate: string }> = [
 ];
 
 /**
+ * Which decision replaces which in this set of entities, by the shared computation
+ * (`decisionSupersession.ts`): every resolved pair once with the end that stated it, each decision's
+ * effective links in both directions keyed by entity id, and the entries no reading can satisfy.
+ *
+ * A reference resolves among Decision entities only, by its exact string. The answer describes the
+ * entities it is given, so a migrated state answers for that state. Nothing is written back into an
+ * entity: the authored lists stay as written in `data.links`.
+ */
+export function decisionSupersessionOf(entities: readonly Entity[]): DecisionSupersession {
+  const decisions = entities.filter((entity) => entity.type === ENTITY_TYPE.Decision);
+  return resolveDecisionSupersession(
+    decisions.map((decision) => {
+      const links = (decision.data as { links?: Record<string, unknown> } | undefined)?.links;
+      return {
+        handle: decision.id,
+        id: decision.displayId,
+        supersedes: links?.supersedes,
+        superseded_by: links?.superseded_by,
+      };
+    }),
+    (reference) => resolveRefDetailed(reference, decisions),
+  );
+}
+
+/**
+ * One `decision_supersedes` edge per resolved pair, from the newer decision to the older one.
+ * `data.provenance` names the end that stated it (`supersedes`, `superseded_by` or `both`) and
+ * `data.supersedes` / `data.superseded_by` hold the spellings each end wrote. A self-link and an
+ * entry naming no single decision draw no edge.
+ */
+export function extractDecisionSupersessionRelations(entities: readonly Entity[]): Relation[] {
+  return decisionSupersessionOf(entities).pairs.map((pair) => ({
+    id: `${pair.newer}--${RELATION_TYPE.DecisionSupersedes}--${pair.older}`,
+    source_entity_id: pair.newer,
+    target_entity_id: pair.older,
+    type: RELATION_TYPE.DecisionSupersedes,
+    data: { provenance: pair.provenance, supersedes: [...pair.supersedes], superseded_by: [...pair.superseded_by] },
+  }));
+}
+
+/**
  * Extract relations from decision entities:
  * - Decision.motivation_refs.{goals,risks,assumptions,trade_offs,questions,inquiries}[] → motivation_refs
  * - Decision.capability_refs[] → capability_refs
  * - Decision.declared_impact.direct.{concepts,rules,operations,tests,models,stories,processes,bounded_contexts,services,packages,infrastructure,environments}[] → declared_impact
  * - Decision.declared_impact.direct.ui.{screens,actions,navigation}[] → declared_impact
+ * - Decision.links.supersedes[] and links.superseded_by[] → decision_supersedes, one edge per pair
  */
 export function extractDecisionRelations(
   entities: Entity[],
@@ -176,5 +219,6 @@ export function extractDecisionRelations(
     }
   }
 
+  relations.push(...extractDecisionSupersessionRelations(entities));
   return relations;
 }
