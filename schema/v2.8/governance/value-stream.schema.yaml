@@ -84,6 +84,15 @@ $defs:
       discovery_stage:
         $ref: "../metamodel.schema.yaml#/$defs/discovery_stage"
         description: "Epistemic maturity of this value stream."
+      basis:
+        $ref: "../metamodel.schema.yaml#/$defs/assertion_basis"
+        description: >
+          How this value stream definition was established, as the modeller declares it: for
+          example `claimed` in a workshop or `measured` from process data. Optional and without
+          a default: when absent, the basis is not stated, which differs from an explicit
+          `unknown`. Independent of `certainty` and of each evidence item's `kind` and
+          `certainty`; none of them is derived from another.
+        examples: ["claimed"]
       certainty:
         $ref: "../metamodel.schema.yaml#/$defs/certainty"
         description: "Confidence level of this value stream definition."
@@ -120,6 +129,15 @@ $defs:
         items:
           $ref: "../metamodel.schema.yaml#/$defs/capability_ref"
         description: "Capabilities that serve this stage."
+      processes:
+        type: array
+        uniqueItems: true
+        items:
+          $ref: "../metamodel.schema.yaml#/$defs/process_ref"
+        description: >
+          The operating processes that carry this stage. Stated beside `capabilities`, which keeps
+          its own meaning: a stage names the processes it runs on and the capabilities it needs,
+          and neither list is derived from the other. Absent states nothing.
       key_operations:
         type: array
         items:

@@ -127,6 +127,12 @@ $defs:
       implementation:
         $ref: "../metamodel.schema.yaml#/$defs/implementation"
         description: "Whether this opportunity is taken in the system yet. Absent means unclear."
+      provenance:
+        $ref: "../metamodel.schema.yaml#/$defs/provenance"
+        description: >
+          How the model knows these operations can run concurrently, how sure it is and on what
+          evidence: for example a trace showing they never read each other's results. Optional;
+          absent states nothing about the opportunity's support.
   ordering_constraint:
     type: object
     description: "Runtime ordering constraint between operations. Absorbs v1 execution_order and can_parallel_with. This is runtime sequencing; logical/narrative ordering is in story.schema.yaml."
@@ -185,6 +191,12 @@ $defs:
       implementation:
         $ref: "../metamodel.schema.yaml#/$defs/implementation"
         description: "Whether this constraint holds in the system yet. Absent means unclear."
+      provenance:
+        $ref: "../metamodel.schema.yaml#/$defs/provenance"
+        description: >
+          How the model knows this ordering is required, how sure it is and on what evidence: for
+          example code that refuses to continue until the earlier operation completes. Optional;
+          absent states nothing about the constraint's support.
   race_condition:
     type: object
     description: "A documented concurrency hazard with mitigation strategy. Proactive identification prevents production incidents."
@@ -242,6 +254,12 @@ $defs:
       implementation:
         $ref: "../metamodel.schema.yaml#/$defs/implementation"
         description: "Whether this race exists in the system today. Absent means unclear."
+      provenance:
+        $ref: "../metamodel.schema.yaml#/$defs/provenance"
+        description: >
+          How the model knows this hazard exists, how sure it is and on what evidence: a race seen
+          in a load test or an incident and one only suspected from reading the code can state
+          different bases. Optional; absent states nothing about the hazard's support.
   resource_profile:
     type: object
     description: "Resource consumption characteristics for capacity planning and performance optimization."

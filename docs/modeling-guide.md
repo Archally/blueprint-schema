@@ -10,7 +10,7 @@ How to build effective blueprints - from a blank directory to a comprehensive sy
 
 | Fact | Authoritative source | Convenience view |
 |------|---------------------|-----------------|
-| Causal links (what produces what) | `domain.yaml` (produces/reacts_to) | `story.yaml` steps |
+| Causal links (what produces what) | `domain.yaml` (produces/reacts_to) | none; `story.yaml` steps state within-activity order and inclusion, a separate fact ([schema](../v2.8/schema/design/story.schema.yaml)) |
 | Data shapes | `models.yaml` | - |
 | Ownership hierarchy | `organization.yaml` | `owned_by` on entities |
 | State transitions | `rules.yaml` (transition rules) | `concepts.yaml` enumeration transitions_to |

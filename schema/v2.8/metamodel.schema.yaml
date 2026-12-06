@@ -1150,6 +1150,30 @@ $defs:
         examples:
           - [DMN001]
 
+  migration_executed_by:
+    type: array
+    minItems: 1
+    uniqueItems: true
+    description: >-
+      The teams that carry out a migration, each listed once. Absent, the team named in
+      `owned_by` carries the migration out alone; when the migration names no owning team either,
+      who carries it out is not stated. Present, the list is complete: the accountable team appears
+      in it only when it also does part of the work. Several teams carrying out one migration do
+      not make it several migrations: a migration is one change of the model, released as one,
+      with one accountable team. A team id that no model file or migration declares is a
+      cross-reference error.
+    items:
+      type: object
+      additionalProperties: false
+      required: [team]
+      properties:
+        team:
+          $ref: "#/$defs/team_ref"
+          description: "A team that carries out part or all of this migration (TM###)."
+          examples: [TM002]
+    examples:
+      - [{ team: TM002 }, { team: TM003 }]
+
   migration_dependency:
     type: object
     additionalProperties: false
@@ -1459,6 +1483,27 @@ $defs:
       probable: supported by partial evidence.
       confirmed: validated by research or stakeholder agreement.
 
+  assertion_basis:
+    type: string
+    title: Assertion basis
+    enum: [verified, measured, claimed, inferred, assumed, unknown]
+    description: >
+      How an assertion was established, as the modeller declares it. A declared basis is not a
+      measure of truth and checks nothing: no validator compares it with the evidence, and
+      `verified` or `measured` here does not make the assertion verified. It is independent of
+      `certainty`, which declares how confident the model is, and of an evidence item's `kind`,
+      which names where that evidence came from: an assertion read from code and one observed in
+      the running system can share an evidence kind and a certainty and still differ in basis.
+      verified: independently re-checked, by a second source, a test run or a repeated
+      measurement.
+      measured: read from the running system or produced by a tool or instrument.
+      claimed: stated by a person or a document and not independently checked.
+      inferred: derived from other facts, such as a reading of the code or of related model
+      elements, and not directly observed.
+      assumed: taken as a working premise or carried forward as a default, never checked.
+      unknown: looked for and not established. Leaving the field out states no basis at all.
+    examples: ["inferred", "measured"]
+
   # ---------------------------------------------------------------------------
   # Graded and Categorical Vocabularies (v2.8)
   # A controlled vocabulary used by more than one field is declared once here and
@@ -1658,9 +1703,10 @@ $defs:
           description: "How this evidence affects confidence in the entity."
 
   # ---------------------------------------------------------------------------
-  # Provenance (v2.8) - grouped epistemic metadata for DESIGN-plane entities.
-  # Governance entities carry discovery_stage/certainty/evidence as flat fields;
-  # design entities nest them here to avoid colliding with domain-semantic
+  # Provenance (v2.8) - grouped epistemic metadata. Governance entities that
+  # already carried discovery_stage/certainty/evidence as flat fields keep them
+  # flat (with a flat basis where the certainty is about an empirical claim);
+  # every other carrier nests them here to avoid colliding with domain-semantic
   # fields (e.g. rules.certainty = definitive|heuristic). Optional and additive.
   # ---------------------------------------------------------------------------
 
@@ -1668,18 +1714,26 @@ $defs:
     type: object
     additionalProperties: false
     description: >
-      Epistemic provenance for a design-plane entity discovered or authored with
-      varying confidence (e.g. brownfield reverse-engineering). Complements code_refs:
-      code_refs say WHERE the entity is implemented; provenance says HOW SURE the
-      modeling judgement is and on WHAT evidence, and modeling_choice says WHY the
-      model represents the entity this way.
+      Epistemic provenance for an element discovered or authored with varying confidence
+      (e.g. brownfield reverse-engineering, interviews or workshops). Complements code_refs:
+      code_refs say WHERE the entity is implemented; provenance says HOW the assertion
+      was established, HOW SURE the modeling judgement is and on WHAT evidence, and
+      modeling_choice says WHY the model represents the entity this way.
     properties:
       discovery_stage:
         $ref: "#/$defs/discovery_stage"
-        description: "Epistemic maturity of this design entity."
+        description: "Epistemic maturity of this element."
+      basis:
+        $ref: "#/$defs/assertion_basis"
+        description: >
+          How the assertion this provenance describes was established, as declared by the
+          modeller. Optional and without a default: when absent, the basis is not stated, which
+          differs from an explicit `unknown`. Independent of `certainty` and of each evidence
+          item's `kind` and `certainty`; none of them is derived from another.
+        examples: ["inferred"]
       certainty:
         $ref: "#/$defs/certainty"
-        description: "Confidence in this design entity or its modeling judgement."
+        description: "Confidence in this element or its modeling judgement."
       evidence:
         $ref: "#/$defs/evidence"
         description: "Evidence chain justifying discovery_stage and certainty."
@@ -1698,6 +1752,27 @@ $defs:
             One concept with attribute values rather than one concept per attribute group:
             every group is stored in one table and behaves the same, so a size and a colour
             differ only in data.
+
+  link_provenance_entries:
+    type: object
+    title: Link evidence for one reference field
+    additionalProperties:
+      $ref: "#/$defs/provenance"
+    description: >
+      Evidence for the links one reference field states. Each key is a target exactly as written
+      in that field, slice prefix included, and its value is the shared provenance of that one link:
+      how sure the model is that the link holds, and on what evidence. An entry describes a link
+      the field states; it neither adds nor redirects one, and one entry covers every occurrence of
+      its target in the field. A link without an entry states no evidence of its own, and the
+      `provenance` of the record that states the link, or of its target, is not evidence for it.
+      The field that holds the map names the reference type its keys must match.
+    examples:
+      - orders.CMD001:
+          certainty: confirmed
+          evidence:
+            - kind: codebase-analysis
+              source: tests/orders/place-order.test.ts
+              summary: The test invokes the place-order handler directly.
 
   # ---------------------------------------------------------------------------
   # Shared Traceability Links (use typed refs)
@@ -1811,7 +1886,7 @@ x-retired-bands:
 # added deliberately and pruned on curation; nothing writes here automatically, and nothing
 # here is loaded into a session unless it is asked for.
 x-gdsm:
-  schema_release: "2.8.120"
+  schema_release: "2.8.126"
   version: "1.0.0"
   methodology: "GDSM v1.0 (Goal-Driven Schema Modeling)"
   status: draft
@@ -1825,6 +1900,17 @@ x-gdsm:
     means, where an entity belongs, or what a name is already taken by. What a validator or a
     semantic rule can decide belongs in that check instead, and what is true of one model only
     belongs in that model.
+  epistemic_basis:
+    local_field: basis
+    maps:
+      verified: verified
+      measured: measured
+      claimed: claimed
+      inferred: inferred
+      assumed: assumed
+      unknown: unknown
+    unmapped: []
+    strength_field: certainty
   modeling_guidance:
     - lesson: >
         Order is not causality. `produces` and `reacts_to` state what an operation causes, true of
@@ -1833,7 +1919,9 @@ x-gdsm:
         person issues next, which have no causal edge to live on. The same operation sits in many
         processes with different neighbours, so order cannot live on the operation. Author both:
         causality once, on the operation; sequence per activity, and never a branch inside it - an
-        activity that needs an alternative is two activities.
+        activity that needs an alternative is two activities. Field definitions:
+        design/story.schema.yaml#/$defs/process_activity/properties/steps and
+        design/domain.schema.yaml#/$defs/operation/properties (`produces`, `reacts_to`).
       category: semantics
       date: "2026-09-09"
       evidence: >

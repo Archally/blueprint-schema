@@ -89,6 +89,22 @@ $defs:
         items:
           $ref: "../metamodel.schema.yaml#/$defs/concept_ref"
         description: "Concepts this rule constrains or references. Enables traceability from rules to domain vocabulary."
+      link_provenance:
+        type: object
+        additionalProperties: false
+        description: >
+          Evidence for individual concepts this rule lists in `concepts`. Under `concepts`, each key
+          is a concept reference exactly as written in that list, and its value is the shared
+          provenance of that one link: how sure the model is that the rule constrains or references
+          that concept, and on what evidence. An entry describes a link the list states; it neither
+          adds nor redirects one. A link without an entry states no evidence of its own, and the
+          rule's `provenance` is about the rule, not about its links.
+        properties:
+          concepts:
+            $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+            propertyNames:
+              $ref: "../metamodel.schema.yaml#/$defs/concept_ref"
+            description: "Evidence for each concept in `concepts`, keyed by its concept reference."
       fact:
         type: string
         description: "Structured predicate anchoring the rule to concept properties. Optional; supplements human-readable logic. Example: 'Inventory.entries.count > 0'."

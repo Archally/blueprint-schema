@@ -425,6 +425,13 @@ $defs:
         description: "Party-level ownership override."
       tags:
         $ref: "../metamodel.schema.yaml#/$defs/tags"
+      provenance:
+        $ref: "../metamodel.schema.yaml#/$defs/provenance"
+        description: >
+          How the model knows this party exists and plays this part in the architecture, how sure
+          it is and on what evidence. Optional. One party is one node: where several documents
+          declare it and state different provenance, the difference is reported and never resolved,
+          as for any other member they state differently (see `party_ref` in the metamodel).
 
   context:
     type: object

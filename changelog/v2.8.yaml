@@ -5,6 +5,337 @@
 #
 # The index, with every line and its status, is ../CHANGELOG.md.
 entries:
+  - version: "2.8.126"
+    date: "2026-12-06"
+    step: "runtime hazards, system parties and goal contributions state how they are known"
+    summary: |
+      Three more kinds of empirical claim can state how they are known. A parallelism
+      opportunity, an ordering constraint and a race condition in a dynamics document, and a
+      party in an architecture document, take the shared `provenance`: how the claim was
+      established (`basis`), how sure the model is of it (`certainty`), its `discovery_stage` and
+      its `evidence`. A goal relation already states a flat `certainty` and `evidence` about a
+      contribution between two goals; it takes a flat `basis` beside them, from the same
+      `assertion_basis` vocabulary. A race condition found by a load test and one only suspected
+      from reading the code can now say so.
+
+      Every added field is optional and has no default. A record without it states nothing about
+      its source, which differs from a record that states `basis: unknown` or an empty evidence
+      list. A party declared in an architecture document and in an organization document is one
+      node: provenance the two declarations state differently is reported and never resolved, as
+      for any other member.
+
+      BACKWARD, PATCH: every document valid under 2.8.125 remains valid, keeps its meaning and
+      needs no migration. Not FORWARD: validators predating 2.8.126 reject the new fields.
+    changes:
+      - kind: add
+        semver: patch
+        target: "schema/design/dynamics.schema.yaml#/$defs/parallelism_opportunity/properties/provenance"
+      - kind: add
+        semver: patch
+        target: "schema/design/dynamics.schema.yaml#/$defs/ordering_constraint/properties/provenance"
+      - kind: add
+        semver: patch
+        target: "schema/design/dynamics.schema.yaml#/$defs/race_condition/properties/provenance"
+      - kind: add
+        semver: patch
+        target: "schema/design/arch.schema.yaml#/$defs/party/properties/provenance"
+      - kind: add
+        semver: patch
+        target: "schema/governance/motivation.schema.yaml#/$defs/goal_relation/properties/basis"
+      - kind: modify
+        semver: patch
+        target: "schema/metamodel.schema.yaml#/x-gdsm/schema_release"
+        notes: "2.8.126."
+  - version: "2.8.125"
+    date: "2026-12-06"
+    step: "empirical claims state where they come from"
+    summary: |
+      Records that make a claim about the world can state the evidence behind it. A persona, a
+      user story, a use case, a business decision, a domain, a subdomain, a concern and the
+      organization's party, department and team take the shared `provenance`: how the claim was
+      established (`basis`), how sure the model is of it (`certainty`), its `discovery_stage` and
+      its `evidence`. A risk, an assumption, a capability, a value stream and a finding already
+      state a flat `certainty` about an empirical claim; each takes a flat `basis` beside it,
+      from the same `assertion_basis` vocabulary, and a finding also takes a flat `evidence`
+      list. A vision, a goal, a goal relation, a non-goal, a trade-off, an inquiry, a leverage
+      point and a decision keep their certainty without a basis.
+
+      Every added field is optional and has no default. A record without it states nothing about
+      its source, which differs from a record that states `basis: unknown` or an empty evidence
+      list. The `provenance`, `evidence`, `certainty` and `assertion_basis` definitions keep
+      their accepted values; the provenance description now names any element rather than a
+      design-plane one.
+
+      BACKWARD, PATCH: every document valid under 2.8.124 remains valid, keeps its meaning and
+      needs no migration. Not FORWARD: validators predating 2.8.125 reject the new fields.
+    changes:
+      - kind: add
+        semver: patch
+        target: "schema/blueprint.schema.yaml#/$defs/domain/properties/provenance"
+      - kind: add
+        semver: patch
+        target: "schema/blueprint.schema.yaml#/$defs/subdomain/properties/provenance"
+      - kind: add
+        semver: patch
+        target: "schema/design/concepts.schema.yaml#/$defs/persona/properties/provenance"
+      - kind: add
+        semver: patch
+        target: "schema/design/story.schema.yaml#/$defs/user_story/properties/provenance"
+      - kind: add
+        semver: patch
+        target: "schema/design/story.schema.yaml#/$defs/use_case/properties/provenance"
+      - kind: add
+        semver: patch
+        target: "schema/governance/decisions.schema.yaml#/$defs/business_decision/properties/provenance"
+      - kind: add
+        semver: patch
+        target: "schema/governance/motivation.schema.yaml#/$defs/concern/properties/provenance"
+      - kind: add
+        semver: patch
+        target: "schema/governance/organization.schema.yaml#/$defs/party/properties/provenance"
+      - kind: add
+        semver: patch
+        target: "schema/governance/organization.schema.yaml#/$defs/department/properties/provenance"
+      - kind: add
+        semver: patch
+        target: "schema/governance/organization.schema.yaml#/$defs/team/properties/provenance"
+      - kind: add
+        semver: patch
+        target: "schema/governance/motivation.schema.yaml#/$defs/risk/properties/basis"
+      - kind: add
+        semver: patch
+        target: "schema/governance/motivation.schema.yaml#/$defs/assumption/properties/basis"
+      - kind: add
+        semver: patch
+        target: "schema/governance/capability.schema.yaml#/$defs/capability/properties/basis"
+      - kind: add
+        semver: patch
+        target: "schema/governance/value-stream.schema.yaml#/$defs/value_stream/properties/basis"
+      - kind: add
+        semver: patch
+        target: "schema/design/quality.schema.yaml#/$defs/finding/properties/basis"
+      - kind: add
+        semver: patch
+        target: "schema/design/quality.schema.yaml#/$defs/finding/properties/evidence"
+      - kind: modify
+        semver: patch
+        target: "schema/metamodel.schema.yaml#/$defs/provenance/description"
+        notes: "Describes provenance for any element, not only a design-plane one."
+      - kind: modify
+        semver: patch
+        target: "schema/metamodel.schema.yaml#/$defs/provenance/properties/discovery_stage/description"
+        notes: "Refers to the element rather than a design entity."
+      - kind: modify
+        semver: patch
+        target: "schema/metamodel.schema.yaml#/$defs/provenance/properties/certainty/description"
+        notes: "Refers to the element rather than a design entity."
+      - kind: modify
+        semver: patch
+        target: "schema/metamodel.schema.yaml#/x-gdsm/schema_release"
+        notes: "2.8.125."
+  - version: "2.8.124"
+    date: "2026-12-06"
+    step: "a claim states how it was established"
+    summary: |
+      A design element's `provenance`, and the provenance of one traceability link in a
+      `link_provenance` entry, can state its `basis`: how the assertion was established, as the
+      modeller declares it. The six values come from the new shared `assertion_basis`
+      definition: `verified` (independently re-checked), `measured` (read from the running
+      system or produced by a tool), `claimed` (stated by a person or a document, not checked),
+      `inferred` (derived from other facts, not directly observed), `assumed` (a working premise
+      or default, never checked) and `unknown` (looked for and not established). A declared
+      basis checks nothing and is not a measure of truth.
+
+      `basis` is independent of `certainty`, which declares confidence, and of an evidence item's
+      `kind` and `certainty`: an inferred and a measured claim can share an evidence kind and a
+      certainty. No value of one is derived from another, and the field has no default. When it
+      is absent the basis is not stated, which differs from an explicit `unknown`. The evidence
+      item and the `certainty` vocabulary are unchanged. The metamodel's `x-gdsm.epistemic_basis`
+      maps the six values one to one onto the shared GDSM vocabulary and names `certainty` as the
+      strength field.
+
+      BACKWARD, PATCH: every document valid under 2.8.123 remains valid, keeps its meaning and
+      needs no migration. Not FORWARD: validators predating 2.8.124 reject `basis` inside a
+      provenance.
+    changes:
+      - kind: add
+        semver: patch
+        target: "schema/metamodel.schema.yaml#/$defs/assertion_basis"
+        notes: "How an assertion was established: verified, measured, claimed, inferred, assumed, unknown."
+      - kind: add
+        semver: patch
+        target: "schema/metamodel.schema.yaml#/$defs/provenance/properties/basis"
+      - kind: modify
+        semver: patch
+        target: "schema/metamodel.schema.yaml#/$defs/provenance/description"
+        notes: "Names the basis beside certainty and evidence."
+      - kind: add
+        semver: patch
+        target: "schema/metamodel.schema.yaml#/x-gdsm/epistemic_basis"
+      - kind: modify
+        semver: patch
+        target: "schema/metamodel.schema.yaml#/x-gdsm/schema_release"
+        notes: "2.8.124."
+  - version: "2.8.123"
+    date: "2026-12-06"
+    step: "traceability links state their own evidence"
+    summary: |
+      A traceability link can state the evidence behind it, apart from the evidence for the
+      records at its ends. `link_provenance` sits beside the references a record lists or names,
+      keyed first by the field and then by the target exactly as written there, slice prefix
+      included, and each value is the shared provenance of that one link. The owners are a user
+      story's `operations`; the `operation` of a use case's main-scenario step and of an
+      alternative flow, which holds at most one entry; each list of a test case's `validates` and
+      of its `validates.ui`; a capability's `operations` and `realized_in`; a rule's `concepts`;
+      and each list of a decision's `declared_impact.direct` and of its `direct.ui`. The new
+      shared `link_provenance_entries` definition is the map every owner uses.
+
+      An entry describes a link its field states; it neither adds nor redirects one, and a link
+      without an entry states no evidence of its own. The error
+      `link-provenance-correspondence` now also reports an entry on these owners whose target
+      the field does not state, or that is filed under a field that is not a link on that owner.
+      Evidence for a `realized_in` entry concerns the module, not each operation attributed
+      through it.
+
+      BACKWARD, PATCH: every document valid under 2.8.122 remains valid, keeps its meaning and
+      needs no migration; the reference lists keep their shape. Not FORWARD: validators predating
+      2.8.123 reject `link_provenance` on these owners.
+    changes:
+      - kind: add
+        semver: patch
+        target: "schema/metamodel.schema.yaml#/$defs/link_provenance_entries"
+        notes: "Evidence for the links one reference field states, keyed by target as written."
+      - kind: add
+        semver: patch
+        target: "schema/design/story.schema.yaml#/$defs/user_story/properties/link_provenance"
+      - kind: add
+        semver: patch
+        target: "schema/design/story.schema.yaml#/$defs/use_case/properties/main_scenario/items/properties/link_provenance"
+      - kind: add
+        semver: patch
+        target: "schema/design/story.schema.yaml#/$defs/alternative_flow/properties/link_provenance"
+      - kind: add
+        semver: patch
+        target: "schema/governance/test-cases.schema.yaml#/$defs/validates_refs/properties/link_provenance"
+      - kind: add
+        semver: patch
+        target: "schema/governance/test-cases.schema.yaml#/$defs/validates_refs/properties/ui/properties/link_provenance"
+      - kind: add
+        semver: patch
+        target: "schema/governance/capability.schema.yaml#/$defs/capability/properties/link_provenance"
+      - kind: add
+        semver: patch
+        target: "schema/design/rules.schema.yaml#/$defs/rule/properties/link_provenance"
+      - kind: add
+        semver: patch
+        target: "schema/governance/decisions.schema.yaml#/$defs/impact_declaration/properties/direct/properties/link_provenance"
+      - kind: add
+        semver: patch
+        target: "schema/governance/decisions.schema.yaml#/$defs/impact_declaration/properties/direct/properties/ui/properties/link_provenance"
+      - kind: modify
+        semver: patch
+        target: "schema/metamodel.schema.yaml#/x-gdsm/schema_release"
+        notes: "2.8.123."
+  - version: "2.8.122"
+    date: "2026-12-03"
+    step: "use cases describe actor paths and activities state their capabilities"
+    summary: |
+      A use case describes the path one primary actor follows to reach a goal in existing
+      or intended behaviour. A process coordinates work through lanes, starts, ends, gateways
+      and subprocess calls. A use case's `processes` lists where its path occurs. Several
+      use cases may name the same process, and one use case may name several processes.
+
+      A use case can state its `goal_level` as `summary`, `user-goal` or `subfunction`.
+      It can also state `implementation` with the same values and meaning as a process.
+      The informational check `subfunction-not-included` reports a subfunction that no
+      declared use case includes.
+
+      An activity can list the capabilities it uses, including for manual work. The graph
+      links its process to those capabilities through `activity_capability` edges that
+      identify the activity. A route's footprint combines the capabilities of its visited
+      activities in route order. Where an activity's list is absent or empty, capabilities
+      reached through its operations contribute as derived. The informational check
+      `activity-capability-unstated` names the activities in each process that state no
+      capabilities.
+
+      A value-stream stage can list its operating processes alongside its capabilities.
+      The graph records the process links as stated `stage_process` edges that identify
+      the stage. An activity can also list the use cases that occur there. Its containing
+      process has a stated `activity_use_case` edge to each resolved use case, including
+      when the activity calls a subprocess. The use-case traceability chain follows these
+      edges back to the process. The warning `activity-use-case-process-unlisted` names
+      each placement where the use case's `processes` omits the containing process.
+      Partial placement is valid.
+
+      BACKWARD, PATCH: Existing documents remain valid without migration. All new fields
+      are optional. Older validators reject documents that use the new fields.
+    changes:
+      - kind: modify
+        semver: patch
+        target: "schema/design/story.schema.yaml#/$defs/process"
+        notes: "Describes how a process coordinates work, including existing or intended behaviour."
+      - kind: modify
+        semver: patch
+        target: "schema/design/story.schema.yaml#/$defs/use_case"
+        notes: "Defines the use case as an actor's path and its process links as where the path occurs."
+      - kind: add
+        semver: patch
+        target: "schema/design/story.schema.yaml#/$defs/use_case/properties/goal_level"
+      - kind: add
+        semver: patch
+        target: "schema/design/story.schema.yaml#/$defs/use_case/properties/implementation"
+      - kind: add
+        semver: patch
+        target: "schema/design/story.schema.yaml#/$defs/process_activity/properties/capabilities"
+        notes: "Optional unique list of capability references."
+      - kind: add
+        semver: patch
+        target: "schema/design/story.schema.yaml#/$defs/process_activity/properties/use_cases"
+        notes: "Optional unique list of use-case references."
+      - kind: add
+        semver: patch
+        target: "schema/governance/value-stream.schema.yaml#/$defs/value_stream_stage/properties/processes"
+        notes: "Optional unique list of process references."
+      - kind: modify
+        semver: patch
+        target: "schema/metamodel.schema.yaml#/x-gdsm/schema_release"
+        notes: "2.8.122."
+  - version: "2.8.121"
+    date: "2026-12-02"
+    step: "a migration names one accountable team and the teams that execute it"
+    summary: |
+      `owned_by` on a migration document, a register entry and a tracked entry names the one
+      team accountable for the migration. The new optional `executed_by` lists every team that
+      carries the migration out, each once, as `{ team: TM### }`. Absent, the accountable team
+      carries the migration out alone. Several executing teams do not make a migration several
+      migrations: split a migration only when it holds changes that can be released apart. A
+      team id in `executed_by` that no model file or migration declares is a cross-reference
+      error, and a team listed twice is a schema error.
+
+      BACKWARD, PATCH: every document valid under 2.8.120 remains valid, keeps its meaning and
+      needs no migration. Not FORWARD: validators predating 2.8.121 reject `executed_by`.
+    changes:
+      - kind: add
+        semver: patch
+        target: "schema/metamodel.schema.yaml#/$defs/migration_executed_by"
+        notes: "The teams that carry out a migration, each once; absent, the accountable team alone."
+      - kind: add
+        semver: patch
+        target: "schema/migration.schema.yaml#/properties/migration/properties/executed_by"
+      - kind: add
+        semver: patch
+        target: "schema/migrations.schema.yaml#/$defs/register_entry/properties/executed_by"
+      - kind: add
+        semver: patch
+        target: "schema/tracked-migrations.schema.yaml#/$defs/tracked_entry/properties/executed_by"
+      - kind: modify
+        semver: patch
+        target: "schema/migration.schema.yaml#/properties/migration/properties/owned_by"
+        notes: "Describes the accountable team on all three migration shapes; the accepted values are unchanged."
+      - kind: modify
+        semver: patch
+        target: "schema/metamodel.schema.yaml#/x-gdsm/schema_release"
+        notes: "2.8.121."
   - version: "2.8.120"
     date: "2026-12-01"
     step: "models can declare the exact schema patch they target"

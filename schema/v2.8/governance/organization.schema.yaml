@@ -86,6 +86,11 @@ $defs:
           rather than by nesting both inside `parties`, which would make that tree mean two things.
         items:
           $ref: "#/$defs/party_relation"
+      provenance:
+        $ref: "../metamodel.schema.yaml#/$defs/provenance"
+        description: >
+          How the model knows this party exists and holds these responsibilities, how sure it is
+          and on what evidence. Optional.
       properties:
         $ref: "../metamodel.schema.yaml#/$defs/entity_properties"
       tags:
@@ -147,6 +152,11 @@ $defs:
         description: "References to teams in this department (team_ref IDs)."
         items:
           $ref: "../metamodel.schema.yaml#/$defs/team_ref"
+      provenance:
+        $ref: "../metamodel.schema.yaml#/$defs/provenance"
+        description: >
+          How the model knows this department exists with these responsibilities and
+          interactions, how sure it is and on what evidence. Optional.
       properties:
         $ref: "../metamodel.schema.yaml#/$defs/entity_properties"
       tags:
@@ -355,6 +365,12 @@ $defs:
           slack:
             type: string
             description: "Slack channel (e.g. #team-backend)."
+      provenance:
+        $ref: "../metamodel.schema.yaml#/$defs/provenance"
+        description: >
+          How the model knows this team exists with these responsibilities and interactions, how
+          sure it is and on what evidence, such as an organization chart or an interview.
+          Optional.
       properties:
         $ref: "../metamodel.schema.yaml#/$defs/entity_properties"
       tags:

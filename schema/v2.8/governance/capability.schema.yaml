@@ -99,6 +99,29 @@ $defs:
           which case the listings alone decide. Several capabilities may name one module, and one
           capability may name several. A capability is not credited with the operations of its
           children or of its parent: each level states its own, and a roll-up follows `children`.
+      link_provenance:
+        type: object
+        additionalProperties: false
+        description: >
+          Evidence for individual links this capability states in `operations` and `realized_in`.
+          Under the name of the list, each key is a target exactly as written in that list, and its
+          value is the shared provenance of that one link: how sure the model is that the target
+          realizes this capability, and on what evidence. An entry describes a link the list states;
+          it neither adds nor redirects one. Evidence for a `realized_in` entry concerns the module as
+          a whole and is not evidence for any single operation attributed through it. A link without
+          an entry states no evidence of its own, and the capability's `evidence` is about the
+          capability, not about its links.
+        properties:
+          operations:
+            $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+            propertyNames:
+              $ref: "../metamodel.schema.yaml#/$defs/operation_ref"
+            description: "Evidence for each operation in `operations`, keyed by its operation reference."
+          realized_in:
+            $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+            propertyNames:
+              $ref: "../metamodel.schema.yaml#/$defs/capability_realization_ref"
+            description: "Evidence for each domain or bounded context in `realized_in`, keyed by its reference."
       rules:
         type: array
         items:
@@ -175,6 +198,15 @@ $defs:
       discovery_stage:
         $ref: "../metamodel.schema.yaml#/$defs/discovery_stage"
         description: "Epistemic maturity of this capability."
+      basis:
+        $ref: "../metamodel.schema.yaml#/$defs/assertion_basis"
+        description: >
+          How this capability assessment was established, as the modeller declares it: for
+          example `inferred` from code or `claimed` in a workshop. Optional and without a
+          default: when absent, the basis is not stated, which differs from an explicit
+          `unknown`. Independent of `certainty` and of each evidence item's `kind` and
+          `certainty`; none of them is derived from another.
+        examples: ["inferred"]
       certainty:
         $ref: "../metamodel.schema.yaml#/$defs/certainty"
         description: "Confidence level of this capability assessment."

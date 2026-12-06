@@ -396,6 +396,11 @@ $defs:
         items:
           $ref: "metamodel.schema.yaml#/$defs/model_traits_item"
         description: "Behavioural archetype(s) of the domain model (Wirfs-Brock role stereotypes)."
+      provenance:
+        $ref: "metamodel.schema.yaml#/$defs/provenance"
+        description: >
+          How this domain's boundary and classification were established, how sure the model is
+          of them and on what evidence. Optional.
       owner:
         $ref: "metamodel.schema.yaml#/$defs/owned_by"
         description: "The accountable unit: a team, department or party by reference, a name for a unit the model does not declare yet, or both."
@@ -439,6 +444,11 @@ $defs:
         items:
           $ref: "metamodel.schema.yaml#/$defs/model_traits_item"
         description: "Behavioural archetype(s) of this subdomain."
+      provenance:
+        $ref: "metamodel.schema.yaml#/$defs/provenance"
+        description: >
+          How this subdomain's boundary and classification were established, how sure the model
+          is of them and on what evidence. Optional.
       owner:
         $ref: "metamodel.schema.yaml#/$defs/owned_by"
         description: "The accountable unit when it differs from the domain's: a team, department or party by reference, a name for a unit the model does not declare yet, or both."

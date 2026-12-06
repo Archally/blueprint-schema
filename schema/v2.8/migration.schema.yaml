@@ -122,9 +122,14 @@ properties:
           - { goals: [GL002] }
       owned_by:
         $ref: "metamodel.schema.yaml#/$defs/owned_by"
-        description: "The team that carries out this migration, as one release. Exactly one: a change too large for one team is several migrations joined by `depends_on`. Distinct from `author`, who wrote the record."
+        description: "The one team accountable for this migration: it answers for the change as one release, whichever teams carry it out. The teams that do the work are `executed_by`; absent, this team does it alone. Distinct from `author`, who wrote the record."
         examples:
           - { team: TM001 }
+      executed_by:
+        $ref: "metamodel.schema.yaml#/$defs/migration_executed_by"
+        description: "The teams that carry out this migration, each listed once. Absent, the team in `owned_by` carries it out alone."
+        examples:
+          - [{ team: TM002 }, { team: TM003 }]
       change_stream_ref:
         $ref: "metamodel.schema.yaml#/$defs/change_stream_ref"
         description: "The change stream this migration belongs to. At most one; absent means none. An id that `change_streams` in blueprint.yaml does not declare is a cross-reference error."
@@ -651,10 +656,11 @@ x-gdsm:
   status: draft
   plane: null
   purpose: >
-    One migration of a blueprint model: what it changes, in what order, how it is undone, and who
-    carries it out. The same identity, ownership and grouping fields appear on an entry of the
-    migration register and of the tracked register, so a reader of any of the three finds a
-    migration's team, change stream and reasons for waiting in the same place.
+    One migration of a blueprint model: what it changes, in what order, how it is undone, which team
+    is accountable for it and which teams carry it out. The same identity, ownership and grouping
+    fields appear on an entry of the migration register and of the tracked register, so a reader of
+    any of the three finds a migration's teams, change stream and reasons for waiting in the same
+    place.
   designed_for:
     - { id: T1, name: "A migration map grouped by change stream", mfs_target: 80 }
     - { id: T2, name: "Migration remediation evidence", mfs_target: 80 }
@@ -662,8 +668,10 @@ x-gdsm:
   competency_questions:
     - "Which leverage points does migration M serve, and which end states each link?"
     - "Which migrations carry out leverage point L?"
-    - "Which team carries out migration M, and which change stream does it belong to?"
-    - "Which migrations wait for a migration carried out by another team or in another change stream, and why?"
+    - "Which team is accountable for migration M, and which change stream does it belong to?"
+    - "Which teams execute migration M?"
+    - "Which migrations does team T execute without being accountable for them?"
+    - "Which migrations wait for a migration another team is accountable for, or one in another change stream, and why?"
     - "Which bounded contexts and domains does migration M reach, and is that derived from its changes or stated by hand?"
     - "Into which slice and file does migration M add entity E?"
     - "Which entities does migration M move, and from where to where?"
@@ -697,6 +705,8 @@ x-gdsm:
     - "Recording that a leverage point or finding is done: completion is its own authored status."
     - "Placing migrations in time: dates, durations and sprints belong to a roadmap, and a migration states only what it waits for."
     - "Naming a lead team for a change stream: a stream's teams are the owners of its migrations."
+    - "Splitting a migration by team: one migration has one accountable team and may be executed by several."
+    - "Recording what each executing team does: `executed_by` names the teams only."
   modeling_guidance:
     - lesson: >
         State `placement` on every addition whose id carries no slice prefix: without it the entity has
@@ -724,3 +734,12 @@ x-gdsm:
       category: semantics
       date: "2026-11-27"
       schema_version: "2.8.113"
+    - lesson: >
+        A migration names one accountable team in `owned_by` and, when other teams do the work, every
+        team that carries it out in `executed_by`. Do not split a migration because several teams work
+        on it: split it only when it is more than one change of the model that can be released apart.
+        List the accountable team in `executed_by` only when it also does part of the work; a list
+        that names only the accountable team says what an absent list already says.
+      category: semantics
+      date: "2026-12-02"
+      schema_version: "2.8.121"

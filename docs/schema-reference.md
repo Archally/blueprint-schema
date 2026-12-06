@@ -541,7 +541,8 @@ Cross-layer reference paths for tooling validation:
 | Capability | Operations | `capability.operations` | Optional |
 | Capability | Domains / Bounded contexts | `capability.realized_in` | Optional (v2.8) |
 | Capability | Products it is available in (PDT###), declared in `blueprint.yaml` `products[]`; a capability without the list takes the nearest stating ancestor's | `capability.products` | Optional (v2.8) |
-| Migration | Owning team (TM###), the one team that carries it out | `migration.owned_by.team` | Optional (v2.8) |
+| Migration | Accountable team (TM###), the one team that answers for the migration | `migration.owned_by.team` | Optional (v2.8) |
+| Migration | Executing teams (TM###), each team that carries it out; absent, the accountable team carries it out alone | `migration.executed_by[].team` | Optional (v2.8.121) |
 | Migration | Change stream (CS###), declared in `blueprint.yaml` `change_streams[]` | `migration.change_stream_ref` | Optional (v2.8) |
 | Migration | Bounded contexts and domains it changes, stated where its changes cannot show them | `migration.reach` | Optional (v2.8) |
 | Decision | Motivation | `decision.motivation_refs` | Optional (recommended) |
@@ -822,7 +823,7 @@ it from the name.
   `stated` or `declared-order`, and each process carries where it starts (`_start`) and which
   activity leads to each end state (`_ends`).
 - **entry_operation**: Domain operation where the activity begins; the generator follows the causal chain from here. Optional - an activity without an operation describes manual or human work, and no placeholder operation is needed.
-- **steps[]**: Optional convenience view of operations in activity. Domain causal links are authoritative; validator WARNS if steps contradict.
+- **steps[]**: Optional. The authoritative order and inclusion of operations within the activity (see `design/story.schema.yaml` `#/$defs/process_activity/properties/steps`); causality stays on the operations' `produces` / `reacts_to`, and the validator warns when a step reverses a declared causal edge.
 - **next[]**: Where an activity goes next. Each entry names the following activity in `to` and may
   carry a `condition` saying what takes that branch, in the model's own terms; the condition reaches
   a generated Arazzo step as its criterion. One link between two main-path activities states the
@@ -1602,7 +1603,7 @@ npm run validate -- .blueprint/v2.8
 - Schema validation failures (invalid enum values, wrong types)
 
 #### Warnings (report but load)
-- Process steps that don't match domain causal chain (steps are convenience view, not SoT)
+- Process steps that reverse a declared domain causal edge (steps state order, `produces` / `reacts_to` state causality)
 - Non-conventional produces usage (event producing something, query producing, etc.)
 - Operation with task_type=user-decision but no initiated_by referencing a human actor
 - Orphaned entities (defined but never referenced)

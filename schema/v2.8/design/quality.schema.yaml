@@ -811,6 +811,20 @@ $defs:
       discovery_stage:
         $ref: "../metamodel.schema.yaml#/$defs/discovery_stage"
         description: "Epistemic maturity of this finding. Optional."
+      basis:
+        $ref: "../metamodel.schema.yaml#/$defs/assertion_basis"
+        description: >
+          How this finding was established, as the modeller declares it: for example `measured`
+          by a static-analysis tool or `inferred` from reading the code. Optional and without a
+          default: when absent, the basis is not stated, which differs from an explicit
+          `unknown`. Independent of `certainty` and of each evidence item's `kind` and
+          `certainty`; none of them is derived from another.
+        examples: ["measured"]
+      evidence:
+        $ref: "../metamodel.schema.yaml#/$defs/evidence"
+        description: >
+          Evidence that the defect exists: the analysis, review or measurement that shows it.
+          Justifies `certainty` and `discovery_stage`. Optional.
       version:
         $ref: "../metamodel.schema.yaml#/$defs/entity_version"
         description: "Finding version for lifecycle tracking."

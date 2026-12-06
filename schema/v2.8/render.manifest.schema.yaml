@@ -44,6 +44,13 @@ properties:
       inside it. `.generated` is the conventional value for a manifest in `.artifacts/`, whose name
       states that nothing inside was written by hand. Defaults to `_artifacts` when omitted, which
       suits a manifest at the project root; declare it explicitly anywhere else.
+  records:
+    type: string
+    minLength: 1
+    description: >
+      Directory within the manifest directory for run notes and catalog receipts. A dot puts both
+      families beside this file. Omitted, records go under the effective artifact root's _global
+      directory. Archive mode partitions an explicit records directory by delivery date.
   stamp:
     type: string
     anyOf:
@@ -55,6 +62,14 @@ properties:
       timestamped copies beside them. Its date leads every artifact filename, which is what makes a
       re-rendered delivery replace itself rather than accumulate beside its predecessor. Required -
       there is no clock fallback.
+  locale:
+    type: string
+    enum: [en, pl]
+    description: >
+      Presentation locale requested for this render run. Omit it to keep each renderer's existing
+      English presentation. The `bp render --locale` flag overrides this setting for one run.
+      Only renderers that declare locale support receive the setting. Other renderers continue
+      to use English, and a Polish run lists them in its summary.
   stamp_in_filename:
     type: boolean
     default: true
@@ -138,6 +153,29 @@ properties:
       The string `unspecified` states that the delivery names no licence, and reaches the spec as
       `name` alone. `false` omits `info.license` entirely. Omit the key to keep the generator's
       configured licence.
+  lookSource:
+    type: object
+    additionalProperties: false
+    required: [kind, path]
+    properties:
+      kind:
+        type: string
+        enum: [brandvoice]
+        description: >
+          The kind of source. `brandvoice` names a Brandvoice model directory, whose visual
+          identity supplies the print colours and type.
+      path:
+        type: string
+        pattern: "^(?![A-Za-z][A-Za-z0-9+.-]+:).*\\S"
+        description: >
+          A local filesystem path to the source, absolute or relative to this manifest's directory.
+          A URL is refused.
+    description: >
+      The project's print look for document PDFs, switched on only by this entry: nothing is read
+      when it is omitted. Document PDFs take their heading, rule, accent and table header colours
+      and their text font from the source, on white paper. Diagrams and standalone figure PDFs keep
+      their own palettes. A source that cannot be read, or whose values cannot be used, is reported
+      once and the affected roles keep their defaults.
   defaults:
     type: object
     additionalProperties: false
@@ -290,9 +328,17 @@ $defs:
       themes:
         $ref: "#/$defs/themes"
       formats:
-        type: array
-        items: { type: string }
-        description: "Output formats for this target, overriding the manifest's `defaults.formats`."
+        anyOf:
+          - type: array
+            items: { type: string }
+          - $ref: "#/$defs/target/$defs/formatBranches"
+        description: "Output formats for this target, overriding defaults.formats. A list applies to every invocation. A map selects model formats for whole-model work and slices formats for narrowed work. Use scopes to schedule both passes."
+      scopes:
+        $ref: "#/$defs/target/$defs/scopes"
+        description: >
+          Target delivery scopes. Use [whole], [slices], or [whole, slices]. Slices use the model's
+          declared layout.slices and require a tool and target kind that support slice selection.
+          When omitted, the target keeps the usual CLI selection and placement rules.
       slices:
         type: array
         items: { type: string }
@@ -398,3 +444,1620 @@ $defs:
               - required: [per_slice]
       - not:
           required: [slices, per_slice]
+      # BEGIN GENERATED RENDER TOOL RULES
+      - if:
+          properties:
+            scopes:
+              contains:
+                const: slices
+          required:
+            - scopes
+        then:
+          anyOf:
+            - properties:
+                kind:
+                  const: glob
+                tool:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/slice-scope-tools-glob"
+              required:
+                - kind
+                - tool
+            - properties:
+                kind:
+                  const: model
+                tool:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/slice-scope-tools-model"
+              required:
+                - kind
+                - tool
+            - properties:
+                kind:
+                  const: selector
+                tool:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/slice-scope-tools-selector"
+              required:
+                - kind
+                - tool
+      - if:
+          required:
+            - scopes
+        then:
+          not:
+            anyOf:
+              - required:
+                  - slice
+              - required:
+                  - slices
+              - required:
+                  - per_slice
+      - if:
+          properties:
+            tool:
+              const: adr-register
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/adr-register"
+      - if:
+          properties:
+            tool:
+              const: arch-map
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/arch-map"
+      - if:
+          properties:
+            tool:
+              const: artifact-stamp
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/artifact-stamp"
+      - if:
+          properties:
+            tool:
+              const: brs-dossier
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/brs-dossier"
+      - if:
+          properties:
+            tool:
+              const: business-glossary
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/business-glossary"
+      - if:
+          properties:
+            tool:
+              const: c4-map
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/c4-map"
+      - if:
+          properties:
+            tool:
+              const: capability-map
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/capability-map"
+      - if:
+          properties:
+            tool:
+              const: change-document
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/change-document"
+      - if:
+          properties:
+            tool:
+              const: communication-diagram
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/communication-diagram"
+      - if:
+          properties:
+            tool:
+              const: contract-generator
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/contract-generator"
+      - if:
+          properties:
+            tool:
+              const: contract-pages
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/contract-pages"
+      - if:
+          properties:
+            tool:
+              const: domain-map
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/domain-map"
+      - if:
+          properties:
+            tool:
+              const: event-storming
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/event-storming"
+      - if:
+          properties:
+            tool:
+              const: event-storming-stories
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/event-storming-stories"
+      - if:
+          properties:
+            tool:
+              const: feature-evidence
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/feature-evidence"
+      - if:
+          properties:
+            tool:
+              const: goal-map
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/goal-map"
+      - if:
+          properties:
+            tool:
+              const: governance-ledger
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/governance-ledger"
+      - if:
+          properties:
+            tool:
+              const: infrastructure-map
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/infrastructure-map"
+      - if:
+          properties:
+            tool:
+              const: journey-map
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/journey-map"
+      - if:
+          properties:
+            tool:
+              const: leverage-map
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/leverage-map"
+      - if:
+          properties:
+            tool:
+              const: lifecycle-map
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/lifecycle-map"
+      - if:
+          properties:
+            tool:
+              const: mermaid-svg
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/mermaid-svg"
+      - if:
+          properties:
+            tool:
+              const: migration-tree
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/migration-tree"
+      - if:
+          properties:
+            tool:
+              const: nfr-register
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/nfr-register"
+      - if:
+          properties:
+            tool:
+              const: persona-index
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/persona-index"
+      - if:
+          properties:
+            tool:
+              const: process-bpmn
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/process-bpmn"
+      - if:
+          properties:
+            tool:
+              const: process-catalog
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/process-catalog"
+      - if:
+          properties:
+            tool:
+              const: product-document
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/product-document"
+      - if:
+          properties:
+            tool:
+              const: risk-map
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/risk-map"
+      - if:
+          properties:
+            tool:
+              const: roadmap-description
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/roadmap-description"
+      - if:
+          properties:
+            tool:
+              const: roadmap-gantt
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/roadmap-gantt"
+      - if:
+          properties:
+            tool:
+              const: sequence-states
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/sequence-states"
+      - if:
+          properties:
+            tool:
+              const: service-surface
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/service-surface"
+      - if:
+          properties:
+            tool:
+              const: story-board
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/story-board"
+      - if:
+          properties:
+            tool:
+              const: story-visualizer
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/story-visualizer"
+      - if:
+          properties:
+            tool:
+              const: strategy-grid
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/strategy-grid"
+      - if:
+          properties:
+            tool:
+              const: strs-dossier
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/strs-dossier"
+      - if:
+          properties:
+            tool:
+              const: telemetry-map
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/telemetry-map"
+      - if:
+          properties:
+            tool:
+              const: test-cases-pdf
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/test-cases-pdf"
+      - if:
+          properties:
+            tool:
+              const: topic-impact-map
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/topic-impact-map"
+      - if:
+          properties:
+            tool:
+              const: traceability-matrix
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/traceability-matrix"
+      - if:
+          properties:
+            tool:
+              const: use-case-catalog
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/use-case-catalog"
+      - if:
+          properties:
+            tool:
+              const: value-stream-map
+          required:
+            - tool
+        then:
+          $ref: "#/$defs/target/$defs/value-stream-map"
+    $defs:
+      adr-register:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+          options:
+            type: object
+            description: Rendering choices for adr-register are configured by its `view:` config (adr-register.view.schema.yaml).
+            properties:
+              filmTokens:
+                type: string
+                pattern: ^(?![/\\]|[A-Za-z]:)\s*\S
+                description: the film's tokens file, relative to the manifest; the frame's safe insets and caption band are computed from it
+              frame:
+                type: string
+                pattern: ^[1-9]\d{1,4}x[1-9]\d{1,4}$
+                description: "the frame a film variant lays out for (default: 1920x1080)"
+              record:
+                type: string
+                pattern: ^[A-Za-z0-9_][A-Za-z0-9_.-]*$
+                description: one selected decision as a film card
+              theme:
+                $ref: "#/$defs/themes/items"
+                description: film card palette (default dark)
+              variant:
+                $ref: "#/$defs/target/$defs/vocabularies/$defs/option-adr-register.variant"
+                description: "draw for a film: dark, svg only, the drawing alone fitted into the frame, chrome in metadata"
+            additionalProperties: false
+      arch-map:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-arch-map"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-arch-map"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-arch-map"
+          view_overrides:
+            description: "Move domains to a separate target with tool: domain-map."
+            properties:
+              diagrams:
+                not:
+                  anyOf:
+                    - const: domains
+                    - type: array
+                      contains:
+                        const: domains
+              titles:
+                properties:
+                  domains: false
+          options:
+            type: object
+            description: "Rendering choices for arch-map are configured by its `view:` config (arch-map.view.schema.yaml). Use a separate target with tool: domain-map for domains."
+            properties:
+              filmTokens:
+                type: string
+                pattern: ^(?![/\\]|[A-Za-z]:)\s*\S
+                description: the film's tokens file, relative to the manifest; the frame's safe insets and caption band are computed from it
+              frame:
+                type: string
+                pattern: ^[1-9]\d{1,4}x[1-9]\d{1,4}$
+                description: "the frame a film variant lays out for (default: 1920x1080)"
+              variant:
+                $ref: "#/$defs/target/$defs/vocabularies/$defs/option-adr-register.variant"
+                description: "draw for a film: dark, svg only, the drawing alone fitted into the frame, chrome in metadata"
+            additionalProperties: false
+      artifact-stamp:
+        type: object
+        properties:
+          formats:
+            type: array
+          options:
+            type: object
+            description: Rendering choices for artifact-stamp are configured by the run - it stamps what the run already produced, with the run's own stamp.
+            properties: {}
+            additionalProperties: false
+      brs-dossier:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-brs-dossier"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-brs-dossier"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-brs-dossier"
+          options:
+            type: object
+            description: Rendering choices for brs-dossier are configured by its `view:` config (brs-dossier.view.schema.yaml), which names each section's view-config.
+            properties: {}
+            additionalProperties: false
+      business-glossary:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-business-glossary"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-business-glossary"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-business-glossary"
+          options:
+            type: object
+            description: Rendering choices for business-glossary are configured by this target - draws the declared glossary without a view config.
+            properties: {}
+            additionalProperties: false
+      c4-map:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-c4-map"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-c4-map"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-c4-map"
+          scopes:
+            type: array
+            maxItems: 1
+          options:
+            type: object
+            description: Rendering choices for c4-map are configured by its `view:` config (c4-map.view.schema.yaml).
+            properties: {}
+            additionalProperties: false
+      capability-map:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+          options:
+            type: object
+            description: Rendering choices for capability-map are configured by its `view:` config (capability-map.view.schema.yaml).
+            properties:
+              diagrams:
+                type: string
+                pattern: ^(?![/\\]|[A-Za-z]:)\s*\S
+                description: optional delivered diagram folder for Feature Map
+              drilldownPdf:
+                type: boolean
+                description: print the Feature Map for `drilldownRoot` when PDF is explicitly selected
+              drilldownRoot:
+                type: string
+                pattern: ^\S+$
+                description: Feature Map root capability
+              embedDiagrams:
+                type: boolean
+                description: carry the use-case diagrams found under `diagrams` inside the Feature Map page instead of linking them; BPMN catalogs and process sequences are never embedded
+            additionalProperties: false
+      change-document:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-business-glossary"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-business-glossary"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-business-glossary"
+          options:
+            type: object
+            description: "Rendering choices for change-document are configured by its `view:` config (change-document.view.schema.yaml): migration, source, tracked and explicit base.applied."
+            properties: {}
+            additionalProperties: false
+      communication-diagram:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-communication-diagram"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-communication-diagram"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-communication-diagram"
+          options:
+            type: object
+            description: Rendering choices for communication-diagram are configured by its model CLI flags and the selected process data.
+            properties: {}
+            additionalProperties: false
+      contract-generator:
+        type: object
+        properties:
+          formats:
+            type: array
+          options:
+            type: object
+            description: Rendering choices for contract-generator are configured by the target's `kinds:` and `version:`, and the manifest's `contact:` / `license:`.
+            properties:
+              changelog:
+                type: boolean
+                description: "false leaves the change history out of every document: no Change History, no x-changelog (default: true)"
+              diagramViews:
+                type: string
+                pattern: ^(sequence|flowchart|stories-sequence)(,(sequence|flowchart|stories-sequence))*$
+                description: "the mermaid views this target writes (default: every view)"
+              mermaidSourceStyle:
+                $ref: "#/$defs/target/$defs/vocabularies/$defs/option-contract-generator.mermaidSourceStyle"
+                description: "portable sequence layout (default: neutral; none keeps legacy Mermaid source)"
+              rpc_views:
+                type: array
+                description: project RPC views with exact service and exposed operation ids
+              splitAsyncApiByTransport:
+                type: boolean
+                description: "true splits each service's AsyncAPI side by transport so x-hangfire operations go to <service>.hangfire.asyncapi.yaml (default: false)"
+              theme:
+                $ref: "#/$defs/target/$defs/vocabularies/$defs/option-contract-generator.theme"
+                description: explicit Mermaid source theme for generated diagrams; default keeps host palette
+            additionalProperties: false
+      contract-pages:
+        type: object
+        properties:
+          formats:
+            type: array
+          options:
+            type: object
+            description: "Rendering choices for contract-pages are configured by this target and the view of the contract target it needs: model_states there selects the states drawn."
+            properties:
+              enabled:
+                type: boolean
+                description: false keeps the target declared and renders nothing; the run names it as turned off
+              pageAddress:
+                type: string
+                pattern: ^(?:https:\/\/|\/(?!\/))[^\s{}]*(?:\{title\}[^\s{}]*)+$
+                description: "where a counterpart's page is published: each counterpart link becomes this address with `{title}` replaced by the counterpart page's title (default: a relative link to the page file)"
+              pageTitles:
+                type: string
+                pattern: ^(?![/\\]|[A-Za-z]:)\s*\S
+                description: a JSON object, relative to the manifest, from a counterpart page's file name to the title it is published under; `{title}` takes the mapped title, else the page's own title
+            additionalProperties: false
+      domain-map:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-domain-map"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-domain-map"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-domain-map"
+          options:
+            type: object
+            description: Rendering choices for domain-map are configured by this target and its optional domain-map.view.schema.json view.
+            properties:
+              pngScale:
+                type: number
+                minimum: 1
+                maximum: 4
+                description: PNG device pixel ratio from 1 to 4
+            additionalProperties: false
+      event-storming:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-event-storming"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-event-storming"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-event-storming"
+          options:
+            type: object
+            description: Rendering choices for event-storming are configured by its `view:` config (event-storming.view.schema.yaml).
+            properties:
+              filmTokens:
+                type: string
+                pattern: ^(?![/\\]|[A-Za-z]:)\s*\S
+                description: the film's tokens file, relative to the manifest; the frame's safe insets and caption band are computed from it
+              frame:
+                type: string
+                pattern: ^[1-9]\d{1,4}x[1-9]\d{1,4}$
+                description: "the frame a film variant lays out for (default: 1920x1080)"
+              variant:
+                $ref: "#/$defs/target/$defs/vocabularies/$defs/option-adr-register.variant"
+                description: "draw for a film: dark, svg only, the drawing alone fitted into the frame, chrome in metadata"
+            additionalProperties: false
+      event-storming-stories:
+        type: object
+        properties:
+          formats:
+            type: array
+          options:
+            type: object
+            description: Rendering choices for event-storming-stories are configured by its `view:` config (event-storming.view.schema.yaml); the story selection is `stories:`, every story in scope when absent.
+            properties:
+              filmTokens:
+                type: string
+                pattern: ^(?![/\\]|[A-Za-z]:)\s*\S
+                description: the film's tokens file, relative to the manifest; the frame's safe insets and caption band are computed from it
+              frame:
+                type: string
+                pattern: ^[1-9]\d{1,4}x[1-9]\d{1,4}$
+                description: "the frame a film variant lays out for (default: 1920x1080)"
+              variant:
+                $ref: "#/$defs/target/$defs/vocabularies/$defs/option-adr-register.variant"
+                description: "draw for a film: dark, svg only, the drawing alone fitted into the frame, chrome in metadata"
+            additionalProperties: false
+      feature-evidence:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+          options:
+            type: object
+            description: Rendering choices for feature-evidence are configured by its `view:` config (feature-evidence.view.schema.yaml).
+            properties: {}
+            additionalProperties: false
+      goal-map:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+          options:
+            type: object
+            description: Rendering choices for goal-map are configured by its `view:` config (goal-map.view.schema.yaml).
+            properties:
+              filmTokens:
+                type: string
+                pattern: ^(?![/\\]|[A-Za-z]:)\s*\S
+                description: the film's tokens file, relative to the manifest; the frame's safe insets and caption band are computed from it
+              frame:
+                type: string
+                pattern: ^[1-9]\d{1,4}x[1-9]\d{1,4}$
+                description: "the frame a film variant lays out for (default: 1920x1080)"
+              variant:
+                $ref: "#/$defs/target/$defs/vocabularies/$defs/option-adr-register.variant"
+                description: "draw for a film: dark, svg only, the drawing alone fitted into the frame, chrome in metadata"
+            additionalProperties: false
+      governance-ledger:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-governance-ledger"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-governance-ledger"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-governance-ledger"
+          options:
+            type: object
+            description: Rendering choices for governance-ledger are configured by its `view:` config (governance-ledger.view.schema.yaml).
+            properties: {}
+            additionalProperties: false
+      infrastructure-map:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-infrastructure-map"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-infrastructure-map"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-infrastructure-map"
+          options:
+            type: object
+            description: Rendering choices for infrastructure-map are configured by its `view:` config (infrastructure-map.view.schema.yaml).
+            properties: {}
+            additionalProperties: false
+      journey-map:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+          options:
+            type: object
+            description: Rendering choices for journey-map are configured by its `view:` config (journey-map.view.schema.yaml).
+            properties: {}
+            additionalProperties: false
+      leverage-map:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-leverage-map"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-leverage-map"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-leverage-map"
+          options:
+            type: object
+            description: Rendering choices for leverage-map are configured by its `view:` config.
+            properties: {}
+            additionalProperties: false
+      lifecycle-map:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-communication-diagram"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-communication-diagram"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-communication-diagram"
+          options:
+            type: object
+            description: Rendering choices for lifecycle-map are configured by this target - draws declared lifecycles without a view config.
+            properties:
+              view:
+                $ref: "#/$defs/target/$defs/vocabularies/$defs/option-lifecycle-map.view"
+                description: "diagram view: lifecycle (default evidence map) or uml (compact UML state machine for every concept with declared states)"
+            additionalProperties: false
+      mermaid-svg:
+        type: object
+        properties:
+          formats:
+            type: array
+          options:
+            type: object
+            description: Rendering choices for mermaid-svg are configured by this target - mermaid-svg takes no view-config; it walks the artifact tree.
+            properties:
+              background:
+                type: string
+                pattern: ^(transparent|#[0-9a-fA-F]{3,8})$
+                description: "painted into the file, since mermaid emits none (default: #ffffff)"
+              filmTokens:
+                type: string
+                pattern: ^(?![/\\]|[A-Za-z]:)\s*\S
+                description: the film's tokens file, relative to the manifest; the frame's safe insets and caption band are computed from it
+              frame:
+                type: string
+                pattern: ^[1-9]\d{1,4}x[1-9]\d{1,4}$
+                description: "the frame a film variant lays out for (default: 1920x1080)"
+              theme:
+                $ref: "#/$defs/target/$defs/vocabularies/$defs/option-mermaid-svg.theme"
+                description: "mermaid theme for every SVG this target renders (default: neutral)"
+              variant:
+                $ref: "#/$defs/target/$defs/vocabularies/$defs/option-adr-register.variant"
+                description: "draw for a film: dark, svg only, the drawing alone fitted into the frame, chrome in metadata"
+            additionalProperties: false
+      migration-tree:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-migration-tree"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-migration-tree"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-migration-tree"
+          options:
+            type: object
+            description: "Rendering choices for migration-tree are configured by its `view:` config: model_dir and title."
+            properties: {}
+            additionalProperties: false
+      nfr-register:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+          options:
+            type: object
+            description: Rendering choices for nfr-register are configured by its `view:` config (nfr-register.view.schema.yaml).
+            properties:
+              filmTokens:
+                type: string
+                pattern: ^(?![/\\]|[A-Za-z]:)\s*\S
+                description: the film's tokens file, relative to the manifest; the frame's safe insets and caption band are computed from it
+              frame:
+                type: string
+                pattern: ^[1-9]\d{1,4}x[1-9]\d{1,4}$
+                description: "the frame a film variant lays out for (default: 1920x1080)"
+              variant:
+                $ref: "#/$defs/target/$defs/vocabularies/$defs/option-adr-register.variant"
+                description: "draw for a film: dark, svg only, the drawing alone fitted into the frame, chrome in metadata"
+            additionalProperties: false
+      persona-index:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+          options:
+            type: object
+            description: Rendering choices for persona-index are configured by its `view:` config (persona-index.view.schema.yaml).
+            properties: {}
+            additionalProperties: false
+      process-bpmn:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-process-bpmn"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-process-bpmn"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-process-bpmn"
+          options:
+            type: object
+            description: Rendering choices for process-bpmn are configured by this target and its optional `view:` config (process-bpmn.view.schema.yaml), whose `subtitle` every page prints under its header; it draws every process in scope, and `formats:` chooses the pictures.
+            properties:
+              catalogPngOnly:
+                type: boolean
+                description: "deliver catalog HTML and PNGs only; requires formats: [png, html]"
+              deliveryProfile:
+                $ref: "#/$defs/target/$defs/vocabularies/$defs/option-process-bpmn.deliveryProfile"
+                description: "normal delivery shape: one interactive catalog per slice or the historical per-process set"
+              filmTokens:
+                type: string
+                pattern: ^(?![/\\]|[A-Za-z]:)\s*\S
+                description: the film's tokens file, relative to the manifest; the frame's safe insets and caption band are computed from it
+              frame:
+                type: string
+                pattern: ^[1-9]\d{1,4}x[1-9]\d{1,4}$
+                description: "the frame a film variant lays out for (default: 1920x1080)"
+              interactiveTheme:
+                $ref: "#/$defs/target/$defs/vocabularies/$defs/option-process-bpmn.interactiveTheme"
+                description: "the theme the interactive pages open in when their address names none (default: system, the reader's own; blueprint is the film palette)"
+              variant:
+                $ref: "#/$defs/target/$defs/vocabularies/$defs/option-adr-register.variant"
+                description: "draw for a film: dark, svg only, the drawing alone fitted into the frame, chrome in metadata"
+            additionalProperties: false
+      process-catalog:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-process-catalog"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-process-catalog"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-process-catalog"
+          options:
+            type: object
+            description: Rendering choices for process-catalog are configured by its `view:` config (process-catalog.view.schema.yaml).
+            properties: {}
+            additionalProperties: false
+      product-document:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-business-glossary"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-business-glossary"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-business-glossary"
+          options:
+            type: object
+            description: Rendering choices for product-document are configured by its `view:` config (product-document.view.schema.yaml).
+            properties: {}
+            additionalProperties: false
+      risk-map:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-process-catalog"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-process-catalog"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-process-catalog"
+          options:
+            type: object
+            description: Rendering choices for risk-map are configured by its `view:` config (risk-map.view.schema.yaml).
+            properties: {}
+            additionalProperties: false
+      roadmap-description:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-roadmap-description"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-roadmap-description"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-roadmap-description"
+          options:
+            type: object
+            description: Rendering choices for roadmap-description are configured by its `view:` config (roadmap-description.view.schema.yaml).
+            properties: {}
+            additionalProperties: false
+      roadmap-gantt:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-roadmap-gantt"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-roadmap-gantt"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-roadmap-gantt"
+          options:
+            type: object
+            description: Rendering choices for roadmap-gantt are configured by its `view:` config (roadmap.gantt.view.schema.yaml).
+            properties: {}
+            additionalProperties: false
+      sequence-states:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-sequence-states"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-sequence-states"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-sequence-states"
+          options:
+            type: object
+            description: "Rendering choices for sequence-states are configured by its optional view config: model_states selects static sequence states; HTML always carries all states."
+            properties: {}
+            additionalProperties: false
+      service-surface:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-service-surface"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-service-surface"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-service-surface"
+          options:
+            type: object
+            description: Rendering choices for service-surface are configured by its `view:` config (service-surface.view.schema.yaml).
+            properties:
+              filmTokens:
+                type: string
+                pattern: ^(?![/\\]|[A-Za-z]:)\s*\S
+                description: the film's tokens file, relative to the manifest; the frame's safe insets and caption band are computed from it
+              frame:
+                type: string
+                pattern: ^[1-9]\d{1,4}x[1-9]\d{1,4}$
+                description: "the frame a film variant lays out for (default: 1920x1080)"
+              variant:
+                $ref: "#/$defs/target/$defs/vocabularies/$defs/option-adr-register.variant"
+                description: "draw for a film: dark, svg only, the drawing alone fitted into the frame, chrome in metadata"
+            additionalProperties: false
+      story-board:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+          options:
+            type: object
+            description: Rendering choices for story-board are configured by its `view:` config (story-board.view.schema.yaml).
+            properties: {}
+            additionalProperties: false
+      story-visualizer:
+        type: object
+        properties:
+          formats:
+            type: array
+          options:
+            type: object
+            description: Rendering choices for story-visualizer are configured by this target - story-visualizer takes no view-config; its selection is `stories:`.
+            properties:
+              allowPartial:
+                type: boolean
+                description: emit annotated partial output instead of failing on a missing ref
+            additionalProperties: false
+      strategy-grid:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-infrastructure-map"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-infrastructure-map"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-infrastructure-map"
+          options:
+            type: object
+            description: Rendering choices for strategy-grid are configured by its `view:` config (strategy-grid.view.schema.yaml).
+            properties:
+              filmTokens:
+                type: string
+                pattern: ^(?![/\\]|[A-Za-z]:)\s*\S
+                description: the film's tokens file, relative to the manifest; the frame's safe insets and caption band are computed from it
+              frame:
+                type: string
+                pattern: ^[1-9]\d{1,4}x[1-9]\d{1,4}$
+                description: "the frame a film variant lays out for (default: 1920x1080)"
+              variant:
+                $ref: "#/$defs/target/$defs/vocabularies/$defs/option-adr-register.variant"
+                description: "draw for a film: dark, svg only, the drawing alone fitted into the frame, chrome in metadata"
+            additionalProperties: false
+      strs-dossier:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-brs-dossier"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-brs-dossier"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-brs-dossier"
+          options:
+            type: object
+            description: Rendering choices for strs-dossier are configured by its `view:` config (strs-dossier.view.schema.yaml), which names each section's view-config.
+            properties: {}
+            additionalProperties: false
+      telemetry-map:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-telemetry-map"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-telemetry-map"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-telemetry-map"
+          options:
+            type: object
+            description: Rendering choices for telemetry-map are configured by this target - draws one environment of the declared telemetry without a view config.
+            properties:
+              environment:
+                type: string
+                pattern: ^\S+$
+                description: the environment whose declared telemetry routes the map draws
+            additionalProperties: false
+      test-cases-pdf:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-test-cases-pdf"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-test-cases-pdf"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-test-cases-pdf"
+          options:
+            type: object
+            description: Rendering choices for test-cases-pdf are configured by its own batch manifest (`manifest:`), which owns its clusters and their selectors.
+            properties:
+              coverage:
+                type: boolean
+                description: "false omits coverage and automation measures from the full PDF and selects full when pdf is omitted (default: true)"
+              groupBy:
+                $ref: "#/$defs/target/$defs/vocabularies/$defs/option-test-cases-pdf.groupBy"
+                description: "how each report groups its test cases (default: no grouping)"
+              pdf:
+                $ref: "#/$defs/target/$defs/vocabularies/$defs/option-test-cases-pdf.pdf"
+                description: "what a pdf prints: the summary page or the whole report (default: summary)"
+              printDetails:
+                type: boolean
+                description: "a browser print of the html starts with every card's details (default: false)"
+            additionalProperties: false
+      topic-impact-map:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-business-glossary"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-business-glossary"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-business-glossary"
+          options:
+            type: object
+            description: Rendering choices for topic-impact-map are configured by its `view:` config (topic-impact-map.view.schema.yaml).
+            properties: {}
+            additionalProperties: false
+      traceability-matrix:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+          options:
+            type: object
+            description: Rendering choices for traceability-matrix are configured by its `view:` config (traceability-matrix.view.schema.yaml).
+            properties: {}
+            additionalProperties: false
+      use-case-catalog:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+          options:
+            type: object
+            description: Rendering choices for use-case-catalog are configured by its `view:` config (use-case-catalog.view.schema.yaml).
+            properties: {}
+            additionalProperties: false
+      value-stream-map:
+        type: object
+        properties:
+          formats:
+            items:
+              $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+            properties:
+              model:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+              slices:
+                items:
+                  $ref: "#/$defs/target/$defs/vocabularies/$defs/formats-adr-register"
+          options:
+            type: object
+            description: Rendering choices for value-stream-map are configured by its `view:` config (value-stream-map.view.schema.yaml).
+            properties: {}
+            additionalProperties: false
+      scopes:
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items:
+          $ref: "#/$defs/target/$defs/vocabularies/$defs/target-scopes"
+      formatBranches:
+        type: object
+        required:
+          - model
+          - slices
+        additionalProperties: false
+        properties:
+          model:
+            type: array
+            minItems: 1
+            items:
+              type: string
+          slices:
+            type: array
+            minItems: 1
+            items:
+              type: string
+      vocabularies:
+        $defs:
+          slice-scope-tools-glob:
+            type: string
+            enum:
+              - adr-register
+              - arch-map
+              - brs-dossier
+              - c4-map
+              - capability-map
+              - domain-map
+              - feature-evidence
+              - goal-map
+              - governance-ledger
+              - infrastructure-map
+              - journey-map
+              - nfr-register
+              - persona-index
+              - process-catalog
+              - product-document
+              - risk-map
+              - service-surface
+              - story-board
+              - strategy-grid
+              - strs-dossier
+              - traceability-matrix
+              - use-case-catalog
+              - value-stream-map
+          slice-scope-tools-model:
+            type: string
+            enum:
+              - business-glossary
+              - event-storming
+          slice-scope-tools-selector:
+            type: string
+            enum:
+              - test-cases-pdf
+          option-adr-register.variant:
+            type: string
+            enum:
+              - film
+          formats-adr-register:
+            type: string
+            enum:
+              - svg
+              - html
+              - report
+              - pdf
+              - all
+          formats-arch-map:
+            type: string
+            enum:
+              - svg
+              - png
+              - html
+              - report
+              - pdf
+              - json
+              - all
+          formats-brs-dossier:
+            type: string
+            enum:
+              - report
+              - pdf
+              - all
+          formats-business-glossary:
+            type: string
+            enum:
+              - html
+              - pdf
+              - all
+          formats-c4-map:
+            type: string
+            enum:
+              - svg
+              - png
+              - html
+              - report
+              - pdf
+              - mermaid
+              - all
+          formats-communication-diagram:
+            type: string
+            enum:
+              - svg
+              - html
+              - pdf
+              - all
+          option-contract-generator.mermaidSourceStyle:
+            type: string
+            enum:
+              - neutral
+              - none
+          option-contract-generator.theme:
+            type: string
+            enum:
+              - default
+              - dark
+              - forest
+              - neutral
+          formats-domain-map:
+            type: string
+            enum:
+              - html
+              - svg
+              - png
+              - pdf
+              - all
+          formats-event-storming:
+            type: string
+            enum:
+              - svg
+              - report
+              - pdf
+              - interactive
+              - all
+          formats-governance-ledger:
+            type: string
+            enum:
+              - html
+              - report
+              - pdf
+              - confluence
+              - xlsx
+              - all
+          formats-infrastructure-map:
+            type: string
+            enum:
+              - svg
+              - png
+              - html
+              - report
+              - pdf
+              - all
+          formats-leverage-map:
+            type: string
+            enum:
+              - svg
+              - mermaid
+              - roadmap
+              - timeline
+              - html
+              - report
+              - pdf
+              - all
+          option-lifecycle-map.view:
+            type: string
+            enum:
+              - lifecycle
+              - uml
+          option-mermaid-svg.theme:
+            type: string
+            enum:
+              - default
+              - base
+              - dark
+              - forest
+              - neutral
+          formats-migration-tree:
+            type: string
+            enum:
+              - svg
+              - html
+              - pdf
+              - confluence
+              - all
+          option-process-bpmn.deliveryProfile:
+            type: string
+            enum:
+              - catalog
+              - legacy
+          option-process-bpmn.interactiveTheme:
+            type: string
+            enum:
+              - system
+              - light
+              - dark
+              - blueprint
+          formats-process-bpmn:
+            type: string
+            enum:
+              - bpmn
+              - svg
+              - png
+              - pdf
+              - html
+              - all
+          formats-process-catalog:
+            type: string
+            enum:
+              - html
+              - report
+              - pdf
+              - all
+          formats-roadmap-description:
+            type: string
+            enum:
+              - report
+              - md
+              - pdf
+              - all
+          formats-roadmap-gantt:
+            type: string
+            enum:
+              - svg
+              - png
+              - diagram-pdf
+              - html
+              - pdf
+              - all
+          formats-sequence-states:
+            type: string
+            enum:
+              - html
+              - svg
+              - png
+              - pdf
+              - mmd
+              - all
+          formats-service-surface:
+            type: string
+            enum:
+              - svg
+              - png
+              - html
+              - report
+              - pdf
+              - scene
+              - all
+          formats-telemetry-map:
+            type: string
+            enum:
+              - svg
+              - html
+              - all
+          option-test-cases-pdf.groupBy:
+            type: string
+            enum:
+              - slice
+              - subdomain
+              - story
+          option-test-cases-pdf.pdf:
+            type: string
+            enum:
+              - summary
+              - full
+          formats-test-cases-pdf:
+            type: string
+            enum:
+              - pdf
+              - html
+          target-scopes:
+            type: string
+            enum:
+              - whole
+              - slices
+  # END GENERATED RENDER TOOL RULES

@@ -377,6 +377,30 @@ $defs:
                 items:
                   $ref: "../metamodel.schema.yaml#/$defs/ui_nav_ref"
                 description: "Navigation flows directly affected."
+              link_provenance:
+                type: object
+                additionalProperties: false
+                description: >
+                  Evidence for individual UI elements this decision directly affects. Under the name of a list
+                  in `ui`, each key is a target exactly as written in that list, and its value is the shared
+                  provenance of that one link: how sure the model is that the decision affects that element,
+                  and on what evidence. A link without an entry states no evidence of its own.
+                properties:
+                  screens:
+                    $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+                    propertyNames:
+                      $ref: "../metamodel.schema.yaml#/$defs/screen_ref"
+                    description: "Evidence for each entry in `screens`, keyed by its reference as written there."
+                  actions:
+                    $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+                    propertyNames:
+                      $ref: "../metamodel.schema.yaml#/$defs/ui_action_ref"
+                    description: "Evidence for each entry in `actions`, keyed by its reference as written there."
+                  navigation:
+                    $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+                    propertyNames:
+                      $ref: "../metamodel.schema.yaml#/$defs/ui_nav_ref"
+                    description: "Evidence for each entry in `navigation`, keyed by its reference as written there."
           infrastructure:
             type: array
             items:
@@ -392,6 +416,73 @@ $defs:
             description: >
               Deployment environments (ENV###) directly affected - e.g. a decision that adds a
               DR environment or changes a binding for staging. Additive (v2.7.7).
+          link_provenance:
+            type: object
+            additionalProperties: false
+            description: >
+              Evidence for individual links this decision states in its direct impact lists. Under the
+              name of a list, each key is a target exactly as written in that list, and its value is the
+              shared provenance of that one link: how sure the model is that the decision directly affects
+              that target, and on what evidence. An entry describes a link the list states; it neither
+              adds nor redirects one, and one entry covers every occurrence of its target in the list. A
+              link without an entry states no evidence of its own. The lists in `ui` carry their own map
+              there, and `transitive_hints` take none.
+            properties:
+              concepts:
+                $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+                propertyNames:
+                  $ref: "../metamodel.schema.yaml#/$defs/concept_ref"
+                description: "Evidence for each entry in `concepts`, keyed by its reference as written there."
+              rules:
+                $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+                propertyNames:
+                  $ref: "../metamodel.schema.yaml#/$defs/rule_ref"
+                description: "Evidence for each entry in `rules`, keyed by its reference as written there."
+              operations:
+                $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+                propertyNames:
+                  $ref: "../metamodel.schema.yaml#/$defs/operation_ref"
+                description: "Evidence for each entry in `operations`, keyed by its reference as written there."
+              tests:
+                $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+                propertyNames:
+                  $ref: "../metamodel.schema.yaml#/$defs/test_ref"
+                description: "Evidence for each entry in `tests`, keyed by its reference as written there."
+              models:
+                $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+                propertyNames:
+                  $ref: "../metamodel.schema.yaml#/$defs/model_ref"
+                description: "Evidence for each entry in `models`, keyed by its reference as written there."
+              processes:
+                $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+                propertyNames:
+                  $ref: "../metamodel.schema.yaml#/$defs/process_ref"
+                description: "Evidence for each entry in `processes`, keyed by its reference as written there."
+              bounded_contexts:
+                $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+                propertyNames:
+                  $ref: "../metamodel.schema.yaml#/$defs/bounded_context_ref"
+                description: "Evidence for each entry in `bounded_contexts`, keyed by its reference as written there."
+              services:
+                $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+                propertyNames:
+                  $ref: "../metamodel.schema.yaml#/$defs/service_ref"
+                description: "Evidence for each entry in `services`, keyed by its reference as written there."
+              packages:
+                $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+                propertyNames:
+                  $ref: "../metamodel.schema.yaml#/$defs/package_ref"
+                description: "Evidence for each entry in `packages`, keyed by its reference as written there."
+              infrastructure:
+                $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+                propertyNames:
+                  $ref: "../metamodel.schema.yaml#/$defs/infra_resource_ref"
+                description: "Evidence for each entry in `infrastructure`, keyed by its reference as written there."
+              environments:
+                $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+                propertyNames:
+                  $ref: "../metamodel.schema.yaml#/$defs/environment_ref"
+                description: "Evidence for each entry in `environments`, keyed by its reference as written there."
       transitive_hints:
         type: array
         items:
@@ -560,6 +651,11 @@ $defs:
         description: "Entity-level ownership override."
       properties:
         $ref: "../metamodel.schema.yaml#/$defs/entity_properties"
+      provenance:
+        $ref: "../metamodel.schema.yaml#/$defs/provenance"
+        description: >
+          How the model knows this policy holds, how sure it is and on what evidence, such as a
+          policy document, a stakeholder statement or behaviour read from code. Optional.
       tags:
         $ref: "../metamodel.schema.yaml#/$defs/tags"
       code_refs:

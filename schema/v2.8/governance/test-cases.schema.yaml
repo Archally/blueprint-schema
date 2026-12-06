@@ -308,6 +308,30 @@ $defs:
             items:
               $ref: "../metamodel.schema.yaml#/$defs/ui_nav_ref"
             description: "Navigations this test validates."
+          link_provenance:
+            type: object
+            additionalProperties: false
+            description: >
+              Evidence for individual UI elements this test validates. Under the name of a list in `ui`,
+              each key is a target exactly as written in that list, and its value is the shared provenance
+              of that one link: how sure the model is that this test validates that element, and on what
+              evidence. A link without an entry states no evidence of its own.
+            properties:
+              screens:
+                $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+                propertyNames:
+                  $ref: "../metamodel.schema.yaml#/$defs/screen_ref"
+                description: "Evidence for each entry in `screens`, keyed by its reference as written there."
+              actions:
+                $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+                propertyNames:
+                  $ref: "../metamodel.schema.yaml#/$defs/ui_action_ref"
+                description: "Evidence for each entry in `actions`, keyed by its reference as written there."
+              navigation:
+                $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+                propertyNames:
+                  $ref: "../metamodel.schema.yaml#/$defs/ui_nav_ref"
+                description: "Evidence for each entry in `navigation`, keyed by its reference as written there."
       questions:
         type: array
         items:
@@ -330,6 +354,69 @@ $defs:
           Infrastructure resources (IR###) this test validates placement or behaviour of - e.g.
           a test asserting a service is `hosted_on` the intended tier, or that a DR failover
           target exists. Additive/optional (v2.7.7); parallels the metamodel `validates_links` shape.
+      link_provenance:
+        type: object
+        additionalProperties: false
+        description: >
+          Evidence for individual links this test states in its lists. Under the name of a list, each
+          key is a target exactly as written in that list, and its value is the shared provenance of
+          that one link: how sure the model is that this test validates that target, and on what
+          evidence. An entry describes a link the list states; it neither adds nor redirects one, and
+          one entry covers every occurrence of its target in the list. A link without an entry states
+          no evidence of its own, and the test case's `provenance` is about the test, not about its
+          links. The lists in `ui` carry their own map there.
+        properties:
+          rules:
+            $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+            propertyNames:
+              $ref: "../metamodel.schema.yaml#/$defs/rule_ref"
+            description: "Evidence for each entry in `rules`, keyed by its reference as written there."
+          transitions:
+            $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+            propertyNames:
+              $ref: "../metamodel.schema.yaml#/$defs/transition_ref"
+            description: "Evidence for each entry in `transitions`, keyed by its reference as written there."
+          operations:
+            $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+            propertyNames:
+              $ref: "../metamodel.schema.yaml#/$defs/operation_ref"
+            description: "Evidence for each entry in `operations`, keyed by its reference as written there."
+          concepts:
+            $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+            propertyNames:
+              $ref: "../metamodel.schema.yaml#/$defs/concept_ref"
+            description: "Evidence for each entry in `concepts`, keyed by its reference as written there."
+          models:
+            $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+            propertyNames:
+              $ref: "../metamodel.schema.yaml#/$defs/model_ref"
+            description: "Evidence for each entry in `models`, keyed by its reference as written there."
+          processes:
+            $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+            propertyNames:
+              $ref: "../metamodel.schema.yaml#/$defs/process_ref"
+            description: "Evidence for each entry in `processes`, keyed by its reference as written there."
+          use_cases:
+            $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+            propertyNames:
+              $ref: "../metamodel.schema.yaml#/$defs/use_case_ref"
+            description: "Evidence for each entry in `use_cases`, keyed by its reference as written there."
+          questions:
+            $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+            propertyNames:
+              $ref: "../metamodel.schema.yaml#/$defs/question_ref"
+            description: "Evidence for each entry in `questions`, keyed by its reference as written there."
+          ownership:
+            $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+            propertyNames:
+              type: string
+              pattern: "^([a-z][a-z0-9-]*\\.)?(PRT|DPT|TM)\\d{3}$"
+            description: "Evidence for each entry in `ownership`, keyed by its reference as written there."
+          infrastructure:
+            $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+            propertyNames:
+              $ref: "../metamodel.schema.yaml#/$defs/infra_resource_ref"
+            description: "Evidence for each entry in `infrastructure`, keyed by its reference as written there."
 
   test_setup:
     type: object

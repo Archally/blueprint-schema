@@ -441,6 +441,11 @@ $defs:
       description:
         type: string
         description: "Human-readable description of this persona."
+      provenance:
+        $ref: "../metamodel.schema.yaml#/$defs/provenance"
+        description: >
+          How this description of the people behind a role was established, how sure the model
+          is of it and on what evidence, such as interviews, a survey or usage data. Optional.
       tags:
         $ref: "../metamodel.schema.yaml#/$defs/tags"
 

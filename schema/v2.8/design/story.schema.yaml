@@ -53,7 +53,7 @@ properties:
       $ref: "#/$defs/user_story"
   use_cases:
     type: array
-    description: "Use cases - scenario-level requirements stating intended behaviour. Supports functional and journey modes, and needs no domain model to exist."
+    description: "Use cases - the paths one primary actor follows to reach a goal, in existing or intended behaviour. Supports functional and journey modes, and needs no domain model to exist."
     items:
       $ref: "#/$defs/use_case"
 
@@ -62,13 +62,14 @@ $defs:
   process:
     type: object
     description: >
-      A business process: a named narrative of who does what, in which order. A process DESCRIBES
-      something that exists, and `describes` says what. A process that describes the modelled
+      A business process: a named narrative of who does what, in which order, coordinated through
+      lanes, starts and ends, gateways and subprocess calls. `describes` says what it describes,
+      and `implementation` whether that is practised yet. A process that describes the modelled
       system names, on each activity, the operation the domain already declares. A process that
       describes an organization states how its people work: lanes for its teams, what each
       activity takes and produces, the tools it uses and where the work is handed over; its
-      activities need no operation. For behaviour someone intends but the model does not yet
-      contain, use `use_case`.
+      activities need no operation. The path one primary actor follows through it to reach a goal
+      is a `use_case`, which names the processes it is a path of.
     additionalProperties: false
     required:
       - id
@@ -235,8 +236,8 @@ $defs:
         description: >
           Whether the process is practised yet: for a process that describes the system, whether
           the system runs it; for one that describes an organization, whether the organization
-          works this way. Absent means unclear. Not on user_story or use_case, which state intent
-          and carry their own delivery state.
+          works this way. Absent means unclear. A use case states the same for its path; a user
+          story states intent and carries its own delivery state.
 
   process_trigger_type:
     type: string
@@ -418,6 +419,30 @@ $defs:
           it runs. Use it to join processes that together describe one flow, rather than repeating
           the called process's activities here. The call is a property of the activity, beside its
           step sequence rather than inside it.
+      capabilities:
+        type: array
+        uniqueItems: true
+        items:
+          $ref: "../metamodel.schema.yaml#/$defs/capability_ref"
+        description: >
+          The capabilities this activity uses, stated whether or not the activity names an
+          operation, so manual work can state them too. The capabilities a route through the
+          process uses are the union of those its visited activities state, in route order. Where
+          an activity states none, the capabilities that realize its operations are reported in
+          their place and marked derived. Absent states nothing.
+      use_cases:
+        type: array
+        uniqueItems: true
+        items:
+          $ref: "../metamodel.schema.yaml#/$defs/use_case_ref"
+        description: >
+          The use cases whose path runs through this activity: where in the process each one
+          occurs. A use case named here is a path of the process that contains this activity, so
+          it names that process in its `processes`, even when this activity calls a subprocess;
+          a semantic check reports a use case named here whose `processes` does not name it.
+          Placing a use case on some activities of a process and not on others is valid, and a use
+          case may name a process without being placed on any of its activities. Absent states
+          nothing.
       path_type:
         type: string
         enum: [happy, error, compensation]
@@ -697,6 +722,21 @@ $defs:
           Domain operations this story exercises, each listed once. The list is a set: its order
           means nothing, and a story states no order of work. The order of steps belongs to a use
           case's main scenario or to a process.
+      link_provenance:
+        type: object
+        additionalProperties: false
+        description: >
+          Evidence for individual operations this story lists in `operations`. Under `operations`,
+          each key is an operation reference exactly as written in that list, and its value is the
+          shared provenance of that one link: how sure the model is that the story exercises that
+          operation, and on what evidence. An entry describes a link the list states; it neither adds
+          nor redirects one. A link without an entry states no evidence of its own.
+        properties:
+          operations:
+            $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+            propertyNames:
+              $ref: "../metamodel.schema.yaml#/$defs/operation_ref"
+            description: "Evidence for each operation in `operations`, keyed by its operation reference."
       test_cases:
         type: array
         items:
@@ -710,6 +750,12 @@ $defs:
         $ref: "../metamodel.schema.yaml#/$defs/entity_properties"
       tracker_ref:
         $ref: "../metamodel.schema.yaml#/$defs/tracker_ref"
+      provenance:
+        $ref: "../metamodel.schema.yaml#/$defs/provenance"
+        description: >
+          How the need this story states was established, how sure the model is of it and on
+          what evidence, such as a stakeholder request, a support ticket or behaviour read from
+          code. Optional. Evidence for one listed operation link belongs in `link_provenance`.
       tags:
         $ref: "../metamodel.schema.yaml#/$defs/tags"
       code_refs:
@@ -747,6 +793,22 @@ $defs:
       actor:
         $ref: "../metamodel.schema.yaml#/$defs/actor_ref"
         description: "Actor who performs this branch, when it is not a modelled operation. Consulted only when `operation` is absent."
+      link_provenance:
+        type: object
+        additionalProperties: false
+        description: >
+          Evidence for the operation this branch names. `operation` holds at most one entry, keyed by
+          the operation reference exactly as written in `operation`, and its value is the shared
+          provenance of that link: how sure the model is that this branch performs that operation, and
+          on what evidence. An entry describes the link `operation` states; it neither adds nor
+          redirects one. A link without an entry states no evidence of its own.
+        properties:
+          operation:
+            $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+            maxProperties: 1
+            propertyNames:
+              $ref: "../metamodel.schema.yaml#/$defs/operation_ref"
+            description: "Evidence for the operation named in `operation`, keyed by that reference."
 
   use_case_step_id:
     type: string
@@ -760,13 +822,12 @@ $defs:
   use_case:
     type: object
     description: >
-      Use case - a scenario-level requirement describing actor interaction
-      with the system. Serves as both functional specification (steps with
-      operations) and user journey (steps with screens, emotions, pain
-      points). Groups user stories and optionally references the processes
-      that implement it (PRC###).
-      Like `user_story` and unlike `process`, a use case states INTENDED behaviour: its steps may be
-      written in plain language, so it can be authored before the domain model exists.
+      Use case - the path one primary actor follows to reach their goal, with other actors taking
+      part as needed, in behaviour that exists or is intended. Serves as both functional
+      specification (steps with operations) and user journey (steps with screens, emotions, pain
+      points). Groups user stories and names the processes it is a path of (PRC###).
+      Its steps may be written in plain language, so it can be authored before the domain model
+      exists; `implementation` states whether the path exists yet.
     additionalProperties: false
     required: [id, name, primary_actor]
     # One spelling or the other, never both. Two lists of branches on one use case would be two
@@ -807,6 +868,13 @@ $defs:
       goal:
         type: string
         description: "What the actor is trying to accomplish."
+      goal_level:
+        type: string
+        enum: [summary, user-goal, subfunction]
+        description: >
+          How high the goal sits. `summary` ties several user goals together, `user-goal` is a
+          result of value to the primary actor, and `subfunction` supports a user goal and is
+          usually reached through another use case's `includes`. Absent states nothing.
       preconditions:
         type: array
         items:
@@ -901,6 +969,22 @@ $defs:
                 A business rule of this model that explains a constraint on this step, such as why
                 it must follow another step or when it may be skipped. Naming the rule documents
                 the reason; it does not make the scenario enforce the rule.
+            link_provenance:
+              type: object
+              additionalProperties: false
+              description: >
+                Evidence for the operation this step names. `operation` holds at most one entry, keyed by
+                the operation reference exactly as written in `operation`, and its value is the shared
+                provenance of that link: how sure the model is that this step performs that operation, and
+                on what evidence. An entry describes the link `operation` states; it neither adds nor
+                redirects one. A link without an entry states no evidence of its own.
+              properties:
+                operation:
+                  $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+                  maxProperties: 1
+                  propertyNames:
+                    $ref: "../metamodel.schema.yaml#/$defs/operation_ref"
+                  description: "Evidence for the operation named in `operation`, keyed by that reference."
       alternative_flows:
         type: array
         description: >
@@ -948,7 +1032,19 @@ $defs:
         type: array
         items:
           $ref: "../metamodel.schema.yaml#/$defs/process_ref"
-        description: "Business processes (PRC###) implementing this use case."
+        description: >
+          The processes this use case is a path of: in each, its primary actor reaches the goal
+          through part of the process or all of it. A process may be named by several use cases,
+          and a use case may name several processes. The link does not place a process inside the
+          use case. To say where in a process the use case occurs, name it in the `use_cases` of
+          the activities its path runs through.
+      implementation:
+        $ref: "../metamodel.schema.yaml#/$defs/implementation"
+        description: >
+          Whether the path is practised yet, with the values and meaning a process's
+          `implementation` has: for a path through the modelled system, whether the system runs
+          it; for one through an organization, whether the organization works this way. Absent
+          means unclear. Delivery state stays in `status`.
       delivery_priority:
         $ref: "../metamodel.schema.yaml#/$defs/delivery_priority"
       release_target:
@@ -964,6 +1060,13 @@ $defs:
         $ref: "../metamodel.schema.yaml#/$defs/entity_properties"
       tracker_ref:
         $ref: "../metamodel.schema.yaml#/$defs/tracker_ref"
+      provenance:
+        $ref: "../metamodel.schema.yaml#/$defs/provenance"
+        description: >
+          How this use case's goal and flow were established, how sure the model is of them and
+          on what evidence, such as a workshop, a recorded session or behaviour read from code.
+          Optional. Evidence for the operation of one step belongs in that step's
+          `link_provenance`.
       tags:
         $ref: "../metamodel.schema.yaml#/$defs/tags"
       code_refs:

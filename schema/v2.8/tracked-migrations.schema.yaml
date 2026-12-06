@@ -431,9 +431,14 @@ $defs:
           - { goals: [GL002] }
       owned_by:
         $ref: "metamodel.schema.yaml#/$defs/owned_by"
-        description: "The team that carries out this migration, as one release. Exactly one: a change too large for one team is several migrations joined by `depends_on`. Distinct from `author`, who staged the record."
+        description: "The one team accountable for this migration: it answers for the change as one release, whichever teams carry it out. The teams that do the work are `executed_by`; absent, this team does it alone. Distinct from `author`, who staged the record."
         examples:
           - { team: TM001 }
+      executed_by:
+        $ref: "metamodel.schema.yaml#/$defs/migration_executed_by"
+        description: "The teams that carry out this migration, each listed once. Absent, the team in `owned_by` carries it out alone."
+        examples:
+          - [{ team: TM002 }, { team: TM003 }]
       change_stream_ref:
         $ref: "metamodel.schema.yaml#/$defs/change_stream_ref"
         description: "The change stream this migration belongs to. At most one; absent means none. An id that `change_streams` in the model's blueprint.yaml does not declare is a cross-reference error."
