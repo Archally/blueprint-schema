@@ -1,3 +1,9 @@
+<p>
+  <a href="https://archally.pro">
+    <img src="docs/assets/logo.svg" alt="Archally Blueprint" width="56" height="56">
+  </a>
+</p>
+
 # Archally Blueprint Schema
 
 Archally Blueprint Schema is a domain-first YAML specification for digital systems.
@@ -8,7 +14,7 @@ A blueprint connects what the system does, why it works that way, and what prove
 Teams can trace rules, operations, and decisions in the same model and generate contracts,
 diagrams, and other documents from it.
 
-**Current version: 2.8.126** · [Changelog](CHANGELOG.md) · [v2.8 changes](changelog/v2.8.yaml)
+**Website:** [archally.pro](https://archally.pro) · **Current version: 2.8.126** · [Changelog](CHANGELOG.md) · [v2.8 changes](changelog/v2.8.yaml)
 
 [![version](https://img.shields.io/badge/version-2.8.126-blue)](./CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-Apache--2.0%20%2B%20FSL--1.1-blue)](./LICENSE)

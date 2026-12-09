@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Archally Blueprint">
+  <rect width="64" height="64" rx="14" fill="#1a6fd0"/>
+  <path d="M7 53.25 L32 46.5 L57 53.25 L32 60 Z" fill="none" stroke="#5ea3e6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M26 56.7 L38 56.7 M26 56.7 L32 48.5 M32 48.5 L38 56.7" fill="none" stroke="#5ea3e6" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="26" cy="56.7" r="1.8" fill="#5ea3e6"/>
+  <circle cx="38" cy="56.7" r="1.8" fill="#5ea3e6"/>
+  <circle cx="32" cy="48.5" r="1.8" fill="#5ea3e6"/>
+  <path d="M9 36 L32 29.5 L55 36 L32 42.5 Z" fill="none" stroke="#5ea3e6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M9 36 L23.43 36 M40.57 36 L55 36 M23.43 36 L32 42.5 L40.57 36" fill="none" stroke="#5ea3e6" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="9" cy="36" r="1.8" fill="#5ea3e6"/>
+  <circle cx="55" cy="36" r="1.8" fill="#5ea3e6"/>
+  <circle cx="32" cy="42.5" r="1.8" fill="#5ea3e6"/>
+  <path d="M32 7 L46.94 57.57 L54.94 61.57 L40 11 Z" fill="#8fd3ff"/>
+  <path d="M32 7 L17.06 57.57 L9.06 61.57 L24 11 Z" fill="#ffffff"/>
+  <path d="M23.43 36 L40.57 36" fill="none" stroke="#ffffff" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="40.57" cy="36" r="4" fill="#ff7a1a"/>
+</svg>
