@@ -42,6 +42,16 @@ Examples are illustrative projections, **not validation authority**. Schema-nati
 
 - `schema/v2.8/design/arch.schema.yaml#/$defs/service/properties/routes_to/examples/1`: `["orders.SVC001","catalog.SVC002"]`
 
+- `schema/v2.8/design/arch.schema.yaml#/$defs/service/properties/runs_in/examples/0`: `"SVC001"`
+
+- `schema/v2.8/design/arch.schema.yaml#/$defs/service/properties/runs_in/examples/1`: `"shop.SVC001"`
+
+- `schema/v2.8/design/arch.schema.yaml#/$defs/service/properties/runs_in/examples/2`: `["SVC101","SVC102","SVC103"]`
+
+- `schema/v2.8/design/arch.schema.yaml#/$defs/service/properties/serves_context_refs/examples/0`: `["BC102"]`
+
+- `schema/v2.8/design/arch.schema.yaml#/$defs/service/properties/serves_context_refs/examples/1`: `["admin.BC102","staff.BC103"]`
+
 - `schema/v2.8/design/domain.schema.yaml#/properties/message_traits/examples/0`: `["orders.MDL011"]`
 
 - `schema/v2.8/design/domain.schema.yaml#/$defs/operation/properties/message_traits/examples/0`: `["orders.MDL013"]`
@@ -56,57 +66,47 @@ Examples are illustrative projections, **not validation authority**. Schema-nati
 
 - `schema/v2.8/design/domain.schema.yaml#/$defs/question/properties/owner/examples/1`: `"TM002"`
 
+- `schema/v2.8/design/infrastructure.schema.yaml#/$defs/resource/properties/serves_context_refs/examples/0`: `["BC103"]`
+
+- `schema/v2.8/design/infrastructure.schema.yaml#/$defs/resource/properties/serves_context_refs/examples/1`: `["staff.BC103","admin.BC102"]`
+
 - `schema/v2.8/design/infrastructure.schema.yaml#/$defs/infra_relation_edge/properties/target/examples/0`: `"IR002"`
 
 - `schema/v2.8/design/infrastructure.schema.yaml#/$defs/infra_relation_edge/properties/target/examples/1`: `"orders.SVC001"`
 
-- `schema/v2.8/design/models.schema.yaml#/$defs/message_trait/properties/x-model-id/examples/0`: `"orders.MDL011"`
+- `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_flow/properties/signal/examples/0`: `"logs"`
 
-- `schema/v2.8/design/models.schema.yaml#/$defs/message_trait/properties/description/examples/0`: `"Trace identity shared by every message of the orders context"`
+- `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_flow/properties/source/examples/0`: `"SVC001"`
 
-- `schema/v2.8/design/models.schema.yaml#/$defs/message_trait/properties/headers/examples/0`: `"orders.MDL002"`
+- `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_flow/properties/source/examples/1`: `"IR102"`
 
-- `schema/v2.8/design/models.schema.yaml#/$defs/message_trait/properties/correlationId/properties/location/examples/0`: `"$message.header#/traceId"`
+- `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_flow/properties/target/examples/0`: `"IR102"`
 
-- `schema/v2.8/design/models.schema.yaml#/$defs/message_trait/properties/contentType/examples/0`: `"application/json"`
+- `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_flow/properties/stream_ref/examples/0`: `"TSM001"`
 
-- `schema/v2.8/design/models.schema.yaml#/$defs/header_component/properties/x-model-id/examples/0`: `"orders.MDL021"`
+- `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_flow/properties/environment_refs/examples/0`: `["ENV001","ENV002"]`
 
-- `schema/v2.8/design/models.schema.yaml#/$defs/header_component/properties/description/examples/0`: `"Trace identifier returned with the response"`
+- `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_flow/properties/protocol/examples/0`: `"OTLP/gRPC"`
 
-- `schema/v2.8/design/models.schema.yaml#/$defs/header_component/properties/schema/examples/0`: `"TraceId"`
+- `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_flow/properties/protocol/examples/1`: `"OTLP/HTTP"`
 
-- `schema/v2.8/design/models.schema.yaml#/$defs/header_component/properties/example/examples/0`: `"4bf92f3577b34da6a3ce929d0e0e4736"`
+- `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_flow/properties/encoding/examples/0`: `"protobuf"`
 
-- `schema/v2.8/design/quality.schema.yaml#/$defs/kpi/properties/owner/examples/0`: `"ACT001"`
+- `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_flow/properties/encoding/examples/1`: `"json-lines"`
 
-- `schema/v2.8/design/quality.schema.yaml#/$defs/kpi/properties/owner/examples/1`: `"TM002"`
+- `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_flow/properties/convention_ref/examples/0`: `"LGC001"`
 
-- `schema/v2.8/design/quality.schema.yaml#/$defs/finding/properties/affects/properties/bounded_context_refs/examples/0`: `["BC001","shop.BC002"]`
+- `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_flow/properties/instrumentation_refs/examples/0`: `["PKG001","PKG002"]`
 
-- `schema/v2.8/design/quality.schema.yaml#/$defs/finding/properties/affects/properties/service_refs/examples/0`: `["SVC001"]`
+- `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_flow/properties/fed_by/examples/0`: `["TFL001","TFL005"]`
 
-- `schema/v2.8/design/quality.schema.yaml#/$defs/finding/properties/affects/properties/package_refs/examples/0`: `["PKG001"]`
+- `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_flow/properties/carries/examples/0`: `["MT001"]`
 
-- `schema/v2.8/design/story.schema.yaml#/$defs/process_activity/properties/next/items/properties/condition/examples/0`: `"the order total is above the free-shipping threshold"`
+- `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_flow/properties/carries/examples/1`: `["OBS001"]`
 
-- `schema/v2.8/design/story.schema.yaml#/$defs/process_activity/properties/next/items/properties/condition/examples/1`: `"credit score >= 600"`
+- `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_flow/properties/legacy_sink/examples/0`: `"ESB Log Analytics"`
 
-- `schema/v2.8/governance/capability.schema.yaml#/$defs/capability/properties/owner/examples/0`: `"ACT001"`
-
-- `schema/v2.8/governance/capability.schema.yaml#/$defs/capability/properties/owner/examples/1`: `"TM002"`
-
-- `schema/v2.8/governance/capability.schema.yaml#/$defs/capability/properties/products/examples/0`: `["PDT001"]`
-
-- `schema/v2.8/governance/capability.schema.yaml#/$defs/capability/properties/products/examples/1`: `["PDT001","PDT002"]`
-
-- `schema/v2.8/governance/decisions.schema.yaml#/$defs/decision_participants/properties/decision_makers/examples/0`: `["ACT001"]`
-
-- `schema/v2.8/governance/decisions.schema.yaml#/$defs/decision_participants/properties/consulted/examples/0`: `["TM001"]`
-
-- `schema/v2.8/governance/decisions.schema.yaml#/$defs/decision_participants/properties/consulted/examples/1`: `[]`
-
-_… and 164 more (listed first 50 for readability)._
+_… and 225 more (listed first 50 for readability)._
 
 ## Reference example models
 

@@ -41,6 +41,7 @@ Metamodel `*_ref` definitions turn a model into a navigable graph - each entity 
 | `INQ` | `inquiry_ref` | Reference to a governance inquiry (e.g. INQ001 or orders.INQ001). |
 | `IR` | `infra_resource_ref` | Reference to an infrastructure resource by its typed id (e.g. IR001 or prod.IR001), optionally context/environment-prefixed - the concrete host / store / netwo… |
 | `KPI` | `kpi_ref` | Reference to a quality KPI (e.g. KPI001 or billing.KPI001). |
+| `LGC` | `log_convention_ref` | Reference to a log convention by its typed id (e.g. LGC001 or platform.LGC001). Each version of a convention is its own entry with its own id, so a reference n… |
 | `LP` | `leverage_ref` | Reference to a leverage point - a prioritized cross-cutting intervention that bundles findings / risks / decisions / fitness-functions and is delivered via mig… |
 | `MCH` | `message_channel_ref` | Reference to a message channel by its typed id (e.g. MCH001 or orders.MCH001): a topic producers publish to, or a queue a consumer reads from, declared once in… |
 | `MDL` | `header_ref` | Reference to a reusable HTTP header by its typed model id (MDL021 or orders.MDL021): the `x-model-id` of an entry in a models file's `components.headers`, the… |
@@ -50,6 +51,7 @@ Metamodel `*_ref` definitions turn a model into a navigable graph - each entity 
 | `MS` | `milestone_ref` | Reference to a roadmap milestone (MS + 3+ digits, optional context prefix). |
 | `MT` | `metric_ref` | Reference to a quality metric (e.g. MT001 or billing.MT001). |
 | `NG` | `non_goal_ref` | Reference to a motivation non-goal (e.g. NG001 or billing.NG001). |
+| `OBS` | `observability_signal_ref` | Reference to an observability signal of the quality layer by its typed id (e.g. OBS001). Only a signal that declares an `id` can be referenced. |
 | `ORD` | `ordering_ref` | Reference to a dynamics ordering constraint (e.g. ORD001 or billing.ORD001). |
 | `PA` | `process_activity_ref` | Reference to a process activity (e.g. PA001 or billing.PA001). |
 | `PAR` | `parallelism_ref` | Reference to a dynamics parallelism opportunity (e.g. PAR001 or billing.PAR001). |
@@ -73,14 +75,18 @@ Metamodel `*_ref` definitions turn a model into a navigable graph - each entity 
 | `SR` | `rule_ref` | Reference to a rule by type prefix: SR=structural, CR=classification, DR=derivation, EQ=equivalence, VR=validation. |
 | `SVC` | `service_ref` | Reference to an architecture service (e.g. SVC001 or shop.SVC001). |
 | `TC` | `test_ref` | Reference to a test case by suite: TC=happy-path, EC=edge-case, ER=error-case. |
+| `TFL` | `telemetry_flow_ref` | Reference to a telemetry flow by its typed id (e.g. TFL001 or shop.TFL001): one hop that carries one signal from a source to a collector or a store. A referenc… |
 | `TM` | `team_ref` | Reference to a team (e.g. TM001 or billing.TM001). |
 | `TR` | `transition_ref` | Reference to a state transition rule (e.g. TR001 or billing.TR001). |
 | `TRO` | `trade_off_ref` | Reference to a motivation trade-off (e.g. TRO001 or billing.TRO001). `T###` is the band's retired spelling: it still validates on this line and stops validatin… |
+| `TSM` | `telemetry_stream_ref` | Reference to a telemetry stream by its typed id (e.g. TSM001 or platform.TSM001): a place inside one store where one signal is retained, such as a table, an in… |
 | `UAC` | `ui_action_ref` | Reference to a UI action (e.g. UAC001 or orders.UAC001). |
 | `UC` | `use_case_ref` | Reference to a use case (UC + 3+ digits, optional context prefix). |
 | `UNV` | `ui_nav_ref` | Reference to a UI navigation element (e.g. UNV001 or orders.UNV001). |
 | `US` | `usage_ref` | Reference to the part of the model a concern is about. Restricted to the entities a stakeholder actually meets: a user story, a use case, a business process, a… |
 | `US` | `user_story_ref` | Reference to a user story (US + 3+ digits, optional context prefix). |
+| `VCP` | `visual_component_ref` | Reference to a reusable visual component (e.g. VCP001 or orders.VCP001). |
+| `VPT` | `telemetry_viewpoint_ref` | Reference to a telemetry viewpoint by its typed id (e.g. VPT001): the concerns, actors and viewers a dashboard is built to serve. |
 | `VS` | `value_stream_ref` | Reference to a value stream (e.g. VS001 or orders.VS001). |
 | `WI` | `work_item_ref` | Reference to a roadmap work item / WBS node (WI + 3+ digits, optional context prefix). Work items are the execution tier beneath milestones (epic → subscope →… |
 
@@ -94,7 +100,7 @@ Aggregated `$ref` edges between schema files. The metamodel is the shared hub - 
 
 | Schema file | Inbound refs |
 | --- | --- |
-| [`metamodel.schema.yaml`](./entity-catalog.md#metamodel) | 982 |
+| [`metamodel.schema.yaml`](./entity-catalog.md#metamodel) | 1114 |
 | [`design/arch.schema.yaml`](./entity-catalog.md#design-arch) | 1 |
 | [`design/concepts.schema.yaml`](./entity-catalog.md#design-concepts) | 1 |
 | [`design/domain.schema.yaml`](./entity-catalog.md#design-domain) | 1 |
@@ -125,29 +131,29 @@ Aggregated `$ref` edges between schema files. The metamodel is the shared hub - 
 | `blueprint.schema.yaml` | `governance/roadmap.schema.yaml` | 1 |
 | `blueprint.schema.yaml` | `governance/test-cases.schema.yaml` | 1 |
 | `blueprint.schema.yaml` | `governance/value-stream.schema.yaml` | 1 |
-| `blueprint.schema.yaml` | `metamodel.schema.yaml` | 22 |
+| `blueprint.schema.yaml` | `metamodel.schema.yaml` | 24 |
 | `blueprint.schema.yaml` | `migration.schema.yaml` | 1 |
-| `design/arch.schema.yaml` | `metamodel.schema.yaml` | 158 |
-| `design/concepts.schema.yaml` | `metamodel.schema.yaml` | 44 |
+| `design/arch.schema.yaml` | `metamodel.schema.yaml` | 162 |
+| `design/concepts.schema.yaml` | `metamodel.schema.yaml` | 45 |
 | `design/domain.schema.yaml` | `metamodel.schema.yaml` | 66 |
-| `design/dynamics.schema.yaml` | `metamodel.schema.yaml` | 29 |
-| `design/infrastructure.schema.yaml` | `metamodel.schema.yaml` | 37 |
-| `design/interactions.schema.yaml` | `metamodel.schema.yaml` | 33 |
+| `design/dynamics.schema.yaml` | `metamodel.schema.yaml` | 32 |
+| `design/infrastructure.schema.yaml` | `metamodel.schema.yaml` | 74 |
+| `design/interactions.schema.yaml` | `metamodel.schema.yaml` | 46 |
 | `design/models.schema.yaml` | `metamodel.schema.yaml` | 19 |
-| `design/quality.schema.yaml` | `metamodel.schema.yaml` | 88 |
-| `design/rules.schema.yaml` | `metamodel.schema.yaml` | 26 |
-| `design/story.schema.yaml` | `metamodel.schema.yaml` | 84 |
-| `governance/capability.schema.yaml` | `metamodel.schema.yaml` | 24 |
-| `governance/decisions.schema.yaml` | `metamodel.schema.yaml` | 53 |
+| `design/quality.schema.yaml` | `metamodel.schema.yaml` | 85 |
+| `design/rules.schema.yaml` | `metamodel.schema.yaml` | 28 |
+| `design/story.schema.yaml` | `metamodel.schema.yaml` | 102 |
+| `governance/capability.schema.yaml` | `metamodel.schema.yaml` | 29 |
+| `governance/decisions.schema.yaml` | `metamodel.schema.yaml` | 83 |
 | `governance/leverage.schema.yaml` | `metamodel.schema.yaml` | 29 |
-| `governance/motivation.schema.yaml` | `metamodel.schema.yaml` | 115 |
-| `governance/organization.schema.yaml` | `metamodel.schema.yaml` | 21 |
+| `governance/motivation.schema.yaml` | `metamodel.schema.yaml` | 91 |
+| `governance/organization.schema.yaml` | `metamodel.schema.yaml` | 24 |
 | `governance/roadmap.schema.yaml` | `metamodel.schema.yaml` | 39 |
-| `governance/test-cases.schema.yaml` | `metamodel.schema.yaml` | 40 |
-| `governance/value-stream.schema.yaml` | `metamodel.schema.yaml` | 19 |
-| `migration.schema.yaml` | `metamodel.schema.yaml` | 16 |
-| `migrations.schema.yaml` | `metamodel.schema.yaml` | 14 |
-| `tracked-migrations.schema.yaml` | `metamodel.schema.yaml` | 6 |
+| `governance/test-cases.schema.yaml` | `metamodel.schema.yaml` | 68 |
+| `governance/value-stream.schema.yaml` | `metamodel.schema.yaml` | 21 |
+| `migration.schema.yaml` | `metamodel.schema.yaml` | 20 |
+| `migrations.schema.yaml` | `metamodel.schema.yaml` | 18 |
+| `tracked-migrations.schema.yaml` | `metamodel.schema.yaml` | 9 |
 
 ---
 

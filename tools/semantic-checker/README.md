@@ -190,6 +190,7 @@ Severities: `error` (fails), `warn`, `info`, `off`.
 | `message-channel-mismatch` | warn | reports a message channel named in a way its own declaration contradicts: an operation names a `queue` channel through `exchange.topic.channel_ref` or a `topic` channel through `exchange.queue.channel_ref`, a contract names a `topic` channel as its subscription, or an operation travels on the channel over a protocol its `bindings` do not declare. Once per channel, naming every disagreeing reference |
 | `translation-target-not-internal` | warn | reports an operation whose `translates` does not pair a published integration event with unpublished domain events of its own context: an entry names an operation that is not an event, an event of another context, or an event that is itself published; or the operation carrying `translates` is not an event, or is an event nothing publishes, which is how a pair written on the domain event instead of the integration event shows. Once per operation, naming every disagreeing entry |
 | `decision-accepted-without-decision-maker` | warn |
+| `decision-date-unknown` | warn |
 | `decision-landed-without-evidence` | info |
 | `decision-supersedes-contradiction` | info |
 | `message-missing-payload` | warn |

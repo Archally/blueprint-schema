@@ -41,15 +41,24 @@ $defs:
 
   decision:
     type: object
-    description: "An Architecture Decision Record (ADR). Minimum: id, title, summary, date, status, rationale."
+    description: >
+      An Architecture Decision Record (ADR). Requires id, title, summary, status and rationale.
+      A date is required unless date_basis is unknown.
     additionalProperties: false
     required:
       - id
       - title
       - summary
-      - date
       - status
       - rationale
+    if:
+      required: [date_basis]
+      properties:
+        date_basis:
+          const: unknown
+    then: {}
+    else:
+      required: [date]
     properties:
       id:
         $ref: "../metamodel.schema.yaml#/$defs/decision_ref"
@@ -68,7 +77,14 @@ $defs:
       date:
         type: string
         pattern: "^\\d{4}-\\d{2}(-\\d{2})?$"
-        description: "Date proposed or accepted. Format: YYYY-MM or YYYY-MM-DD."
+        description: >
+          Date proposed or accepted, in YYYY-MM or YYYY-MM-DD format. A supplied date
+          must match this format even when date_basis is unknown.
+      date_basis:
+        $ref: "../metamodel.schema.yaml#/$defs/assertion_basis"
+        description: >
+          How the proposed or accepted date was established. The value unknown states that
+          the date has not been established, even if a date string is supplied.
       status:
         $ref: "../metamodel.schema.yaml#/$defs/decision_status"
         description: "Lifecycle status: open -> proposed -> rfc -> accepted -> landed; rejected or deprecated at any stage."
@@ -539,7 +555,7 @@ $defs:
         type: array
         items:
           type: string
-        description: "Related decisions or ADRs (URLs or IDs). Relevance without replacement - when one decision actually replaces another, the replacing decision lists it in `supersedes`."
+        description: "Checked IDs of related decisions or migrations in this model, and URLs or labels for outside records. Use `supersedes` for decisions this one replaces."
       supersedes:
         type: array
         items:

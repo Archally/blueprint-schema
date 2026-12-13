@@ -1,0 +1,17 @@
+engineVersion: "0.1"
+rules:
+  - id: decision-date-unknown
+    severity: warn
+    description: >-
+      Warns when an open, proposed or rfc decision states `date_basis: unknown`,
+      whether or not a date string is also supplied.
+    find:
+      entity_type: Decision
+    filter:
+      field_eq:
+        data.date_basis: unknown
+      field_in:
+        data.status: [open, proposed, rfc]
+    check:
+      always: true
+    message: 'Decision "{displayId}" ({name|''unnamed''}) is under deliberation and its date is unknown. Record the date when it can be established.'

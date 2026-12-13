@@ -308,6 +308,7 @@ $defs:
           - ordering
           - race-condition
           - screen
+          - visual-component
           - ui-action
           - ui-navigation
           - resource

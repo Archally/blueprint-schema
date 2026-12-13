@@ -5,6 +5,154 @@
 #
 # The index, with every line and its status, is ../CHANGELOG.md.
 entries:
+  - version: "2.8.130"
+    date: "2026-12-13"
+    step: "Decisions can declare an unknown date"
+    summary: |
+      An architecture decision can declare how its date was established with `date_basis`.
+      When the basis is `unknown`, the date may be omitted. Any supplied date must still
+      use YYYY-MM or YYYY-MM-DD.
+
+      BACKWARD, PATCH against 2.8.129. Existing valid decisions need no migration.
+      Forward compatibility fails because 2.8.129 rejects the new key even on a dated decision.
+      A tool that reads decisions must accept a decision without a date before it reads models that use one.
+    changes:
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/governance/decisions.schema.yaml#/$defs/decision/required"
+        notes: "Date is required unless date_basis is unknown."
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/governance/decisions.schema.yaml#/$defs/decision/properties/date_basis"
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/metamodel.schema.yaml#/x-gdsm/schema_release"
+  - version: "2.8.129"
+    date: "2026-12-11"
+    step: "Shared affects targets and component test evidence"
+    summary: |
+      Goals, risks, assumptions, inquiries and findings share ten optional target lists in `affects`.
+      A test can cite evidence for each visual component it validates.
+      Related decision links hold model decision or migration IDs and URLs or labels for outside records.
+    changes:
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/metamodel.schema.yaml#/$defs/affects"
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/governance/motivation.schema.yaml#/$defs/goal/properties/affects"
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/governance/motivation.schema.yaml#/$defs/risk/properties/affects"
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/governance/motivation.schema.yaml#/$defs/assumption/properties/affects"
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/governance/motivation.schema.yaml#/$defs/inquiry/properties/affects"
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/design/quality.schema.yaml#/$defs/finding/properties/affects"
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/governance/decisions.schema.yaml#/$defs/decision_links/properties/related/description"
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/governance/test-cases.schema.yaml#/$defs/validates_refs/properties/ui/properties/link_provenance/properties/components"
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/metamodel.schema.yaml#/x-gdsm/schema_release"
+  - version: "2.8.128"
+    date: "2026-12-11"
+    step: "reusable visual components join the Interactions layer"
+    summary: |
+      An interactions file can declare reusable visual components under `visual_components`,
+      each with a `VCP###` id, a name and one of fourteen kinds: list, table, grid, tree, form,
+      input, card, details, tabs, dialog, menu, chart, layout and other, where `other` requires
+      a description. An interactions file inside a bounded context folder holds the components that
+      context owns; the interactions file at the model root holds components shared across the
+      product. A component can contain other components, depend on a component's contract
+      without placing it, present data models and supersede the components it replaces, and
+      it takes the same optional version, implementation, ownership, tag, code reference and
+      property fields as a screen.
+
+      A screen places components directly through `uses_components`, an action names the
+      component in which the user performs it through `component`, and a test validates
+      components in isolation through `validates.ui.components`. A migration can add, change
+      or remove a component as entity type `visual-component`. The tracked move description
+      now covers moving a visual component into the interactions file at the model root and
+      states that the destination file must already exist.
+
+      BACKWARD, PATCH: every document valid under 2.8.127 remains valid, keeps its meaning and
+      needs no migration. Not FORWARD: validators predating 2.8.128 reject the new fields and
+      the new migration entity type.
+    changes:
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/metamodel.schema.yaml#/$defs/visual_component_ref"
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/interactions.schema.yaml#/$defs/visual_component"
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/interactions.schema.yaml#/properties/visual_components"
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/interactions.schema.yaml#/$defs/screen/properties/uses_components"
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/design/interactions.schema.yaml#/$defs/action/properties/component"
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/governance/test-cases.schema.yaml#/$defs/validates_refs/properties/ui/properties/components"
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/migration.schema.yaml#/$defs/entity_change/properties/entity_type"
+        notes: "Adds `visual-component`."
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/tracked-migrations.schema.yaml#/$defs/patch_op_move"
+        notes: "Description only: a visual component can move into the model-root interactions file, and the destination file must already exist."
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/metamodel.schema.yaml#/x-gdsm/schema_release"
+        notes: "2.8.128."
+  - version: "2.8.127"
+    date: "2026-12-07"
+    step: "use-case steps can reference an exact process activity step"
+    summary: |
+      A process activity step carries an operation and can name a screen and a UI action.
+      An optional activity-local identifier such as `PAS001` gives a use-case scenario or
+      branch an exact target through `activity_step_ref: {process, activity, step}`. The
+      referenced occurrence supplies the operation, screen and UI action. The use case still
+      states the scenario prose, order and branch conditions. Standalone scenario and branch
+      steps can state their own operation, screen and UI action.
+
+      BACKWARD, PATCH. Documents valid under 2.8.126 remain valid. Documents using the added
+      fields require 2.8.127 or later for strict validation.
+    changes:
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/metamodel.schema.yaml#/$defs/activity_step_id"
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/metamodel.schema.yaml#/$defs/activity_step_ref"
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/design/story.schema.yaml#/$defs/process_activity/properties/steps"
+        notes: "Each step accepts an optional identifier, screen and UI action."
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/design/story.schema.yaml#/$defs/use_case/properties/main_scenario/items"
+        notes: "A linked row gets its operation and UI from the referenced occurrence."
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/design/story.schema.yaml#/$defs/alternative_flow"
+        notes: "Both branch spellings accept linked steps and standalone UI."
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/metamodel.schema.yaml#/x-gdsm/schema_release"
+        notes: "2.8.127."
   - version: "2.8.126"
     date: "2026-12-06"
     step: "runtime hazards, system parties and goal contributions state how they are known"

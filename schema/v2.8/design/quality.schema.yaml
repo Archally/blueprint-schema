@@ -740,54 +740,8 @@ $defs:
         type: string
         description: "Suggested remediation direction, in prose. The structured fix lives in the linked migration."
       affects:
-        type: object
+        $ref: "../metamodel.schema.yaml#/$defs/affects"
         description: "Blueprint entities this finding touches. Links the defect to the domain model and to the bounded contexts, services and third-party packages it sits in."
-        additionalProperties: false
-        properties:
-          operation_refs:
-            type: array
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/operation_ref"
-            description: "Operations affected."
-          concept_refs:
-            type: array
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/concept_ref"
-            description: "Concepts affected."
-          context_refs:
-            type: array
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/scope_prefix"
-            description: "Bounded contexts / slices affected, by scope name. A name, not a reference: it builds no edge. Name a bounded context by its arch id in `bounded_context_refs`."
-          bounded_context_refs:
-            type: array
-            title: Bounded contexts
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/bounded_context_ref"
-            description: "Bounded contexts (BC###) affected as a whole, by arch id. A typed reference: an id no arch file declares is a cross-reference error. A scope name belongs in `context_refs`."
-            examples:
-              - [BC001, shop.BC002]
-          service_refs:
-            type: array
-            title: Services
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/service_ref"
-            description: "Architecture services (SVC###) affected as a whole, by arch id. A typed reference: an id no arch file declares is a cross-reference error."
-            examples:
-              - [SVC001]
-          package_refs:
-            type: array
-            title: Packages
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/package_ref"
-            description: "Third-party packages (PKG###) affected as a whole, by the id their `packages:` declaration carries. A typed reference: an id no arch file declares is a cross-reference error."
-            examples:
-              - [PKG001]
-          process_refs:
-            type: array
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/process_ref"
-            description: "Business processes affected, for a defect in a flow as a whole rather than one of its operations."
       risk_refs:
         type: array
         items:

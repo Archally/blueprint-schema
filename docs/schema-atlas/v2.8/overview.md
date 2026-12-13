@@ -8,8 +8,8 @@ A generated, human-readable projection of the JSON Schema. **JSON Schema remains
 | --- | --- |
 | Schema files | 25 |
 | Planes | 3 |
-| Object definitions | 204 |
-| Typed-ID entity types | 73 |
+| Object definitions | 235 |
+| Typed-ID entity types | 79 |
 | Cross-file reference edges | 41 |
 
 ## Plane map
@@ -50,11 +50,11 @@ What & how: domain model, behavior, contracts, and quality attributes.
 | [`design/domain.schema.yaml`](./entity-catalog.md#design-domain) | Blueprint Domain Operations | Design Plane - Layer 3: Domain operations with protocol bindings, rule governance, pre/postconditions, and side effects. Ordering is in sto… |
 | [`design/dynamics.schema.yaml`](./entity-catalog.md#design-dynamics) | Blueprint Dynamics | Design Plane: Runtime concurrency and execution behavior. Covers execution model, parallelism, ordering constraints, race conditions, and r… |
 | [`design/infrastructure.schema.yaml`](./entity-catalog.md#design-infrastructure) | Blueprint Infrastructure Resources | Design Plane: Infrastructure resource definitions and deployment topology. Declares platform resources (databases, queues, storage, service… |
-| [`design/interactions.schema.yaml`](./entity-catalog.md#design-interactions) | Blueprint UI | Design Plane: User interface screens, actions, and navigation. Cross-links to models, operations, goals, decisions, tests, and stories for… |
+| [`design/interactions.schema.yaml`](./entity-catalog.md#design-interactions) | Blueprint UI | Design Plane: User interface screens, reusable visual components, actions, and navigation. Cross-links to models, operations, goals, decisi… |
 | [`design/models.schema.yaml`](./entity-catalog.md#design-models) | Blueprint Models | Design Plane: Reusable data model definitions (schemas, fields, parameters) with optional concept back-references. Follows OpenAPI/AsyncAPI… |
 | [`design/quality.schema.yaml`](./entity-catalog.md#design-quality) | Blueprint Quality | Design Plane: Non-functional requirements as first-class entities. Covers metrics, KPIs, SLOs, SLAs, security, compliance, resilience, and… |
 | [`design/rules.schema.yaml`](./entity-catalog.md#design-rules) | Blueprint Rules | Design Plane - Layer 2: Business rules. Structural invariants, classification, derivation, equivalence, validation, and state-transition ru… |
-| [`design/story.schema.yaml`](./entity-catalog.md#design-story) | Blueprint Process | Design Plane - Layer 4: Business processes expressing logical operation sequences, actor interactions, and side effects. Ordering here is l… |
+| [`design/story.schema.yaml`](./entity-catalog.md#design-story) | Blueprint Process | Design Plane - Layer 4: Business processes, user stories, and use cases. A use-case step can link to a specific process activity step or st… |
 
 ## Governance Plane
 

@@ -29,7 +29,7 @@ _Source: `schema/v2.8/blueprint.schema.yaml` · root type `object`_
 | Property | Type | Req | Enum | Description |
 | --- | --- | --- | --- | --- |
 | `version` | `ref → semver` | ✓ |  | Blueprint content revision (SemVer). |
-| `schemaVersion` | `ref → schema_version` | - |  | Blueprint schema version. Omit to assume latest. |
+| `schemaVersion` | `ref → schema_version` | - |  | Schema version targeted by this model. The version field identifies its content revision. |
 | `name` | `string` | ✓ |  | Name of the system being modeled. |
 | `description` | `string` | - |  | Brief system summary for human and AI agent orientation. |
 | `repository` | `ref → repository_config` | - |  | Source code repository configuration for the primary repo. Used by the viewer to construct clickable links from code_refs to the actual files. For blueprints w… |
@@ -90,6 +90,7 @@ A region of the problem space: a business domain, or a cross-cutting technical c
 | `modeling_space` | `ref → modeling_space` | - |  | What this region is about: the business the product serves, the system's own machinery, or the endeavour that produces the system. Absent means the business th… |
 | `complexity` | `ref → complexity_pattern` | - |  | Dominant problem-type of the domain's model. Use the subdomain entries when the domain is split-natured (e.g. order-lifecycle=state-management, inventory-reser… |
 | `model_traits` | `array<ref → model_traits_item>` | - |  | Behavioural archetype(s) of the domain model (Wirfs-Brock role stereotypes). |
+| `provenance` | `ref → provenance` | - |  | How this domain's boundary and classification were established, how sure the model is of them and on what evidence. Optional. |
 | `owner` | `ref → owned_by` | - |  | The accountable unit: a team, department or party by reference, a name for a unit the model does not declare yet, or both. |
 | `subdomains` | `array<ref → subdomain>` | - |  | The subdomains this domain divides into. A subdomain has no subdomains of its own. |
 
@@ -109,6 +110,7 @@ A partition of one domain, classified on the same axis as the domain that contai
 | `type` | `ref → subdomain_kind` | - |  | DDD importance of this subdomain, on the same axis as its domain. |
 | `complexity` | `ref → complexity_pattern` | - |  | Dominant problem-type of this subdomain, so a split-natured domain can mark each facet. |
 | `model_traits` | `array<ref → model_traits_item>` | - |  | Behavioural archetype(s) of this subdomain. |
+| `provenance` | `ref → provenance` | - |  | How this subdomain's boundary and classification were established, how sure the model is of them and on what evidence. Optional. |
 | `owner` | `ref → owned_by` | - |  | The accountable unit when it differs from the domain's: a team, department or party by reference, a name for a unit the model does not declare yet, or both. |
 
 _Source: `schema/v2.8/blueprint.schema.yaml#/$defs/subdomain`_
@@ -226,6 +228,20 @@ A numeric range of one typed id prefix, reserved to the slice that declares it. 
 
 _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/id_band`_
 
+#### `activity_step_ref`
+
+Reference to an explicit step of an activity in a process.
+
+**Required:** `process`, `activity`, `step`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `process` | `ref → process_ref` | ✓ |  | The process that contains the activity. |
+| `activity` | `ref → process_activity_ref` | ✓ |  | The activity that contains the step. |
+| `step` | `ref → activity_step_id` | ✓ |  | The step identifier within that activity. |
+
+_Source: `schema/v2.8/metamodel.schema.yaml#/$defs/activity_step_ref`_
+
 #### `owned_by`
 
 The unit accountable for an entity: a file-level default that an entity-level `owned_by` replaces whole. It names the owner by `name`, by a reference to one team, department or party, or by both. A name alone is a complete owner statement for a unit the model does not declare yet; it draws no graph edge. Beside a reference, the reference is the owner and the name is the owner as the source states…
@@ -265,6 +281,19 @@ The bounded contexts and domains this migration changes, stated by hand only whe
 
 _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/migration_reach`_
 
+#### `migration_dependency`
+
+One migration this migration waits for, with the reason when its author states one. The predecessor is applied first in every replay and every model state.
+
+**Required:** `migration`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `migration` | `ref → migration_ref` | ✓ |  | The migration waited for. An id no migration of the model declares is a cross-reference error. |
+| `reason` | `string` | - |  | Why this migration waits for that one, in plain language, for example a table both change or a decision that must be taken first. Without it the dependency sta… |
+
+_Source: `schema/v2.8/metamodel.schema.yaml#/$defs/migration_dependency`_
+
 #### `migration_dependency_reason`
 
 Why this migration waits for one migration it lists in `depends_on`.
@@ -277,6 +306,18 @@ Why this migration waits for one migration it lists in `depends_on`.
 | `reason` | `string` | ✓ |  | Why this migration waits for that one, in plain language, for example a table both change or a decision that must be taken first. |
 
 _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/migration_dependency_reason`_
+
+#### `migration_motivation_refs`
+
+What a migration is carried out for, stated on the migration itself. It holds only the goals the migration supports, under the same `motivation_refs.goals` path a decision uses. A migration's goals can be one part of what a decision it cites serves, or a goal that none of its decisions or leverage points names; the list is the author's statement and is not compared with them. Without the object t…
+
+**Required:** `goals`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `goals` | `array<ref → goal_ref>` | ✓ |  | Goals (GL###) this migration supports, each listed once. Each id must name a Goal that a model file declares or that a migration document in the model adds, ch… |
+
+_Source: `schema/v2.8/metamodel.schema.yaml#/$defs/migration_motivation_refs`_
 
 #### `migration_business_case`
 
@@ -327,15 +368,44 @@ _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/code_ref_entry`_
 
 #### `provenance`
 
-Epistemic provenance for a design-plane entity discovered or authored with varying confidence (e.g. brownfield reverse-engineering). Complements code_refs: code_refs say WHERE the entity is implemented; provenance says HOW SURE the modeling judgement is and on WHAT evidence.
+Epistemic provenance for an element discovered or authored with varying confidence (e.g. brownfield reverse-engineering, interviews or workshops). Complements code_refs: code_refs say WHERE the entity is implemented; provenance says HOW the assertion was established, HOW SURE the modeling judgement is and on WHAT evidence, and modeling_choice says WHY the model represents the entity this way.
 
 | Property | Type | Req | Enum | Description |
 | --- | --- | --- | --- | --- |
-| `discovery_stage` | `ref → discovery_stage` | - |  | Epistemic maturity of this design entity. |
-| `certainty` | `ref → certainty` | - |  | Confidence in this design entity or its modeling judgement. |
+| `discovery_stage` | `ref → discovery_stage` | - |  | Epistemic maturity of this element. |
+| `basis` | `ref → assertion_basis` | - |  | How the assertion this provenance describes was established, as declared by the modeller. Optional and without a default: when absent, the basis is not stated,… |
+| `certainty` | `ref → certainty` | - |  | Confidence in this element or its modeling judgement. |
 | `evidence` | `ref → evidence` | - |  | Evidence chain justifying discovery_stage and certainty. |
+| `modeling_choice` | `string` | - |  | Why the model represents this element or link the way it does, where a reader or a later modeller could reasonably expect another representation: one concept r… |
 
 _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/provenance`_
+
+#### `affects`
+
+Model targets named by a goal, risk, assumption, inquiry or finding.
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `element_refs` | `array<ref → model_element_ref>` | - |  | Model elements and their parts, each named by its declared typed ID. List each target once across the typed lists. |
+| `operation_refs` | `array<ref → operation_ref>` | - |  | Operations affected. |
+| `concept_refs` | `array<ref → concept_ref>` | - |  | Concepts affected. |
+| `context_refs` | `array<ref → scope_prefix>` | - |  | Slices named by their scope. Use `bounded_context_refs` to link by bounded context ID. |
+| `bounded_context_refs` | `array<ref → bounded_context_ref>` | - |  | Bounded contexts named by their declared ID. |
+| `service_refs` | `array<ref → service_ref>` | - |  | Architecture services named by their declared ID. |
+| `package_refs` | `array<ref → package_ref>` | - |  | Third-party packages named by their declared ID. |
+| `process_refs` | `array<ref → process_ref>` | - |  | Business processes affected as a whole. |
+| `process_activity_refs` | `array<ref → process_activity_ref>` | - |  | Individual process activities named by their declared ID. |
+| `capability_refs` | `array<ref → capability_ref>` | - |  | Capabilities and features named directly by their declared ID. |
+
+_Source: `schema/v2.8/metamodel.schema.yaml#/$defs/affects`_
+
+#### `link_provenance_entries` - Link evidence for one reference field
+
+Evidence for the links one reference field states. Each key is a target exactly as written in that field, slice prefix included, and its value is the shared provenance of that one link: how sure the model is that the link holds, and on what evidence. An entry describes a link the field states; it neither adds nor redirects one, and one entry covers every occurrence of its target in the field. A l…
+
+_No declared properties (open or composed object)._
+
+_Source: `schema/v2.8/metamodel.schema.yaml#/$defs/link_provenance_entries`_
 
 #### `validates_links`
 
@@ -371,7 +441,7 @@ _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/impacts_links`_
 | --- | --- | --- | --- |
 | `semver` | `string` |  | Semantic version string (MAJOR.MINOR.PATCH). Used at schema, document, and entity levels. |
 | `entity_version` | `ref → semver` |  | Optional SemVer for individual entity lifecycle tracking. |
-| `schema_version` | `string` | `2.8.0`, `2.7.0`, `2.6.0`, `2.5.0`, `2.4.0`, `2.3.0` … (7) | Blueprint schema version. v2.8 schemas accept v2.7, v2.6, v2.5, v2.4, v2.3, and v2.2 documents for backward compatibility. |
+| `schema_version` | `string` |  | Blueprint schema version targeted by the document. Accepts canonical 2.8 patch versions and the base versions 2.2.0 through 2.7.0. |
 | `tracker_ref` | `string` |  | External issue-tracker or document reference. A bare key (e.g. 'ABC-1234') resolves through the blueprint's `trackers` registry using `default_tracker`; a '<tr… |
 | `scope_prefix` | `string` |  | A kebab-case scope slug (e.g. billing, order-mgmt), used in two roles. As the namespace qualifier on a typed id it names the scope of the document the id is de… |
 | `tags` | `array<string>` |  | Free-form tags for grouping. A document-level `tags` describes the document; an entity-level `tags` describes the entity. Nothing propagates between them: an e… |
@@ -401,6 +471,7 @@ _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/impacts_links`_
 | `association_ref` | `string` |  | Reference to an association (e.g. ASC001 or billing.ASC001). `AS###` is the band's retired spelling: it still validates on this line and stops validating in th… |
 | `transition_ref` | `string` |  | Reference to a state transition rule (e.g. TR001 or billing.TR001). |
 | `process_activity_ref` | `string` |  | Reference to a process activity (e.g. PA001 or billing.PA001). |
+| `activity_step_id` | `string` |  | Identifier of one step within a process activity. Use PAS followed by at least three digits. The identifier is unique within its activity and may recur in anot… |
 | `user_story_ref` | `string` |  | Reference to a user story (US + 3+ digits, optional context prefix). |
 | `use_case_ref` | `string` |  | Reference to a use case (UC + 3+ digits, optional context prefix). |
 | `milestone_ref` | `string` |  | Reference to a roadmap milestone (MS + 3+ digits, optional context prefix). |
@@ -419,6 +490,7 @@ _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/impacts_links`_
 | `screen_ref` | `string` |  | Reference to a UI screen (e.g. SCR001 or orders.SCR001). |
 | `ui_action_ref` | `string` |  | Reference to a UI action (e.g. UAC001 or orders.UAC001). |
 | `ui_nav_ref` | `string` |  | Reference to a UI navigation element (e.g. UNV001 or orders.UNV001). |
+| `visual_component_ref` | `string` |  | Reference to a reusable visual component (e.g. VCP001 or orders.VCP001). |
 | `party_ref` | `string` |  | Reference to a party, system or organizational (e.g. PRT001 or billing.PRT001). A party is one node however many documents declare it: declarations fold on the… |
 | `party_kind` | `string` | `system`, `organization` | What a party is: system=a technical system, organization=a business unit or company. |
 | `department_ref` | `string` |  | Reference to an organizational department (e.g. DPT001 or billing.DPT001). |
@@ -458,6 +530,12 @@ _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/impacts_links`_
 | `resource_type_ref` | `string` |  | Reference to a resource type in the neutral resource-type catalog (e.g. RT001 or azure.RT001). A resource type carries an inputs/outputs contract and is realis… |
 | `binding_ref` | `string` |  | Reference to a binding by its typed id (e.g. BND001 or prod.BND001). A binding resolves (resource-type x environment) -> a concrete platform / module + params… |
 | `deployment_scope_ref` | `string` |  | Reference to a deployment scope by its typed id (e.g. DSC001 or shared.DSC001). A DeploymentScope is a substrate-neutral management / lifecycle / ownership / b… |
+| `telemetry_flow_ref` | `string` |  | Reference to a telemetry flow by its typed id (e.g. TFL001 or shop.TFL001): one hop that carries one signal from a source to a collector or a store. A referenc… |
+| `log_convention_ref` | `string` |  | Reference to a log convention by its typed id (e.g. LGC001 or platform.LGC001). Each version of a convention is its own entry with its own id, so a reference n… |
+| `telemetry_stream_ref` | `string` |  | Reference to a telemetry stream by its typed id (e.g. TSM001 or platform.TSM001): a place inside one store where one signal is retained, such as a table, an in… |
+| `telemetry_viewpoint_ref` | `string` |  | Reference to a telemetry viewpoint by its typed id (e.g. VPT001): the concerns, actors and viewers a dashboard is built to serve. |
+| `observability_signal_ref` | `string` |  | Reference to an observability signal of the quality layer by its typed id (e.g. OBS001). Only a signal that declares an `id` can be referenced. |
+| `telemetry_signal` | `string` | `logs`, `metrics`, `traces` | The kind of telemetry a flow or a stream carries: logs=timestamped records, metrics=numeric measurements, traces=spans of distributed requests. The same words… |
 | `infra_relation` | `string` | `hosted_on`, `connects_to`, `depends_on`, `attaches_to`, `routes_to` | TOSCA-derived relation vocabulary for typed inter-resource edges in the infrastructure layer (snake_case, TOSCA-verbatim). `hosted_on` is the canonical placeme… |
 | `coupling` | `string` | `http`, `message`, `rpc`, `mcp`, `cli`, `graphql` … (9) | How two bounded contexts are connected: `http` for request and response over an API, `message` for events across a broker, `rpc` for a remote procedure call, `… |
 | `context_relationship` | `string` | `shared-kernel`, `customer-supplier`, `conformist`, `anticorruption-layer`, `open-host-service`, `published-language` … (8) | DDD strategic relationship between bounded contexts. Captures architectural intent beyond technical integration. |
@@ -465,6 +543,7 @@ _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/impacts_links`_
 | `spec_path` | `string` |  | Addressable path to any blueprint element. Format: [context.]layer[.category].ID[.field]. Examples: rules.classification.CR003, billing.rules.classification.CR… |
 | `change_kind` | `string` | `add`, `modify`, `deprecate`, `remove`, `rename`, `split` … (7) | Change type for change-impact analysis, as a decision records what it did to a spec path. Semver impact: add is minor, modify is minor or major, deprecate is m… |
 | `semver_impact` | `string` | `major`, `minor`, `patch` | Semantic versioning impact: major=breaking, minor=backward-compatible addition, patch=docs or clarification. |
+| `migration_executed_by` | `array<object>` |  | The teams that carry out a migration, each listed once. Absent, the team named in `owned_by` carries the migration out alone; when the migration names no ownin… |
 | `parameter_location` | `string` | `path`, `query`, `header`, `cookie` | Where a request parameter travels: in the path, the query string, a header or a cookie. The four locations OpenAPI names. |
 | `gateway_kind` | `string` | `and`, `xor`, `or` | How several branches of a process relate to one another: `and` takes every branch, `xor` exactly one, `or` one or more. The same three words describe a fork an… |
 | `sbvr_modality` | `string` | `necessary`, `obligatory`, `prohibited`, `permitted` | SBVR deontic modality expressing rule strength. |
@@ -475,6 +554,7 @@ _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/impacts_links`_
 | `release_target` | `union` |  | Target release, as either a milestone id (MS###) that resolves to a declared milestone or a free-form label ("MVP", "v1.1", "Q3-2026"). The typed branch is lis… |
 | `discovery_stage` | `string` | `hypothesis`, `exploring`, `validated`, `committed`, `obsolete` | Epistemic maturity of a governance entity. hypothesis: initial idea, no evidence yet. exploring: actively being investigated or researched. validated: evidence… |
 | `certainty` | `string` | `speculative`, `probable`, `confirmed` | Confidence level of a governance assertion or relationship. speculative: based on assumption or analogy. probable: supported by partial evidence. confirmed: va… |
+| `assertion_basis` | `string` | `verified`, `measured`, `claimed`, `inferred`, `assumed`, `unknown` | How an assertion was established, as the modeller declares it. A declared basis is not a measure of truth and checks nothing: no validator compares it with the… |
 | `severity_scale` | `string` | `low`, `medium`, `high`, `critical` | Magnitude of harm, ascending. low: minor inconvenience. medium: noticeable impact. high: major degradation. critical: system failure. |
 | `importance_scale` | `string` | `low`, `medium`, `high`, `critical` | Business-strategic weight, ascending. low: commodity. medium: supporting. high: essential. critical: core differentiator. |
 | `priority_scale` | `string` | `low`, `medium`, `high`, `critical` | Order of attention, ascending. low: nice to have. medium: should have. high: must have. critical: without it the thing it belongs to has no justification. |
@@ -524,20 +604,20 @@ _Source: `schema/v2.8/migration.schema.yaml#/$defs/entity_placement`_
 
 #### `entity_change`
 
-A change to a whole entity (node in the graph).
+A change to a whole entity (node in the graph). A part declared inside another entity changes through a property change on that entity: a process activity through its process's `activities`.
 
 **Required:** `kind`, `entity_type`, `target`
 
 | Property | Type | Req | Enum | Description |
 | --- | --- | --- | --- | --- |
 | `kind` | `ref → entity_change_kind` | ✓ |  |  |
-| `entity_type` | `string` | ✓ | `concept`, `actor`, `enumeration`, `association`, `operation`, `error` … (47) | Blueprint entity type. Routes validation to the appropriate schema. |
+| `entity_type` | `string` | ✓ | `concept`, `actor`, `enumeration`, `association`, `operation`, `error` … (66) | The kind of entity this change adds, changes or removes. Validation of `before` and `after` follows that kind's definition, and an added entity becomes the sam… |
 | `target` | `string` | ✓ |  | Entity identifier (typed ref, e.g., CN005, CMD012) or SpecPath. For add: new entity ID. For merge: comma-separated source IDs. For move: the entity that moves. |
 | `description` | `string` | - |  | Human-readable description of this change. |
-| `before` | `object` | - |  | Entity state before change. REQUIRED for modify, remove, merge. Enables rollback. |
-| `after` | `any` | - |  | Entity state after change. REQUIRED for add, modify, split. For split: array of entities. |
+| `before` | `object` | - |  | Entity state before change. REQUIRED for modify, remove, merge. Enables rollback. Its typed references resolve as those in `after` do. |
+| `after` | `any` | - |  | Entity state after the change. Required for add, modify and split; for split, an array of entities. It is validated against the definition its `entity_type` na… |
 | `reason` | `string` | - |  | Why this specific entity change is needed. |
-| `group` | `string` | - |  | Atomic group name. All changes with the same group must apply together or not at all. |
+| `group` | `string` | - |  | Atomic group name within the entities change collection. All entity changes sharing a group apply together or not at all; do not reuse the same group name acro… |
 | `order` | `integer` | - |  | Explicit ordering within this migration. Lower numbers apply first. |
 | `placement` | `ref → entity_placement` | - |  | Where the entity lands. Allowed on add, on split (every new piece lands there) and on merge (the result); required on move; not allowed on modify, deprecate, r… |
 | `placement_before` | `ref → entity_placement` | - |  | Move only: where the entity is declared before this change. Applying the move fails when the entity is declared elsewhere. Absent: the move applies wherever th… |
@@ -553,15 +633,15 @@ A change to individual properties on an existing entity.
 | Property | Type | Req | Enum | Description |
 | --- | --- | --- | --- | --- |
 | `kind` | `string` | ✓ | `set`, `unset`, `rename`, `append`, `remove-item` | Property operation: set=assign, unset=remove, rename=change name, append=add to array, remove-item=remove from array. |
-| `target` | `string` | ✓ |  | Entity identifier (typed ref, e.g., CN005, CMD012). |
-| `entity_type` | `string` | - |  | Entity type for validation routing. Same enum as entity_change.entity_type. |
+| `target` | `string` | ✓ |  | Entity identifier (typed ref, e.g., CN005, CMD012). A process activity has no entity of its own: to add, change or remove one, the target is its process (PRC##… |
+| `entity_type` | `string` | - |  | The kind of the target entity, from the vocabulary of `entity_change.entity_type`. It says how `value` is read; without it, the kind is the one whose id form t… |
 | `property` | `string` | ✓ |  | Property name or dot-path for nested properties (e.g., description, payload.model). |
-| `value` | `any` | - |  | New value for set/append operations. Type depends on the property. |
+| `value` | `any` | - |  | New value for set and append operations. Its type is the type of `property` on the target entity; for append, the type of one item of that list. A typed refere… |
 | `old_value` | `any` | - |  | Previous value for conflict detection and rollback. |
 | `new_name` | `string` | - |  | New property name for rename operations. |
 | `description` | `string` | - |  | Human-readable description of this property change. |
 | `reason` | `string` | - |  | Why this property is being changed. |
-| `group` | `string` | - |  | Atomic group name (same semantics as entity_change.group). |
+| `group` | `string` | - |  | Atomic group name within the properties change collection. Keep group names scoped to a single change collection. |
 | `order` | `integer` | - |  | Explicit ordering within this migration. |
 
 _Source: `schema/v2.8/migration.schema.yaml#/$defs/property_change`_
@@ -582,7 +662,7 @@ A change to a relationship (edge) between two entities.
 | `edge_properties` | `object` | - |  | Properties on the edge itself (policy, condition, mode for produces/reacts_to). |
 | `description` | `string` | - |  | Human-readable description of this relationship change. |
 | `reason` | `string` | - |  | Why this relationship is being changed. |
-| `group` | `string` | - |  | Atomic group name. |
+| `group` | `string` | - |  | Atomic group name within the relationships change collection. Keep group names scoped to a single change collection. |
 | `order` | `integer` | - |  | Explicit ordering within this migration. |
 
 _Source: `schema/v2.8/migration.schema.yaml#/$defs/relationship_change`_
@@ -602,7 +682,7 @@ Cross-cutting changes: tags, file restructuring, bulk operations, constitution a
 | `filter` | `object` | - |  | For bulk operations: filter criteria to select target entities. |
 | `description` | `string` | - |  | Human-readable description. |
 | `reason` | `string` | - |  | Why this meta change is needed. |
-| `group` | `string` | - |  | Atomic group name. |
+| `group` | `string` | - |  | Atomic group name within the meta change collection. Keep group names scoped to a single change collection. |
 | `order` | `integer` | - |  | Explicit ordering within this migration. |
 
 _Source: `schema/v2.8/migration.schema.yaml#/$defs/meta_change`_
@@ -652,11 +732,15 @@ One migration in the register.
 | `reversible` | `boolean` | - |  | Whether this migration can be undone from what the entry records. |
 | `inverse_summary` | `string` | - |  | How to undo this migration, in prose. Present when `reversible` is true and the steps are worth stating. |
 | `date` | `string` | - |  | When this migration was carried out, or is planned for (YYYY-MM-DD). |
-| `depends_on` | `array<ref → migration_ref>` | - |  | Migrations that apply before this one. |
-| `depends_on_reasons` | `array<ref → migration_dependency_reason>` | - |  | Why this migration waits for a migration in `depends_on`: one entry per dependency with a stated reason. A dependency without an entry states no reason. |
+| `dependencies` | `array<ref → migration_dependency>` | - |  | The migrations that apply before this one, each item naming one predecessor and, optionally, why this migration waits for it. Each predecessor is listed once:… |
+| `depends_on` | `array<ref → migration_ref>` | - |  | Deprecated: write `dependencies` instead. Migrations that apply before this one, read as `dependencies` are; validation warns where it is used. |
+| `depends_on_reasons` | `array<ref → migration_dependency_reason>` | - |  | Deprecated: write `dependencies` instead. Why this migration waits for a migration in `depends_on`: one entry per dependency with a stated reason. A dependency… |
 | `related_decisions` | `array<ref → decision_ref>` | - |  | Decisions (DC###) that motivated this migration, each listed once: the link a migration document states in `migration.related_decisions`. An id no decisions fi… |
 | `leverage_refs` | `array<ref → leverage_ref>` | - |  | Leverage points (LP###) whose change this migration carries out, wholly or in part, each listed once: the link a migration document states in `migration.levera… |
-| `owned_by` | `ref → owned_by` | - |  | The team that carries out this migration, as one release. Exactly one: a change too large for one team is several migrations joined by `depends_on`. Distinct f… |
+| `inquiry_refs` | `array<ref → inquiry_ref>` | - |  | Inquiries (INQ###) whose answer this migration waits on, each listed once: the link a migration document states in `migration.inquiry_refs`. It is distinct fro… |
+| `motivation_refs` | `ref → migration_motivation_refs` | - |  | The goals this migration supports, as its author states them, in `goals`: the statement a migration document makes in `migration.motivation_refs`. Each goal na… |
+| `owned_by` | `ref → owned_by` | - |  | The one team accountable for this migration: it answers for the change as one release, whichever teams carry it out. The teams that do the work are `executed_b… |
+| `executed_by` | `ref → migration_executed_by` | - |  | The teams that carry out this migration, each listed once. Absent, the team in `owned_by` carries it out alone. |
 | `change_stream_ref` | `ref → change_stream_ref` | - |  | The change stream this migration belongs to. At most one; absent means none. An id that `change_streams` in blueprint.yaml does not declare is a cross-referenc… |
 | `reach` | `ref → migration_reach` | - |  | The bounded contexts and domains this migration changes, stated by hand only where its changes cannot show them. Otherwise they are derived from the changes, a… |
 | `tracker_ref` | `ref → tracker_ref` | - |  | The item that stands for this migration in an external issue tracker, resolved to a link like every other `tracker_ref`. |
@@ -793,7 +877,10 @@ _Source: `schema/v2.8/render.manifest.schema.yaml` · root type `object`_
 | --- | --- | --- | --- | --- |
 | `model` | `string` | ✓ |  | Path to the project's model directory, relative to this file. |
 | `out` | `string` | - |  | Artifact root directory, relative to this file and living beside the model directory, not inside it. `.generated` is the conventional value for a manifest in `… |
+| `records` | `string` | - |  | Directory within the manifest directory for run notes and catalog receipts. A dot puts both families beside this file. Omitted, records go under the effective… |
 | `stamp` | `string` | ✓ |  | The single build stamp ("as of" date or instant) shared by every target in the run, so a partial re-render overwrites the same files a full run would rather th… |
+| `render_budget_seconds` | `number` | - |  | Target wall-time limit for advisories. Defaults to 120 seconds. Use `bp render --budget-seconds` to override it for one run. |
+| `locale` | `string` | - | `en`, `pl` | Presentation locale requested for this render run. Omit it to keep each renderer's existing English presentation. The `bp render --locale` flag overrides this… |
 | `stamp_in_filename` | `boolean` | - |  | Whether the delivery date leads each artifact's filename. True, the default, names an artifact `<stamp date>-<scope>-<target>.<view>.<ext>`, so a basename says… |
 | `omission_text` | `string` | - | `hidden`, `drawn` | Whether renderers draw omission text inside SVG, PNG and PDF pictures. `hidden` (default) keeps omission text off the canvas while leaving the full omission li… |
 | `omission_sections` | `string` | - | `hidden`, `included` | Whether document renderers include omission list sections in report HTML and PDF documents. `hidden` (default) leaves omission list sections out of the documen… |
@@ -802,6 +889,7 @@ _Source: `schema/v2.8/render.manifest.schema.yaml` · root type `object`_
 | `link_template` | `string` | - |  | Optional source-link URL template with `{file}`/`{line}` placeholders, passed through to every target whose renderer supports one. |
 | `contact` | `union` | - |  | Contact details stamped into generated contract specs (`info.contact`). Set this so a deliverable carries the owning organisation's identity rather than the ge… |
 | `license` | `union` | - |  | What `info.license` says in generated contract specs. A mapping with `name` (and optionally `url`) states the licence the delivery is under - set it so a deliv… |
+| `lookSource` | `object` | - |  | The project's print look for document PDFs, switched on only by this entry: nothing is read when it is omitted. Document PDFs take their heading, rule, accent… |
 | `defaults` | `object` | - |  | Values applied to every target unless the target overrides them. |
 | `targets` | `array<ref → target>` | ✓ |  | The project's full artifact set, one entry per renderer invocation. |
 | `groups` | `object` | - |  | Optional named sets of target ids, selectable together - e.g. the subset of targets that make up a single deliverable pack. |
@@ -826,7 +914,8 @@ _Source: `schema/v2.8/render.manifest.schema.yaml` · root type `object`_
 | `processes` | `array<string>` | - |  | Process ids for a target whose tool renders one process per invocation. The target fans out to one run per id, each with its own output folder. Only meaningful… |
 | `stories` | `array<string>` | - |  | SOFT-DEPRECATED (v2.8.10). The same list, under the name the unit carried before it was called a process. Read identically, so a manifest pointing at a model o… |
 | `themes` | `ref → themes` | - |  |  |
-| `formats` | `array<string>` | - |  | Output formats for this target, overriding the manifest's `defaults.formats`. |
+| `formats` | `union` | - |  | Output formats for this target, overriding defaults.formats. A list applies to every invocation. A map selects model formats for whole-model work and slices fo… |
+| `scopes` | `ref → target/$defs/scopes` | - |  | Target delivery scopes. Use [whole], [slices], or [whole, slices]. Slices use the model's declared layout.slices and require a tool and target kind that suppor… |
 | `slices` | `array<string>` | - |  | Narrow this target to the named slices: it renders once per named slice, into that slice's folder, and never as a whole-model artifact. Only meaningful on `glo… |
 | `per_slice` | `boolean` | - |  | Render this target once per slice the model declares, and never as a whole-model artifact. The dynamic form of `slices:`, and a different statement: `slices:`… |
 | `files` | `string` | - |  | `kind: per-file` only. Model-relative glob whose every match becomes one instance of this target, id `<id>:<file basename>`. Required for `per-file` and refuse… |
@@ -856,6 +945,19 @@ The staged changes a blueprint model is carrying, each one replayable and each o
 _Source: `schema/v2.8/tracked-migrations.schema.yaml` · root type `array`_
 
 #### Definitions
+
+#### `tracked_dependency`
+
+One migration of this register that this migration waits for, with the reason when its author states one.
+
+**Required:** `migration`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `migration` | `ref → tracked_migration_ref` | ✓ |  | The migration waited for: another entry of this register. An id the register does not hold is a cross-reference error. |
+| `reason` | `string` | - |  | Why this migration waits for that one, in plain language, for example a table both change or a decision that must be taken first. Without it the dependency sta… |
+
+_Source: `schema/v2.8/tracked-migrations.schema.yaml#/$defs/tracked_dependency`_
 
 #### `tracked_dependency_reason`
 
@@ -971,7 +1073,7 @@ _Source: `schema/v2.8/tracked-migrations.schema.yaml#/$defs/patch_op_delete`_
 
 #### `patch_op_move`
 
-Move one entity, with its text unchanged, into another file of the same layer and slice. Its id and every reference to it stay as they are. A destination that does not exist is created, and a source file the move empties keeps its empty container.
+Move one entity, with its text unchanged, into another file of the same layer and slice, or move a visual component from a bounded context's interactions file into the interactions file at the model root. Its id and every reference to it stay as they are. The destination file must already exist, and a source file the move empties keeps its empty container.
 
 **Required:** `op`, `target`, `file`
 
@@ -1058,11 +1160,15 @@ One migration: a named set of changes with a status, and once applied, a record 
 | `date` | `string` | - |  | When the migration was created (YYYY-MM-DD). |
 | `description` | `string` | - |  | What this migration does and why, in plain language. |
 | `breaking` | `boolean` | - |  | Whether applying this migration breaks readers of the model as it stands. |
-| `depends_on` | `array<ref → tracked_migration_ref>` | - |  | Migrations that must apply before this one. |
-| `depends_on_reasons` | `array<ref → tracked_dependency_reason>` | - |  | Why this migration waits for a migration in `depends_on`: one entry per dependency with a stated reason. A dependency without an entry states no reason. |
+| `dependencies` | `array<ref → tracked_dependency>` | - |  | The migrations of this register that must apply before this one, each item naming one predecessor and, optionally, why this migration waits for it. Each predec… |
+| `depends_on` | `array<ref → tracked_migration_ref>` | - |  | Deprecated: write `dependencies` instead. Migrations that must apply before this one, read as `dependencies` are; validation warns where it is used. |
+| `depends_on_reasons` | `array<ref → tracked_dependency_reason>` | - |  | Deprecated: write `dependencies` instead. Why this migration waits for a migration in `depends_on`: one entry per dependency with a stated reason. A dependency… |
 | `related_decisions` | `array<ref → decision_ref>` | - |  | Decisions (DC###) that motivated this migration, each listed once. An id no decisions file of the model declares is a cross-reference error. Without the list,… |
 | `leverage_refs` | `array<ref → leverage_ref>` | - |  | Leverage points (LP###) whose change this migration carries out, wholly or in part, each listed once. The link is stated here, beside the decisions that motiva… |
-| `owned_by` | `ref → owned_by` | - |  | The team that carries out this migration, as one release. Exactly one: a change too large for one team is several migrations joined by `depends_on`. Distinct f… |
+| `inquiry_refs` | `array<ref → inquiry_ref>` | - |  | Inquiries (INQ###) whose answer this migration waits on, each listed once: open questions that must be settled before it is applied, or whose answer may change… |
+| `motivation_refs` | `ref → migration_motivation_refs` | - |  | The goals this migration supports, as its author states them, in `goals`. Each goal names a Goal the model the register sits beside declares, in a model file o… |
+| `owned_by` | `ref → owned_by` | - |  | The one team accountable for this migration: it answers for the change as one release, whichever teams carry it out. The teams that do the work are `executed_b… |
+| `executed_by` | `ref → migration_executed_by` | - |  | The teams that carry out this migration, each listed once. Absent, the team in `owned_by` carries it out alone. |
 | `change_stream_ref` | `ref → change_stream_ref` | - |  | The change stream this migration belongs to. At most one; absent means none. An id that `change_streams` in the model's blueprint.yaml does not declare is a cr… |
 | `reach` | `ref → migration_reach` | - |  | The bounded contexts and domains this migration changes, stated by hand only where its changes cannot show them. Otherwise they are derived from the changes, a… |
 | `tracker_ref` | `ref → tracker_ref` | - |  | The item that stands for this migration in an external issue tracker, resolved to a link like every other `tracker_ref`. |
@@ -1193,6 +1299,7 @@ A system or organizational party. In the nested form it carries the bounded cont
 | `properties` | `ref → entity_properties` | - |  |  |
 | `owned_by` | `ref → owned_by` | - |  | Party-level ownership override. |
 | `tags` | `ref → tags` | - |  |  |
+| `provenance` | `ref → provenance` | - |  | How the model knows this party exists and plays this part in the architecture, how sure it is and on what evidence. Optional. One party is one node: where seve… |
 
 _Source: `schema/v2.8/design/arch.schema.yaml#/$defs/party`_
 
@@ -1294,6 +1401,9 @@ A deployable service or component within a bounded context.
 | `imports` | `array<union>` | - |  | The libraries this service is built on: a package it imports or a component it embeds, so that its build contains them. Each item names, by its exact declared… |
 | `uses` | `array<ref → service_ref>` | - |  | The services this one depends on while running, stated at the level of a container diagram ("orders uses payments"): the statement to make before the contracts… |
 | `routes_to` | `array<ref → service_ref>` | - |  | The backend services this one forwards requests to: it receives a request and passes it on to each named service, the statement a gateway or a backend for fron… |
+| `runs_in` | `union` | - |  | The deployable host service (SVC###), or nonempty unique list of host services, that supplies this service's runtime boundary in the selected model state. Arra… |
+| `standalone_runtime` | `any` | - |  | Asserts that this service runs as its own separately executing runtime boundary in the selected model state, independent of `servers` or infrastructure placeme… |
+| `serves_context_refs` | `array<ref → bounded_context_ref>` | - |  | Bounded contexts (BC###) that this container explicitly serves in the selected model state, beside its declaring context and the declaring contexts of modules… |
 | `summary` | `string` | - |  | Brief description of what this service does. |
 | `description` | `string` | - |  | Full description of this service's purpose, responsibilities, and domain role. |
 | `properties` | `ref → entity_properties` | - |  |  |
@@ -1718,7 +1828,8 @@ Relationship owned by the containing concept. Subject is implicit (the owning co
 | --- | --- | --- | --- | --- |
 | `predicate` | `string` | ✓ | `part-of`, `contains`, `owned-by`, `derived-from`, `extends`, `classifies` | Ownership-oriented relationship type. |
 | `object` | `ref → concept_ref` | ✓ |  | Target concept of this relationship. |
-| `cardinality` | `string` | - |  | Multiplicity (e.g. 1..*, 0..1, *..*). |
+| `cardinality` | `string` | - |  | A single value states multiplicity at the object end. A colon ratio states multiplicity from subject to object. Without a claim for an end, its multiplicity is… |
+| `subject_cardinality` | `string` | - |  | Multiplicity at the declaring concept for one instance of the object concept, such as 0..1. Use a single-end value. Without a subject-end claim, its multiplici… |
 | `description` | `string` | - |  | Optional clarification of this specific relationship instance. |
 | `properties` | `ref → entity_properties` | - |  |  |
 
@@ -1770,6 +1881,7 @@ A persona archetype: goals, pain points, jobs to be done and demographics for on
 | `context` | `string` | - |  | Typical environment or workflow context. |
 | `demographics` | `object` | - |  | Demographic attributes. Open object - keys vary by domain. Common: role, industry, team_size, experience_years. |
 | `description` | `string` | - |  | Human-readable description of this persona. |
+| `provenance` | `ref → provenance` | - |  | How this description of the people behind a role was established, how sure the model is of it and on what evidence, such as interviews, a survey or usage data.… |
 | `tags` | `ref → tags` | - |  |  |
 
 _Source: `schema/v2.8/design/concepts.schema.yaml#/$defs/persona`_
@@ -1825,7 +1937,8 @@ Cross-concept relationship where neither side clearly owns the other.
 | `predicate` | `string` | ✓ | `depends-on`, `uses`, `correlates-with`, `maps-to`, `triggers`, `competes-with` … (7) | Relationship type between the two concepts. |
 | `subject` | `ref → concept_ref` | ✓ |  | Source concept of this association. |
 | `object` | `ref → concept_ref` | ✓ |  | Target concept of this association. |
-| `cardinality` | `string` | - |  | Multiplicity (e.g. 1..*, 0..1, *..*). |
+| `cardinality` | `string` | - |  | A single value states multiplicity at the object end. A colon ratio states multiplicity from subject to object. Without a claim for an end, its multiplicity is… |
+| `subject_cardinality` | `string` | - |  | Multiplicity at the subject concept for one instance of the object concept, such as 0..1. Use a single-end value. Without a subject-end claim, its multiplicity… |
 | `description` | `string` | - |  | Optional clarification of this association. |
 | `properties` | `ref → entity_properties` | - |  |  |
 | `tags` | `ref → tags` | - |  |  |
@@ -2266,6 +2379,7 @@ An identified opportunity to run operations concurrently. Documents relationship
 | `tags` | `ref → tags` | - |  |  |
 | `code_refs` | `ref → code_refs` | - |  |  |
 | `implementation` | `ref → implementation` | - |  | Whether this opportunity is taken in the system yet. Absent means unclear. |
+| `provenance` | `ref → provenance` | - |  | How the model knows these operations can run concurrently, how sure it is and on what evidence: for example a trace showing they never read each other's result… |
 
 _Source: `schema/v2.8/design/dynamics.schema.yaml#/$defs/parallelism_opportunity`_
 
@@ -2292,6 +2406,7 @@ Runtime ordering constraint between operations. Absorbs v1 execution_order and c
 | `tags` | `ref → tags` | - |  |  |
 | `code_refs` | `ref → code_refs` | - |  |  |
 | `implementation` | `ref → implementation` | - |  | Whether this constraint holds in the system yet. Absent means unclear. |
+| `provenance` | `ref → provenance` | - |  | How the model knows this ordering is required, how sure it is and on what evidence: for example code that refuses to continue until the earlier operation compl… |
 
 _Source: `schema/v2.8/design/dynamics.schema.yaml#/$defs/ordering_constraint`_
 
@@ -2316,6 +2431,7 @@ A documented concurrency hazard with mitigation strategy. Proactive identificati
 | `tags` | `ref → tags` | - |  |  |
 | `code_refs` | `ref → code_refs` | - |  |  |
 | `implementation` | `ref → implementation` | - |  | Whether this race exists in the system today. Absent means unclear. |
+| `provenance` | `ref → provenance` | - |  | How the model knows this hazard exists, how sure it is and on what evidence: a race seen in a load test or an incident and one only suspected from reading the… |
 
 _Source: `schema/v2.8/design/dynamics.schema.yaml#/$defs/race_condition`_
 
@@ -2397,6 +2513,7 @@ _Source: `schema/v2.8/design/infrastructure.schema.yaml` · root type `object`_
 | `topology` | `ref → deployment_topology` | - |  | Deployment topology: how services are placed across tiers, regions, and environments. |
 | `bindings` | `array<ref → binding>` | - |  | (resource-type × environment) → implementation bindings (BND###, v2.7.7). A binding resolves an abstract need / resource-type in a specific environment to a co… |
 | `deployment_scopes` | `array<ref → deployment_scope>` | - |  | Deployment scopes (DSC###, v2.7.7) - the management / lifecycle / ownership / billing partitions that OWN resources: Azure Resource Groups + Subscriptions, AWS… |
+| `telemetry` | `ref → telemetry_section` | - |  | Typed telemetry routes, log conventions and dashboard viewpoints. Optional. The section may appear in any infrastructure document; the convention is one dedica… |
 
 #### Definitions
 
@@ -2422,6 +2539,8 @@ An infrastructure resource with platform identity and per-environment configurat
 | `code_refs` | `ref → code_refs` | - |  |  |
 | `type_ref` | `ref → resource_type_ref` | - |  | Optional typed reference to a resource type (RT###) in the resource-type catalog. Resolves to the type's inputs/outputs contract; the concrete platform realiza… |
 | `scope_ref` | `ref → deployment_scope_ref` | - |  | Optional management/lifecycle partition (DSC###) this resource is owned in - its resource-group / namespace / host-pool. Distinct from `hosted_on` (runtime pla… |
+| `system_ref` | `ref → party_ref` | - |  | The system party (PRT###) that this logical database or message broker container belongs to. Applies only to resources with `kind: database` or `kind: broker`.… |
+| `serves_context_refs` | `array<ref → bounded_context_ref>` | - |  | Bounded contexts (BC###) whose data or messaging responsibility this logical database or message broker container explicitly serves. Nonempty unique list of ex… |
 | `hosting_model` | `string` | - | `managed-service`, `vm`, `container`, `bare-metal`, `serverless`, `network-link` … (7) | Substrate-neutral realization classifier: HOW the resource is hosted - a managed cloud/PaaS service, an IaaS/on-prem VM, a container, bare metal, serverless, a… |
 | `relations` | `array<ref → infra_relation_edge>` | - |  | Typed inter-resource relations (TOSCA vocabulary) - the typed replacement for untyped links in the `properties` bag. `hosted_on` is the canonical placement edg… |
 | `iac_refs` | `ref → iac_refs` | - |  | Infrastructure-as-Code traceability for this resource - the analogue of code_refs for infra. Spans cloud provisioners AND on-prem config-management. |
@@ -2433,6 +2552,7 @@ An infrastructure resource with platform identity and per-environment configurat
 | `identity` | `ref → resource_identity` | - |  | Optional workload identity this resource runs as (cross-cutting). Neutral-named - a cloud managed identity OR an on-prem AD / k8s service account. |
 | `access` | `array<ref → access_grant>` | - |  | Optional RBAC access grants (identity × target × role triples). Neutral - cloud IAM OR on-prem AD/LDAP. Semantic level only; mechanics live in the module. |
 | `observability` | `ref → observability_binding` | - |  | Optional per-resource telemetry wiring - where this resource sends logs/metrics (AVM calls this 'diagnostics'). Neutral: cloud diagnostics OR on-prem syslog/SN… |
+| `telemetry_roles` | `ref → telemetry_roles` | - |  | Optional parts this resource plays for telemetry: collector, store, viewer, or several. |
 | `redundancy` | `ref → redundancy` | - |  | Optional availability-domain spread (AVM calls this 'zones'). Neutral: cloud AZs/regions OR on-prem sites/racks. |
 | `encryption_key` | `ref → encryption_key` | - |  | Optional encryption-key posture (AVM calls this 'customer_managed_key'). Neutral: cloud KMS/Key-Vault OR on-prem HSM/Vault. A key REFERENCE, never key material. |
 | `deployment_unit` | `ref → deployment_unit` | - |  | Optional deployment-unit boundary (carried; no generator consumes it in v2.7.7). |
@@ -2696,7 +2816,7 @@ _Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/access_grant`_
 
 #### `observability_binding`
 
-Where this resource sends its telemetry - named for the concern (AVM calls this 'diagnostics'): logs and metrics sinks. Substrate-neutral: cloud diagnostic settings OR on-prem syslog/SNMP/Prometheus. Distinct from the quality-layer `observability` STRATEGY (product-wide); this is per-resource wiring.
+Where this resource sends its telemetry - named for the concern (AVM calls this 'diagnostics'): logs and metrics sinks. Substrate-neutral: cloud diagnostic settings OR on-prem syslog/SNMP/Prometheus. Distinct from the quality-layer `observability` STRATEGY (product-wide); this is per-resource wiring. Each entry is a label: it names no entity. A telemetry flow (`telemetry.flows`) states one entry…
 
 | Property | Type | Req | Enum | Description |
 | --- | --- | --- | --- | --- |
@@ -2738,6 +2858,361 @@ Optional deployment-unit boundary (carried; no generator consumes it in v2.7.7):
 
 _Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/deployment_unit`_
 
+#### `telemetry_section`
+
+The telemetry routes, log conventions and dashboard viewpoints this infrastructure document declares. The roles a resource plays for telemetry (collector, store, viewer) are stated on the resource in `telemetry_roles`. Every list is optional, and the section may appear in any infrastructure document; references cross documents by full id.
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `flows` | `array<ref → telemetry_flow>` | - |  | Telemetry flows: one entry per hop, per signal, from a source to a collector or a store. |
+| `log_conventions` | `array<ref → log_convention>` | - |  | Versioned log record contracts that log flows name in `convention_ref`. |
+| `viewpoints` | `array<ref → telemetry_viewpoint>` | - |  | Dashboard viewpoints: the concerns a dashboard answers, who holds them, and where it is displayed. |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_section`_
+
+#### `telemetry_flow`
+
+One hop of telemetry: one signal, from one source to one collector or store, in the environments it names. The arrow points the way the data travels, also when the receiving side opens the connection (a scrape or a file tail). A route through collectors is a chain of flows joined by `fed_by`; nothing joins two flows unless a flow states it, so a collector with several inputs forwards only what it…
+
+**Required:** `id`, `signal`, `source`, `target`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `ref → telemetry_flow_ref` | ✓ |  | Typed flow id (TFL###). |
+| `signal` | `ref → telemetry_signal` | ✓ |  | The one signal this flow carries. Logs, metrics and traces of the same source travel as separate flows. |
+| `source` | `union` | ✓ |  | Where the records come from: a service (SVC###) that emits them, or a resource (IR###) that emits them or forwards them as a collector. A flow that leaves a co… |
+| `target` | `ref → infra_resource_ref` | ✓ |  | The resource (IR###) that receives the records: a collector, or a store that retains them. Its `telemetry_roles` say which. |
+| `stream_ref` | `ref → telemetry_stream_ref` | - |  | The stream (TSM###) of the target store the records land in. It must be a stream the target declares. Absent: the flow names the store only, and the store's ow… |
+| `environment_refs` | `array<ref → environment_ref>` | - |  | The environments (ENV###) in which this hop exists. Absent: the environments are not stated, and the flow is not placed in any one environment's route. |
+| `acquisition` | `string` | - | `push`, `scrape`, `tail` | How the records move. push=the source sends them; scrape=the target reads them from an endpoint of the source on an interval; tail=the target reads records the… |
+| `protocol` | `string` | - |  | Wire protocol and transport (e.g. OTLP/gRPC, OTLP/HTTP, Prometheus exposition, file read). |
+| `encoding` | `string` | - |  | How a record is serialized on this hop (e.g. protobuf, json, json-lines, plain-text). |
+| `convention_ref` | `ref → log_convention_ref` | - |  | The log convention (LGC###) that the records on this flow follow: their fields, levels, correlation and permitted content. Log flows only. A reader opens the f… |
+| `instrumentation_refs` | `array<union>` | - |  | The libraries that create or export the records in the source: a third-party package (PKG###), such as a logging library and its exporter, or a library the org… |
+| `capture` | `ref → telemetry_capture` | - |  | For a tail flow: where the records were written and how the reader picks them up. Required with `acquisition: tail` and allowed only there. |
+| `fed_by` | `array<ref → telemetry_flow_ref>` | - |  | The incoming flows whose records this flow carries onward. Each named flow ends at this flow's source, which is then a collector, and carries the same signal.… |
+| `transforms` | `array<ref → telemetry_transform>` | - |  | What the source collector does to the records before they leave on this flow: parsing, mapping, redaction, filtering, sampling or aggregation. A flow whose con… |
+| `carries` | `array<union>` | - |  | Named measurements this flow carries: quality metrics (MT###) and observability signals of the quality layer that declare an id (OBS###). |
+| `legacy_sink` | `string` | - |  | An entry of the source resource's `observability.logs_to` or `observability.metrics_to`, written exactly as it appears there, that this flow states as a typed… |
+| `implementation` | `ref → implementation` | - |  | Whether this hop exists yet. Absent means unclear. |
+| `provenance` | `ref → provenance` | - |  | How sure the model is that this hop exists as stated, and on what evidence, such as a collector configuration or an exporter setting. It is about the hop alone… |
+| `description` | `string` | - |  | What a reader needs to know about this hop that its fields do not say. |
+| `tags` | `ref → tags` | - |  |  |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_flow`_
+
+#### `telemetry_capture`
+
+Where tailed records sit before a reader takes them, which is what lets them outlive the process that wrote them. Records still in the process's buffers when it exits, and files lost with their host, are not captured.
+
+**Required:** `medium`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `medium` | `string` | ✓ | `stdout`, `stderr`, `file` | Where the source writes the records: its standard output, its standard error, or a file. |
+| `location` | `string` | - |  | The path or pattern the reader follows (e.g. /var/log/containers/order-worker-*.log). A logical location, not a secret. |
+| `written_by` | `string` | - | `application`, `runtime` | Who puts the records in the file the reader follows: the application itself, or the runtime that captures its stdout or stderr (a container runtime or a servic… |
+| `resume` | `string` | - | `persisted-offset`, `end-of-file`, `start-of-file`, `unknown` | Where the reader continues after it restarts. persisted-offset=from the position it stored, so nothing is skipped or repeated; end-of-file=from the end, skippi… |
+| `rotation` | `string` | - |  | How the file is rotated and whether the reader follows a rotated file (e.g. 'runtime rotates at 10 MB, reader follows renamed files'). |
+| `overlap` | `ref → telemetry_overlap` | - |  | Other flows that may carry the same records from the same source, such as a direct export. |
+| `description` | `string` | - |  | What else a reader needs to know about this capture, such as what can still be lost. |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_capture`_
+
+#### `telemetry_overlap`
+
+Flows of the same source and signal whose records may coincide with this flow's, and what keeps them from arriving twice.
+
+**Required:** `flow_refs`, `handling`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `flow_refs` | `array<ref → telemetry_flow_ref>` | ✓ |  | The overlapping flows (TFL###). |
+| `handling` | `string` | ✓ | `disjoint`, `deduplicated`, `duplicated`, `unknown` | disjoint=the flows carry different records (e.g. this one only output written before exporting starts or after a crash); deduplicated=a stage removes repeated… |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_overlap`_
+
+#### `telemetry_transform`
+
+One processing step a collector applies before records leave on a flow.
+
+**Required:** `kind`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `kind` | `string` | ✓ | `parse`, `map`, `redact`, `filter`, `sample`, `aggregate` | parse=turns plain text into structured records; map=renames or restructures fields; redact=removes or masks content; filter=drops records; sample=keeps a share… |
+| `applies_to` | `array<ref → telemetry_flow_ref>` | - |  | The inputs in `fed_by` this step applies to. Absent: all of them. |
+| `description` | `string` | - |  | The rule in words (e.g. 'regex parser for the batch job's text lines', 'keep 10% of traces'). |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_transform`_
+
+#### `log_convention`
+
+A versioned contract for log records: which fields a record has and of what type, which levels it uses and how they map to standard severities, how it is correlated with traces, and what it must never contain. Log flows name it, so every flow that carries the same records points at one definition. A new version is a new entry that names the one it supersedes.
+
+**Required:** `id`, `name`, `version`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `ref → log_convention_ref` | ✓ |  | Typed convention id (LGC###). |
+| `name` | `string` | ✓ |  | Convention name, shared by its versions (e.g. 'Shop Log'). |
+| `version` | `string` | ✓ |  | The version of the convention this entry defines, compared as text (e.g. '1', '2.1'). |
+| `supersedes` | `ref → log_convention_ref` | - |  | The earlier version this entry replaces, when there is one. |
+| `record_form` | `string` | - | `structured`, `plain-text` | structured=each record is a set of named, typed fields; plain-text=each record is a line of text, whose fields a parser has to extract before the record can be… |
+| `base` | `ref → log_convention_base` | - |  | The standard this convention builds on, at a pinned version. |
+| `fields` | `array<ref → log_field>` | - |  | The fields of a record, each with its type and whether it is always present. |
+| `severity_levels` | `array<ref → severity_level>` | - |  | The levels records use and the standard severity each one maps to. |
+| `correlation` | `ref → log_correlation` | - |  | How a record is tied to the trace and span that were active when it was written. |
+| `sensitive_data` | `ref → log_sensitive_data` | - |  | What a record must never contain, and how that is enforced. |
+| `examples` | `array<object | string>` | - |  | Synthetic sample records, as logical fields (an object) or as one written line (a string). Samples contain no real personal data, credentials or customer ident… |
+| `description` | `string` | - |  | Where the convention applies and anything a reader needs before changing it. |
+| `provenance` | `ref → provenance` | - |  | How sure the model is that records follow this convention, and on what evidence. |
+| `tags` | `ref → tags` | - |  |  |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/log_convention`_
+
+#### `log_convention_base`
+
+A published standard a log convention builds on.
+
+**Required:** `standard`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `standard` | `string` | ✓ |  | Standard name (e.g. 'OpenTelemetry Logs Data Model', 'Elastic Common Schema'). |
+| `version` | `string` | - |  | The pinned version of the standard or of its semantic conventions (e.g. '1.38.0'). |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/log_convention_base`_
+
+#### `log_field`
+
+One field of a log record.
+
+**Required:** `name`, `type`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `name` | `string` | ✓ |  | Field name as it appears in the record (e.g. Timestamp, SeverityText, Attributes.OrderId). |
+| `type` | `string` | ✓ | `string`, `number`, `integer`, `boolean`, `object`, `array` | Value type, as a JSON Schema type name. |
+| `format` | `string` | - |  | Format of a string value (e.g. date-time, hex). |
+| `presence` | `string` | - | `required`, `when-available`, `optional` | required=every record has it; when-available=present whenever the source has the value, such as a trace id while a span is active; optional=may be absent. |
+| `description` | `string` | - |  | What the field means and the rule for an absent or malformed value. |
+| `example` | `any` | - |  | A synthetic sample value. |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/log_field`_
+
+#### `severity_level`
+
+One level a record can carry, and the standard severity it maps to.
+
+**Required:** `level`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `level` | `string` | ✓ |  | The level as the logging library names it (e.g. Information, Fatal). |
+| `number` | `integer` | - |  | The OpenTelemetry severity number it maps to (1-24: TRACE 1-4, DEBUG 5-8, INFO 9-12, WARN 13-16, ERROR 17-20, FATAL 21-24). |
+| `text` | `string` | - |  | The severity text the record carries (e.g. INFO, ERROR). |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/severity_level`_
+
+#### `log_correlation`
+
+How records are tied to traces.
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `context` | `string` | - | `w3c-trace-context`, `other`, `none` | The trace context standard whose ids the records carry, or none. |
+| `fields` | `array<string>` | - |  | The record fields that carry the correlation ids (e.g. TraceId, SpanId). |
+| `description` | `string` | - |  | Rules a reader needs, such as that a record can name a trace that sampling dropped. |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/log_correlation`_
+
+#### `log_sensitive_data`
+
+Content records must never carry.
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `prohibited` | `array<string>` | - |  | Kinds of content that are prohibited (e.g. credentials, raw request bodies, personal identifiers). |
+| `handling` | `string` | - |  | Where prohibited content is removed and how (e.g. 'redacted in the library before export and before writing to a file'). |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/log_sensitive_data`_
+
+#### `telemetry_viewpoint`
+
+What a dashboard is for: the concerns it answers, the actors who hold them, and the viewers it is displayed in. It describes the purpose, not the dashboard: panels, queries and layout stay in the dashboard itself, which `dashboards` may point at.
+
+**Required:** `id`, `name`, `concerns`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `ref → telemetry_viewpoint_ref` | ✓ |  | Typed viewpoint id (VPT###). |
+| `name` | `string` | ✓ |  | Viewpoint name (e.g. 'Service health'). |
+| `concerns` | `array<ref → viewpoint_concern>` | ✓ |  | The questions this viewpoint answers, each with the actors who hold it. |
+| `viewer_refs` | `array<ref → infra_resource_ref>` | - |  | The viewers (IR### with a viewer role) this viewpoint is displayed in. |
+| `indicator_refs` | `array<union>` | - |  | Quality metrics, SLOs and KPIs the viewpoint shows. |
+| `dashboards` | `array<ref → dashboard_reference>` | - |  | Deployed dashboards that realize this viewpoint, by reference only. |
+| `description` | `string` | - |  | What a reader needs to know about this viewpoint that its fields do not say. |
+| `implementation` | `ref → implementation` | - |  | Whether a dashboard realizing this viewpoint exists yet. Absent means unclear. |
+| `provenance` | `ref → provenance` | - |  | How sure the model is that these actors hold these concerns, and on what evidence. |
+| `tags` | `ref → tags` | - |  |  |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_viewpoint`_
+
+#### `viewpoint_concern`
+
+One question a viewpoint answers, and who asks it.
+
+**Required:** `statement`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `statement` | `string` | ✓ |  | The question in the actors' words (e.g. 'Is checkout degraded, and which dependency explains it?'). |
+| `actor_refs` | `array<ref → actor_ref>` | - |  | The actors (ACT###) who hold this concern and use the viewpoint to address it. |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/viewpoint_concern`_
+
+#### `dashboard_reference`
+
+A pointer to one deployed dashboard. The model never holds the dashboard's definition.
+
+**Required:** `reference`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `reference` | `string` | ✓ |  | Where the dashboard is found: a URL, a dashboard uid, or a file path in source control. |
+| `kind` | `string` | - |  | The product's name for it (e.g. grafana-dashboard, azure-workbook). |
+| `title` | `string` | - |  | The dashboard's title as its viewer shows it. |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/dashboard_reference`_
+
+#### `telemetry_roles`
+
+The parts this resource plays in moving, keeping and showing telemetry. A resource may play several, such as a managed service that both stores telemetry and offers a query experience. Distinct from `observability`, which states where the resource sends its own telemetry.
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `collector` | `ref → collector_role` | - |  |  |
+| `store` | `ref → store_role` | - |  |  |
+| `viewer` | `ref → viewer_role` | - |  |  |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_roles`_
+
+#### `collector_role`
+
+This resource receives or reads telemetry, may process it, and forwards it on flows that name their inputs in `fed_by`.
+
+**Required:** `placement`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `placement` | `string` | ✓ | `agent`, `gateway` | agent=runs on the same host or node as the workloads it serves, so it can read their files and captured output; gateway=a shared endpoint that receives telemet… |
+| `description` | `string` | - |  | What this collector does that its flows do not say. |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/collector_role`_
+
+#### `store_role`
+
+This resource retains telemetry so that it can be queried later. A store declared without retention or volume still places the data: a reader is told the values are not stated.
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `retention` | `ref → retention_policy` | - |  | Retention for every stream of this store that states none of its own. |
+| `volume` | `array<ref → volume_measure>` | - |  | Ingest into the whole store. |
+| `streams` | `array<ref → telemetry_stream>` | - |  | The places inside this store where one signal is retained, when they differ in retention or matter to a reader. |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/store_role`_
+
+#### `telemetry_stream`
+
+A place inside one store where one signal is retained: a table, an index, a tenant, a label stream or a time-series database.
+
+**Required:** `id`, `name`, `signal`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `ref → telemetry_stream_ref` | ✓ |  | Typed stream id (TSM###). |
+| `name` | `string` | ✓ |  | Stream name (e.g. 'Application logs'). |
+| `signal` | `ref → telemetry_signal` | ✓ |  | The signal retained here. |
+| `selector` | `string` | - |  | How the product identifies this stream (e.g. a table name, an index pattern, a tenant id, a label selector). |
+| `retention` | `ref → retention_policy` | - |  | Retention of this stream. Absent: the store's retention applies. |
+| `volume` | `array<ref → volume_measure>` | - |  | Ingest into this stream. Logs use records/s, MB/day or GB/day. Metrics use active-series or samples/s. Traces use spans/s. |
+| `description` | `string` | - |  | What a reader needs to know about this stream. |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_stream`_
+
+#### `retention_policy`
+
+How long or how much telemetry is kept. A period is a whole number followed by h (hours), d (days), w (weeks) or y (years), the form compliance retention periods use.
+
+**Required:** `basis`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `period` | `string` | - |  | How long data stays available for interactive queries (e.g. 30d). |
+| `total_period` | `string` | - |  | How long data is kept in any tier, archive included, when longer than `period`. |
+| `size_limit` | `ref → size_limit` | - |  | A size cap after which the oldest data is removed. |
+| `basis` | `string` | ✓ | `configured`, `product-default`, `unknown` | configured=set in the deployment; product-default=the product's default, nothing set; unknown=looked for and not established, in which case no value is stated. |
+| `description` | `string` | - |  | Tiers, exceptions and where the setting lives. |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/retention_policy`_
+
+#### `size_limit`
+
+A storage size.
+
+**Required:** `value`, `unit`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `value` | `number` | ✓ |  | The size, in `unit`. |
+| `unit` | `string` | ✓ | `MB`, `GB`, `TB` | Decimal storage unit. |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/size_limit`_
+
+#### `volume_measure`
+
+One measurement or estimate of how much telemetry arrives.
+
+**Required:** `unit`, `basis`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `value` | `number` | - |  | The amount, in `unit`. |
+| `unit` | `string` | ✓ | `records/s`, `spans/s`, `samples/s`, `active-series`, `MB/day`, `GB/day` | Unit of the amount. |
+| `statistic` | `string` | - | `average`, `peak` | Whether the amount is an average or a peak over `window`. |
+| `window` | `string` | - |  | The period the amount was measured or estimated over (e.g. 7d). |
+| `bytes` | `string` | - | `payload`, `billable`, `stored` | For MB/day and GB/day: whether the size is the sent payload, the billed ingestion or the stored size. |
+| `basis` | `string` | ✓ | `measured`, `estimated`, `unknown` | measured=read from the running system; estimated=calculated; unknown=looked for and not established, in which case no value is stated. |
+| `measured_on` | `string` | - |  | The date (YYYY-MM-DD) of the measurement or estimate. |
+| `description` | `string` | - |  | Where the number comes from and what it includes, such as sampling or fan-out. |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/volume_measure`_
+
+#### `viewer_role`
+
+This resource is where people query and look at telemetry, such as Grafana or Application Insights.
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `queries` | `array<ref → viewer_query>` | - |  | The stores this viewer reads from. Reading is not a data flow: nothing is copied into the viewer. |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/viewer_role`_
+
+#### `viewer_query`
+
+One store a viewer queries.
+
+**Required:** `store_ref`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `store_ref` | `ref → infra_resource_ref` | ✓ |  | The store (IR### with a store role) the viewer queries. |
+| `stream_refs` | `array<ref → telemetry_stream_ref>` | - |  | The streams of that store the viewer reads. Absent: every stream of the store. |
+| `description` | `string` | - |  | How the viewer reaches the store (e.g. a data source name). |
+
+_Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/viewer_query`_
+
 #### Value definitions
 
 | Definition | Type | Values | Description |
@@ -2754,7 +3229,7 @@ _Source: `schema/v2.8/design/infrastructure.schema.yaml#/$defs/deployment_unit`_
 
 **Blueprint UI**
 
-Design Plane: User interface screens, actions, and navigation. Cross-links to models, operations, goals, decisions, tests, and stories for CIA traceability from domain changes to UI impact.
+Design Plane: User interface screens, reusable visual components, actions, and navigation. Cross-links to models, operations, goals, decisions, tests, and stories for CIA traceability from domain changes to UI impact.
 
 _Source: `schema/v2.8/design/interactions.schema.yaml` · root type `object`_
 
@@ -2772,6 +3247,7 @@ _Source: `schema/v2.8/design/interactions.schema.yaml` · root type `object`_
 | `tags` | `ref → tags` | - |  |  |
 | `owned_by` | `ref → owned_by` | - |  | File-level ownership default. Entities inherit unless overridden. |
 | `screens` | `array<ref → screen>` | - |  | UI screens the user interacts with. Each screen links to the models it displays, goals it serves, and stories it participates in. |
+| `visual_components` | `array<ref → visual_component>` | - |  | Reusable visual components placed on screens and inside other components. An interactions file in a bounded context folder holds the components that context ow… |
 | `actions` | `array<ref → action>` | - |  | User-initiated actions on screens that trigger domain operations. Links UI interactions to domain behavior. |
 | `navigation` | `array<ref → navigation>` | - |  | Directed transitions between screens. Defines the UI flow graph with optional conditions. |
 | `design_references` | `object` | - |  | External design artifact links for PRD design section. All fields optional - include what exists. |
@@ -2791,6 +3267,7 @@ A UI screen or view the user interacts with. Links to models, goals, decisions, 
 | `summary` | `string` | - |  | One-line summary for listings. |
 | `description` | `string` | - |  | Detailed screen purpose and content overview. |
 | `uses_models` | `array<ref → model_ref>` | - |  | Data models this screen displays or consumes. |
+| `uses_components` | `array<ref → visual_component_ref>` | - |  | Visual components placed directly on this screen. Components they contain are reached through their `contains` list and are not repeated here. |
 | `motivated_by` | `array<ref → goal_ref>` | - |  | Goals this screen helps achieve. |
 | `decisions` | `array<ref → decision_ref>` | - |  | Decisions that shaped this screen's design. |
 | `validated_by` | `array<ref → test_ref>` | - |  | Tests that verify this screen's behavior. |
@@ -2803,6 +3280,32 @@ A UI screen or view the user interacts with. Links to models, goals, decisions, 
 | `implementation` | `ref → implementation` | - |  | Whether this screen exists yet. Absent means unclear. |
 
 _Source: `schema/v2.8/design/interactions.schema.yaml#/$defs/screen`_
+
+#### `visual_component`
+
+A reusable, technology-neutral visual component, such as a list of one kind of entity, declared once and placed on screens and inside other components. Its lifecycle is stated by `implementation` and by a successor's `supersedes`.
+
+**Required:** `id`, `name`, `kind`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `ref → visual_component_ref` | ✓ |  | Unique visual component identifier (VCP001, VCP002, etc.). |
+| `name` | `string` | ✓ |  | Human-readable component name (e.g. 'Order list'). |
+| `kind` | `string` | ✓ | `list`, `table`, `grid`, `tree`, `form`, `input` … (14) | Primary user-facing behaviour: list, table (tabular reading), grid (interactive tabular or spatial navigation), tree, form, input (one reusable control), card,… |
+| `summary` | `string` | - |  | One-line summary for listings. |
+| `description` | `string` | - |  | What the component shows and how the user works with it. Required when `kind` is `other`. |
+| `contains` | `array<ref → visual_component_ref>` | - |  | Visual components placed inside this one. A component may be contained by several components; containment must not form a cycle. |
+| `depends_on` | `array<ref → visual_component_ref>` | - |  | Visual components whose contract this one needs without placing them visually. |
+| `uses_models` | `array<ref → model_ref>` | - |  | Data models this component presents wherever it is placed. A data model names its concepts through its own `represents` list. |
+| `supersedes` | `array<ref → visual_component_ref>` | - |  | Visual components this one replaces. |
+| `version` | `ref → entity_version` | - |  | Component version for lifecycle tracking. |
+| `implementation` | `ref → implementation` | - |  | Whether this component exists yet. Absent means unclear. |
+| `owned_by` | `ref → owned_by` | - |  | Component-level ownership override. |
+| `tags` | `ref → tags` | - |  |  |
+| `code_refs` | `ref → code_refs` | - |  |  |
+| `properties` | `ref → entity_properties` | - |  |  |
+
+_Source: `schema/v2.8/design/interactions.schema.yaml#/$defs/visual_component`_
 
 #### `action`
 
@@ -2817,6 +3320,7 @@ A user action on a screen that triggers domain operations.
 | `name` | `string` | ✓ |  | Human-readable action name (e.g. 'Submit Order'). |
 | `description` | `string` | - |  | What this action does from the user's perspective. |
 | `triggers_operations` | `array<ref → operation_ref>` | - |  | Domain operations triggered by this action. |
+| `component` | `ref → visual_component_ref` | - |  | The visual component in which the user performs this action, normally one placed on the action's screen directly or inside another component. |
 | `properties` | `ref → entity_properties` | - |  |  |
 | `owned_by` | `ref → owned_by` | - |  | Action-level ownership override. |
 | `tags` | `ref → tags` | - |  |  |
@@ -3258,13 +3762,15 @@ An AS-IS internal-quality defect discovered in the codebase (maintainability / m
 | `effort` | `string` | - | `s`, `m`, `l`, `xl` | Rough remediation effort (t-shirt size). Optional. |
 | `statement` | `string` | ✓ |  | The observation - what is wrong and where, in plain language. |
 | `recommendation` | `string` | - |  | Suggested remediation direction, in prose. The structured fix lives in the linked migration. |
-| `affects` | `object` | - |  | Blueprint entities this finding touches. Links the defect to the domain model and to the bounded contexts, services and third-party packages it sits in. |
+| `affects` | `ref → affects` | - |  | Blueprint entities this finding touches. Links the defect to the domain model and to the bounded contexts, services and third-party packages it sits in. |
 | `risk_refs` | `array<ref → risk_ref>` | - |  | Risks this finding rolls up into (finding → risk - first hop of the remediation chain). |
 | `decision_refs` | `array<ref → decision_ref>` | - |  | Decisions that address this finding (finding → decision; usually reached via a risk). |
 | `migration_ref` | `ref → migration_ref` | - |  | The migration that remediates this finding (the TO-BE change - last hop of the chain). |
 | `status` | `string` | - | `open`, `acknowledged`, `planned`, `in-progress`, `resolved`, `wont-fix` | Remediation lifecycle: open=logged, acknowledged=triaged, planned=scheduled, in-progress, resolved, wont-fix=tolerated. |
 | `certainty` | `ref → certainty` | - |  | Confidence that this is a real defect (not a false positive). Optional. |
 | `discovery_stage` | `ref → discovery_stage` | - |  | Epistemic maturity of this finding. Optional. |
+| `basis` | `ref → assertion_basis` | - |  | How this finding was established, as the modeller declares it: for example `measured` by a static-analysis tool or `inferred` from reading the code. Optional a… |
+| `evidence` | `ref → evidence` | - |  | Evidence that the defect exists: the analysis, review or measurement that shows it. Justifies `certainty` and `discovery_stage`. Optional. |
 | `version` | `ref → entity_version` | - |  | Finding version for lifecycle tracking. |
 | `owned_by` | `ref → owned_by` | - |  | Finding-level ownership override. |
 | `properties` | `ref → entity_properties` | - |  |  |
@@ -3306,6 +3812,7 @@ A single observability signal emitted by the system. Minimum: just a description
 
 | Property | Type | Req | Enum | Description |
 | --- | --- | --- | --- | --- |
+| `id` | `ref → observability_signal_ref` | - |  | Optional typed id (OBS###) that lets a telemetry flow name this signal in `carries`. A signal without one cannot be referenced. |
 | `name` | `string` | - |  | Signal name (e.g. 'order-processing-duration'). |
 | `description` | `string` | ✓ |  | What this signal captures and why it matters. |
 | `type` | `string` | - | `counter`, `gauge`, `histogram`, `summary`, `log-entry`, `span` … (7) | Signal type: counter=monotonic count, gauge=point-in-time value, histogram=distribution, summary=quantiles, log-entry=structured record, span=trace span, event… |
@@ -3362,6 +3869,7 @@ Business rule. Minimum: id, name.
 | `version` | `ref → entity_version` | - |  | Rule version for individual lifecycle tracking. |
 | `modality` | `ref → sbvr_modality` | - |  | Deontic strength: necessary=domain truth, obligatory=system enforced, prohibited=must never happen, permitted=explicitly allowed. |
 | `concepts` | `array<ref → concept_ref>` | - |  | Concepts this rule constrains or references. Enables traceability from rules to domain vocabulary. |
+| `link_provenance` | `object` | - |  | Evidence for individual concepts this rule lists in `concepts`. Under `concepts`, each key is a concept reference exactly as written in that list, and its valu… |
 | `fact` | `string` | - |  | Structured predicate anchoring the rule to concept properties. Optional; supplements human-readable logic. Example: 'Inventory.entries.count > 0'. |
 | `rationale` | `string` | - |  | Why this rule exists and what business need it serves. |
 | `scope` | `string` | - |  | Applicability scope within the domain (e.g. input-validation, post-processing). Narrows when/where rule applies. |
@@ -3427,7 +3935,7 @@ _Source: `schema/v2.8/design/rules.schema.yaml#/$defs/violation_response`_
 
 **Blueprint Process**
 
-Design Plane - Layer 4: Business processes expressing logical operation sequences, actor interactions, and side effects. Ordering here is logical; runtime ordering is in dynamics.
+Design Plane - Layer 4: Business processes, user stories, and use cases. A use-case step can link to a specific process activity step or state its own operation and UI.
 
 _Source: `schema/v2.8/design/story.schema.yaml` · root type `object`_
 
@@ -3447,13 +3955,13 @@ _Source: `schema/v2.8/design/story.schema.yaml` · root type `object`_
 | `owned_by` | `ref → owned_by` | - |  | File-level ownership default. Entities inherit unless overridden. |
 | `processes` | `array<ref → process>` | ✓ |  | Business processes describing how operations flow from trigger to outcome. |
 | `user_stories` | `array<ref → user_story>` | - |  | Agile user stories - user-level goals someone intends to deliver. Statements of intent, not descriptions of the modelled system. |
-| `use_cases` | `array<ref → use_case>` | - |  | Use cases - scenario-level requirements stating intended behaviour. Supports functional and journey modes, and needs no domain model to exist. |
+| `use_cases` | `array<ref → use_case>` | - |  | Use cases - the paths one primary actor follows to reach a goal, in existing or intended behaviour. Supports functional and journey modes, and needs no domain… |
 
 #### Definitions
 
 #### `process`
 
-A business process: a named narrative of who does what, in which order. A process DESCRIBES something that exists, and `describes` says what. A process that describes the modelled system names, on each activity, the operation the domain already declares. A process that describes an organization states how its people work: lanes for its teams, what each activity takes and produces, the tools it us…
+A business process: a named narrative of who does what, in which order, coordinated through lanes, starts and ends, gateways and subprocess calls. `describes` says what it describes, and `implementation` whether that is practised yet. A process that describes the modelled system names, on each activity, the operation the domain already declares. A process that describes an organization states how…
 
 **Required:** `id`, `title`
 
@@ -3526,12 +4034,14 @@ An activity within a process. In a process that describes the system, it is the 
 | `properties` | `ref → entity_properties` | - |  |  |
 | `entry_operation` | `ref → operation_ref` | - |  | Domain operation where this activity begins. Generator follows causal chain (produces/reacts_to) from here. Optional: an activity without an operation describe… |
 | `triggered_by` | `array<union>` | - |  | What initiates this activity: an actor (for first activity) or an event operation (for reactive activities). |
-| `steps` | `array<object>` | - |  | The operations this activity runs, in order, each with an optional note. This list is the model's statement of within-activity ORDER and INCLUSION: which opera… |
+| `steps` | `array<object>` | - |  | The operations this activity runs, in order. A step may name its UI and carry an activity-local identifier so a use case can reference that occurrence. This li… |
 | `next_activities` | `array<ref → process_activity_ref>` | - |  | SOFT-DEPRECATED (v2.8.23). Explicit links to subsequent activities. Use `next`, which names the same successors and can also state the condition under which ea… |
 | `gateway` | `ref → gateway_kind` | - |  | How this activity's outgoing branches relate: `and` takes every branch, `xor` exactly one, `or` one or more. Declared once on the activity that forks, because… |
 | `join` | `object` | - |  | How the branches arriving at this activity converge. Without it a convergence is only inferred from the number of incoming arrows, which cannot tell waiting fo… |
 | `next` | `array<object>` | - |  | Where this activity goes next, and why. Each entry names the following activity and may state the condition under which that branch is taken. A link between tw… |
 | `calls_subprocess` | `ref → process_ref` | - |  | Another process this activity runs as a subprocess. The called process keeps its own identity and its own activities; this activity is the point in the calling… |
+| `capabilities` | `array<ref → capability_ref>` | - |  | The capabilities this activity uses, stated whether or not the activity names an operation, so manual work can state them too. The capabilities a route through… |
+| `use_cases` | `array<ref → use_case_ref>` | - |  | The use cases whose path runs through this activity: where in the process each one occurs. A use case named here is a path of the process that contains this ac… |
 | `path_type` | `string` | - | `happy`, `error`, `compensation` | Process path classification: happy=expected flow, error=exception handling, compensation=rollback/undo. An activity that states none is on the main path, as `h… |
 | `inputs` | `array<ref → process_artifact>` | - |  | What this activity takes to do its work: a request, a document, a draft. |
 | `outputs` | `array<ref → process_artifact>` | - |  | What this activity produces: a document, a decision record, a specification. |
@@ -3638,11 +4148,13 @@ Agile user story: a user-level goal someone INTENDS to deliver. Format: As a [ac
 | `use_case` | `ref → use_case_ref` | - |  | SOFT-DEPRECATED (v2.8.9). The use case this story belongs to, named from the story. The link is stated by the use case instead - `use_case.user_stories[]` - so… |
 | `concern_ref` | `ref → concern_ref` | - |  | The stakeholder concern this story addresses. `benefit` says why the story is worth doing; this says whose standing expectation it serves, and a concern may be… |
 | `operations` | `array<ref → operation_ref>` | - |  | Domain operations this story exercises, each listed once. The list is a set: its order means nothing, and a story states no order of work. The order of steps b… |
+| `link_provenance` | `object` | - |  | Evidence for individual operations this story lists in `operations`. Under `operations`, each key is an operation reference exactly as written in that list, an… |
 | `test_cases` | `array<ref → test_ref>` | - |  | Test cases validating this story. |
 | `version` | `ref → entity_version` | - |  |  |
 | `owned_by` | `ref → owned_by` | - |  |  |
 | `properties` | `ref → entity_properties` | - |  |  |
 | `tracker_ref` | `ref → tracker_ref` | - |  |  |
+| `provenance` | `ref → provenance` | - |  | How the need this story states was established, how sure the model is of it and on what evidence, such as a stakeholder request, a support ticket or behaviour… |
 | `tags` | `ref → tags` | - |  |  |
 | `code_refs` | `ref → code_refs` | - |  |  |
 
@@ -3659,14 +4171,28 @@ One conditional branch off a step of a use case's main scenario: when the condit
 | `step` | `integer` | ✓ |  | Step number of the main scenario where this branch leaves it. |
 | `condition` | `string` | ✓ |  | Condition that triggers this branch. |
 | `action` | `string` | ✓ |  | What happens on this branch. |
+| `activity_step_ref` | `ref → activity_step_ref` | - |  | Process activity step that supplies the operation, screen and UI action for this branch. |
 | `operation` | `ref → operation_ref` | - |  | Domain operation performed on this branch. Its initiator is the performer. |
+| `screen` | `ref → screen_ref` | - |  | UI screen for a standalone branch. |
+| `ui_action` | `ref → ui_action_ref` | - |  | UI action performed on a standalone branch. |
 | `actor` | `ref → actor_ref` | - |  | Actor who performs this branch, when it is not a modelled operation. Consulted only when `operation` is absent. |
+| `link_provenance` | `object` | - |  | Evidence for the operation this branch names. `operation` holds at most one entry, keyed by the operation reference exactly as written in `operation`, and its… |
 
 _Source: `schema/v2.8/design/story.schema.yaml#/$defs/alternative_flow`_
 
+#### `linked_activity_step`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `operation` | `any` | - |  |  |
+| `screen` | `any` | - |  |  |
+| `ui_action` | `any` | - |  |  |
+
+_Source: `schema/v2.8/design/story.schema.yaml#/$defs/linked_activity_step`_
+
 #### `use_case`
 
-Use case - a scenario-level requirement describing actor interaction with the system. Serves as both functional specification (steps with operations) and user journey (steps with screens, emotions, pain points). Groups user stories and optionally references the processes that implement it (PRC###). Like `user_story` and unlike `process`, a use case states INTENDED behaviour: its steps may be writ…
+Use case - the path one primary actor follows to reach their goal, with other actors taking part as needed, in behaviour that exists or is intended. Serves as both functional specification (steps with operations) and user journey (steps with screens, emotions, pain points). Groups user stories and names the processes it is a path of (PRC###). Its steps may be written in plain language, so it can…
 
 **Required:** `id`, `name`, `primary_actor`
 
@@ -3679,6 +4205,7 @@ Use case - a scenario-level requirement describing actor interaction with the sy
 | `primary_actor` | `ref → actor_ref` | ✓ |  | The actor who initiates this use case. |
 | `secondary_actors` | `array<ref → actor_ref>` | - |  | Actors this use case involves without initiating it - a service it calls, a person it notifies, a system it reads from. A use case has one initiator and any nu… |
 | `goal` | `string` | - |  | What the actor is trying to accomplish. |
+| `goal_level` | `string` | - | `summary`, `user-goal`, `subfunction` | How high the goal sits. `summary` ties several user goals together, `user-goal` is a result of value to the primary actor, and `subfunction` supports a user go… |
 | `preconditions` | `array<string>` | - |  | Conditions that must be true before the use case starts. |
 | `postconditions` | `array<string>` | - |  | Conditions that are true after successful completion. |
 | `main_scenario` | `array<object>` | - |  | Main success scenario: its steps, in the order a reader is shown them. A step that states no `after` must follow the step listed immediately before it, and the… |
@@ -3687,7 +4214,8 @@ Use case - a scenario-level requirement describing actor interaction with the sy
 | `includes` | `array<ref → use_case_ref>` | - |  | Use cases this one always performs as part of itself. The included behaviour runs every time, which is what separates it from `extends`: behaviour that runs on… |
 | `extends` | `array<ref → use_case_ref>` | - |  | Use cases this one conditionally adds behaviour to. The reference points from the extending use case to the one extended, so the base use case stays unaware of… |
 | `user_stories` | `array<ref → user_story_ref>` | - |  | The user stories that realise this use case. This is where the link between the two is stated: a use case names its stories, and a story does not name its use… |
-| `processes` | `array<ref → process_ref>` | - |  | Business processes (PRC###) implementing this use case. |
+| `processes` | `array<ref → process_ref>` | - |  | The processes this use case is a path of: in each, its primary actor reaches the goal through part of the process or all of it. A process may be named by sever… |
+| `implementation` | `ref → implementation` | - |  | Whether the path is practised yet, with the values and meaning a process's `implementation` has: for a path through the modelled system, whether the system run… |
 | `delivery_priority` | `ref → delivery_priority` | - |  |  |
 | `release_target` | `ref → release_target` | - |  |  |
 | `status` | `ref → story_status` | - |  | Use case lifecycle status. |
@@ -3695,6 +4223,7 @@ Use case - a scenario-level requirement describing actor interaction with the sy
 | `owned_by` | `ref → owned_by` | - |  |  |
 | `properties` | `ref → entity_properties` | - |  |  |
 | `tracker_ref` | `ref → tracker_ref` | - |  |  |
+| `provenance` | `ref → provenance` | - |  | How this use case's goal and flow were established, how sure the model is of them and on what evidence, such as a workshop, a recorded session or behaviour rea… |
 | `tags` | `ref → tags` | - |  |  |
 | `code_refs` | `ref → code_refs` | - |  |  |
 
@@ -3752,6 +4281,7 @@ A business capability - something the business can do or needs to do. Stable and
 | `children` | `array<ref → capability>` | - |  | Sub-capabilities that decompose this capability. Each child is a full capability with its own ID and optional further children. |
 | `operations` | `array<ref → operation_ref>` | - |  | Operations that realize this capability, stated one by one. A listing is the stated attribution and takes precedence over any module default: an operation list… |
 | `realized_in` | `array<ref → capability_realization_ref>` | - |  | Domains (DMN###) and bounded contexts (BC###) whose operations realize this capability. A domain's operations are those whose document names that domain in its… |
+| `link_provenance` | `object` | - |  | Evidence for individual links this capability states in `operations` and `realized_in`. Under the name of the list, each key is a target exactly as written in… |
 | `rules` | `array<ref → rule_ref>` | - |  | Rules that govern this capability. |
 | `user_stories` | `array<ref → user_story_ref>` | - |  | The user stories this feature delivers, stated by the feature. Allowed only with `kind: feature`. This is where the link is stated: a story does not name its f… |
 | `concepts` | `array<ref → concept_ref>` | - |  | Domain concepts involved in this capability. |
@@ -3765,6 +4295,7 @@ A business capability - something the business can do or needs to do. Stable and
 | `products` | `array<ref → product_ref>` | - |  | The products this capability is available in, each by the id a product declares in `blueprint.yaml` `products[]`. Several products may be listed, so per-produc… |
 | `value_stream_refs` | `array<ref → value_stream_ref>` | - |  | Value streams this capability participates in (convenience back-reference; authoritative direction is value_stream → stages[].capabilities[]). |
 | `discovery_stage` | `ref → discovery_stage` | - |  | Epistemic maturity of this capability. |
+| `basis` | `ref → assertion_basis` | - |  | How this capability assessment was established, as the modeller declares it: for example `inferred` from code or `claimed` in a workshop. Optional and without… |
 | `certainty` | `ref → certainty` | - |  | Confidence level of this capability assessment. |
 | `evidence` | `ref → evidence` | - |  | Evidence justifying this capability's assessment. |
 | `properties` | `ref → entity_properties` | - |  |  |
@@ -3800,9 +4331,9 @@ _Source: `schema/v2.8/governance/decisions.schema.yaml` · root type `object`_
 
 #### `decision`
 
-An Architecture Decision Record (ADR). Minimum: id, title, summary, date, status, rationale.
+An Architecture Decision Record (ADR). Requires id, title, summary, status and rationale. A date is required unless date_basis is unknown.
 
-**Required:** `id`, `title`, `summary`, `date`, `status`, `rationale`
+**Required:** `id`, `title`, `summary`, `status`, `rationale`
 
 | Property | Type | Req | Enum | Description |
 | --- | --- | --- | --- | --- |
@@ -3810,7 +4341,8 @@ An Architecture Decision Record (ADR). Minimum: id, title, summary, date, status
 | `description` | `string` | - |  | Human-readable description. |
 | `title` | `string` | ✓ |  | Short descriptive title understandable without reading the full rationale. |
 | `summary` | `string` | ✓ |  | One-line summary for listings and quick scanning. Self-contained. |
-| `date` | `string` | ✓ |  | Date proposed or accepted. Format: YYYY-MM or YYYY-MM-DD. |
+| `date` | `string` | - |  | Date proposed or accepted, in YYYY-MM or YYYY-MM-DD format. A supplied date must match this format even when date_basis is unknown. |
+| `date_basis` | `ref → assertion_basis` | - |  | How the proposed or accepted date was established. The value unknown states that the date has not been established, even if a date string is supplied. |
 | `status` | `ref → decision_status` | ✓ |  | Lifecycle status: open -> proposed -> rfc -> accepted -> landed; rejected or deprecated at any stage. |
 | `rationale` | `ref → rationale` | ✓ |  | The reasoning behind this decision. Answers 'why' for future readers. |
 | `version` | `ref → entity_version` | - |  | Decision version for individual lifecycle tracking. |
@@ -3821,7 +4353,7 @@ An Architecture Decision Record (ADR). Minimum: id, title, summary, date, status
 | `declared_impact` | `ref → impact_declaration` | - |  | Author's declaration of affected blueprint entities. Direct changes plus transitive ripple hints. |
 | `consequences` | `object` | - |  | Known consequences of this decision: positive benefits and negative costs or technical debt. |
 | `acceptance` | `ref → acceptance_criteria` | - |  | Conditions that must be met for this decision to be considered fully implemented. |
-| `links` | `ref → decision_links` | - |  | External references: issue tracker, PRs, docs, and decision chain (supersedes/superseded_by). |
+| `links` | `ref → decision_links` | - |  | External references: issue tracker, PRs, docs, and the decision chain, which the replacing decision states in `supersedes`. |
 | `owned_by` | `ref → owned_by` | - |  | Decision-level ownership override. |
 | `participants` | `ref → decision_participants` | - |  | Who takes part in this decision, by role: who decides, who is consulted and who is informed. Optional. |
 | `properties` | `ref → entity_properties` | - |  |  |
@@ -3924,9 +4456,9 @@ External references and decision chain links.
 | `issues` | `array<string>` | - |  | Issue tracker references (URLs or IDs). |
 | `prs` | `array<string>` | - |  | Pull request references. |
 | `docs` | `array<string>` | - |  | Documentation references. |
-| `related` | `array<string>` | - |  | Related decisions or ADRs (URLs or IDs). Relevance without replacement - use supersedes/superseded_by when one decision actually replaces another. |
-| `supersedes` | `array<ref → decision_ref>` | - |  | Decisions this one replaces. Array supports many-to-one merge (multiple old decisions consolidated). |
-| `superseded_by` | `array<ref → decision_ref>` | - |  | Decisions that replace this one. Array supports one-to-many split (one decision divided). |
+| `related` | `array<string>` | - |  | Checked IDs of related decisions or migrations in this model, and URLs or labels for outside records. Use `supersedes` for decisions this one replaces. |
+| `supersedes` | `array<ref → decision_ref>` | - |  | Decisions this one replaces, stated on the replacing decision so the replaced record is not edited. Several entries record a merge; several decisions naming th… |
+| `superseded_by` | `array<ref → decision_ref>` | - |  | ⚠ *deprecated* - Deprecated optional declaration of decisions that replace this decision. Model readers derive this relationship from the replacing decision… |
 
 _Source: `schema/v2.8/governance/decisions.schema.yaml#/$defs/decision_links`_
 
@@ -3963,6 +4495,7 @@ BCC v5 Business Decision - a key rule or policy that governs the behaviour of on
 | `version` | `ref → entity_version` | - |  | Decision version for individual lifecycle tracking. |
 | `owned_by` | `ref → owned_by` | - |  | Entity-level ownership override. |
 | `properties` | `ref → entity_properties` | - |  |  |
+| `provenance` | `ref → provenance` | - |  | How the model knows this policy holds, how sure it is and on what evidence, such as a policy document, a stakeholder statement or behaviour read from code. Opt… |
 | `tags` | `ref → tags` | - |  |  |
 | `code_refs` | `ref → code_refs` | - |  |  |
 
@@ -4125,7 +4658,7 @@ A strategic objective the system aims to achieve. Measurable goals link to KPIs;
 | `goal_relations` | `array<ref → goal_relation>` | - |  | Claims about achievement of this goal and another goal. Absence makes no independence claim. |
 | `assumption_refs` | `array<ref → assumption_ref>` | - |  | Assumptions this goal rests on: if one of them proves wrong, the goal is at risk. The goal names its assumptions and an assumption names none of the goals that… |
 | `examples` | `array<object>` | - |  | Concrete examples illustrating this goal. |
-| `affects` | `object` | - |  | Blueprint entities this goal touches: where it sticks on the domain model, so a story board or a wall can pin the opportunity beside the operation, concept, bo… |
+| `affects` | `ref → affects` | - |  | Blueprint entities this goal touches: where it sticks on the domain model, so a story board or a wall can pin the opportunity beside the operation, concept, bo… |
 | `version` | `ref → entity_version` | - |  | Goal version for lifecycle tracking. |
 | `owned_by` | `ref → owned_by` | - |  | Goal-level ownership override. |
 | `discovery_stage` | `ref → discovery_stage` | - |  | Epistemic maturity of this goal. |
@@ -4149,6 +4682,7 @@ A source-owned claim, authored at goals[i].goal_relations[j]. Contribution is pa
 | `contribution` | `string` | - | `help`, `hurt` | Partial positive or negative effect on the target. Required only for contributes_to. Effect is independent of certainty. |
 | `rationale` | `string` | ✓ |  | Why the claim holds and the conditions that bound it. |
 | `certainty` | `ref → certainty` | - |  | Confidence in this assertion, independent of goal certainty. Omission is unstated, never confirmed. |
+| `basis` | `ref → assertion_basis` | - |  | How this claim about the two goals was established, as the modeller declares it: for example `measured` from funnel data or `assumed` without data. Optional an… |
 | `evidence` | `ref → evidence` | - |  | Sources supporting this assertion under the common evidence policy. Goal evidence does not confirm its edges. |
 
 _Source: `schema/v2.8/governance/motivation.schema.yaml#/$defs/goal_relation`_
@@ -4193,10 +4727,11 @@ An identified threat to the system's goals with probability, severity, and mitig
 | `status` | `string` | - | `identified`, `open`, `mitigated`, `accepted`, `closed` | Risk lifecycle: identified=logged, open=being mitigated, mitigated=applied, accepted=tolerated, closed=resolved. |
 | `review_date` | `string` | - |  | When this risk should be reassessed (ISO 8601). |
 | `goal_refs` | `array<ref → goal_ref>` | - |  | Goals threatened by this risk. |
-| `affects` | `object` | - |  | Blueprint entities this risk touches: where it sticks on the domain model, so a story board or a wall can pin it beside the operation, concept, bounded context… |
+| `affects` | `ref → affects` | - |  | Blueprint entities this risk touches: where it sticks on the domain model, so a story board or a wall can pin it beside the operation, concept, bounded context… |
 | `version` | `ref → entity_version` | - |  | Risk version for lifecycle tracking. |
 | `owned_by` | `ref → owned_by` | - |  | Risk-level ownership override. |
 | `discovery_stage` | `ref → discovery_stage` | - |  | Epistemic maturity of this risk. |
+| `basis` | `ref → assertion_basis` | - |  | How this risk assessment was established, as the modeller declares it: for example `measured` from incident data or `assumed` without data. Optional and withou… |
 | `certainty` | `ref → certainty` | - |  | Confidence level of this risk assessment. |
 | `evidence` | `ref → evidence` | - |  | Evidence justifying this risk assessment. |
 | `properties` | `ref → entity_properties` | - |  |  |
@@ -4218,10 +4753,11 @@ Something believed to be true but not yet verified. Carries risk if wrong; conse
 | `consequence` | `string` | ✓ |  | What happens if this assumption is wrong - the risk carried by the assumption. |
 | `domain_scope` | `ref → scope_prefix` | - |  | Optional problem-space scope this assumption applies to, as a kebab-case scope slug (e.g. billing, order-mgmt). Matched by name, not resolved as a typed refere… |
 | `risk_refs` | `array<ref → risk_ref>` | - |  | Risks associated with this assumption being wrong. |
-| `affects` | `object` | - |  | Blueprint entities this assumption bears on: where it sticks on the domain model, so a story board or a wall can pin it beside the operation, concept, process,… |
+| `affects` | `ref → affects` | - |  | Blueprint entities this assumption bears on: where it sticks on the domain model, so a story board or a wall can pin it beside the operation, concept, process,… |
 | `owned_by` | `ref → owned_by` | - |  | Assumption-level ownership override: the unit accountable for confirming or retiring this assumption. |
 | `version` | `ref → entity_version` | - |  | Assumption version for lifecycle tracking. |
 | `discovery_stage` | `ref → discovery_stage` | - |  | Epistemic maturity of this assumption. |
+| `basis` | `ref → assertion_basis` | - |  | How the premise this assumption states was established, as the modeller declares it: for example `claimed` by a stakeholder or `assumed` as a working premise.… |
 | `certainty` | `ref → certainty` | - |  | Confidence level of this assumption. |
 | `evidence` | `ref → evidence` | - |  | Evidence justifying this assumption's confidence. |
 | `properties` | `ref → entity_properties` | - |  |  |
@@ -4271,7 +4807,7 @@ Governance inquiry - an unresolved strategic or stakeholder concern that needs i
 | `question_refs` | `array<ref → question_ref>` | - |  | Domain competency questions (QN###) that prompted this governance inquiry. |
 | `finding_refs` | `array<ref → finding_ref>` | - |  | Quality findings (FN###) this inquiry is about or was prompted by. The inquiry owns the link and a finding carries no reference back, so an inquiry that closes… |
 | `stakeholders` | `array<ref → actor_ref>` | - |  | Actors who care about the resolution. |
-| `affects` | `object` | - |  | Blueprint entities this inquiry touches: where it sticks on the domain model, so a story board, a wall or a map can pin it beside the entity, or the part of on… |
+| `affects` | `ref → affects` | - |  | Blueprint entities this inquiry touches: where it sticks on the domain model, so a story board, a wall or a map can pin it beside the entity, or the part of on… |
 | `owner` | `ref → owner_ref` | - |  | A person or role (ACT###) or a team (TM###) who drives this inquiry to its resolution. Distinct from owned_by (the unit accountable for it), and from `asked_of… |
 | `asked_of` | `ref → inquiry_addressee` | - |  | Who is expected to answer this inquiry now: an actor (ACT###, a person or a role), a team (TM###), or a name for an addressee the model does not declare. Disti… |
 | `previously_asked_of` | `array<ref → inquiry_earlier_addressee>` | - |  | Whom this inquiry was asked of before `asked_of`, oldest first, each with how the inquiry left them. Passing an inquiry on changes who is asked and leaves `sta… |
@@ -4333,6 +4869,7 @@ A stakeholder's durable expectation of the system, held by a persona and about o
 | `priority` | `string` | - | `must`, `should` | How much a view that leaves this concern unsatisfied still counts. must=the view fails without it, should=the view is weaker without it. |
 | `status` | `string` | - | `answered`, `partial`, `unanswered` | How far the model goes toward satisfying this concern: answered=fully, partial=in part, unanswered=not yet. A statement about the model, not about the work. |
 | `description` | `string` | - |  | Additional context: where the expectation comes from, and what would falsify it. |
+| `provenance` | `ref → provenance` | - |  | How the model knows this expectation is held, how sure it is and on what evidence, such as an interview, a survey or a support log. Optional. |
 | `tags` | `ref → tags` | - |  |  |
 
 _Source: `schema/v2.8/governance/motivation.schema.yaml#/$defs/concern`_
@@ -4380,6 +4917,7 @@ An organizational party owning departments and teams. Top level of the org hiera
 | `departments` | `array<ref → department>` | - |  | Departments within this party. |
 | `teams` | `array<ref → team>` | - |  | Teams belonging to this party. Departments reference these by team_ref. |
 | `relations` | `array<ref → party_relation>` | - |  | How this party stands to other parties. Structure between parties is mostly not containment - a subsidiary is inside us and a supplier is not - so it is stated… |
+| `provenance` | `ref → provenance` | - |  | How the model knows this party exists and holds these responsibilities, how sure it is and on what evidence. Optional. |
 | `properties` | `ref → entity_properties` | - |  |  |
 | `tags` | `ref → tags` | - |  |  |
 
@@ -4400,6 +4938,7 @@ An organizational department grouping teams under a party.
 | `interacts_with` | `array<ref → org_interaction>` | - |  | Dependencies this department has on other parts of the organization, one entry per dependency. A department's dependency is usually an aggregate of its teams',… |
 | `parent` | `ref → department_ref` | - |  | The department this one sits inside, for an organization deeper than two levels. A reference rather than nested `departments[]`, matching how `department.teams… |
 | `teams` | `array<ref → team_ref>` | - |  | References to teams in this department (team_ref IDs). |
+| `provenance` | `ref → provenance` | - |  | How the model knows this department exists with these responsibilities and interactions, how sure it is and on what evidence. Optional. |
 | `properties` | `ref → entity_properties` | - |  |  |
 | `tags` | `ref → tags` | - |  |  |
 
@@ -4452,6 +4991,7 @@ A team responsible for blueprint entities. Referenced by owned_by across all sch
 | `responsibilities` | `array<string>` | - |  | What this team is accountable for, one item per responsibility. `description` carries the prose summary; this is the enumerated form a reader or a report can w… |
 | `interacts_with` | `array<ref → org_interaction>` | - |  | Dependencies this team has on other parts of the organization, one entry per dependency. Some are already derivable: a team owning a context whose `dependencie… |
 | `contact` | `object` | - |  | Team contact information. |
+| `provenance` | `ref → provenance` | - |  | How the model knows this team exists with these responsibilities and interactions, how sure it is and on what evidence, such as an organization chart or an int… |
 | `properties` | `ref → entity_properties` | - |  |  |
 | `tags` | `ref → tags` | - |  |  |
 
@@ -4669,6 +5209,7 @@ Typed references to blueprint entities this test validates. Tests OWN these link
 | `questions` | `array<ref → question_ref>` | - |  | Questions this test validates the answer quality of. E.g., a test may verify that "What is the current order status?" is answered correctly under various condi… |
 | `ownership` | `array<string>` | - |  | Org ownership refs (party, department, or team) this test validates. |
 | `infrastructure` | `array<ref → infra_resource_ref>` | - |  | Infrastructure resources (IR###) this test validates placement or behaviour of - e.g. a test asserting a service is `hosted_on` the intended tier, or that a DR… |
+| `link_provenance` | `object` | - |  | Evidence for individual links this test states in its lists. Under the name of a list, each key is a target exactly as written in that list, and its value is t… |
 
 _Source: `schema/v2.8/governance/test-cases.schema.yaml#/$defs/validates_refs`_
 
@@ -4756,6 +5297,7 @@ An end-to-end flow of value delivery that crosses bounded contexts and capabilit
 | `metrics` | `array<ref → kpi_ref>` | - |  | End-to-end KPIs measuring this value stream's effectiveness. |
 | `goal_refs` | `array<ref → goal_ref>` | - |  | Strategic goals this value stream serves. |
 | `discovery_stage` | `ref → discovery_stage` | - |  | Epistemic maturity of this value stream. |
+| `basis` | `ref → assertion_basis` | - |  | How this value stream definition was established, as the modeller declares it: for example `claimed` in a workshop or `measured` from process data. Optional an… |
 | `certainty` | `ref → certainty` | - |  | Confidence level of this value stream definition. |
 | `evidence` | `ref → evidence` | - |  | Evidence justifying this value stream's structure. |
 | `tags` | `ref → tags` | - |  |  |
@@ -4776,6 +5318,7 @@ An ordered phase of value creation within a value stream.
 | `name` | `string` | ✓ |  | Stage name (e.g., 'Discover', 'Select', 'Purchase', 'Fulfill'). |
 | `description` | `string` | - |  | What happens in this stage. |
 | `capabilities` | `array<ref → capability_ref>` | ✓ |  | Capabilities that serve this stage. |
+| `processes` | `array<ref → process_ref>` | - |  | The operating processes that carry this stage. Stated beside `capabilities`, which keeps its own meaning: a stage names the processes it runs on and the capabi… |
 | `key_operations` | `array<ref → operation_ref>` | - |  | Highlight critical operations in this stage (optional convenience). |
 | `actors` | `array<ref → actor_ref>` | - |  | Actors active in this stage. |
 | `pain_points` | `array<string>` | - |  | Known friction points in this stage. |

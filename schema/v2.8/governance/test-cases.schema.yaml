@@ -308,6 +308,11 @@ $defs:
             items:
               $ref: "../metamodel.schema.yaml#/$defs/ui_nav_ref"
             description: "Navigations this test validates."
+          components:
+            type: array
+            items:
+              $ref: "../metamodel.schema.yaml#/$defs/visual_component_ref"
+            description: "Visual components this test validates in isolation, apart from any screen that places them."
           link_provenance:
             type: object
             additionalProperties: false
@@ -332,6 +337,11 @@ $defs:
                 propertyNames:
                   $ref: "../metamodel.schema.yaml#/$defs/ui_nav_ref"
                 description: "Evidence for each entry in `navigation`, keyed by its reference as written there."
+              components:
+                $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
+                propertyNames:
+                  $ref: "../metamodel.schema.yaml#/$defs/visual_component_ref"
+                description: "Evidence for each entry in `components`, keyed by its reference as written there."
       questions:
         type: array
         items:

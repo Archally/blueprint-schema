@@ -163,54 +163,8 @@ $defs:
               type: string
               description: "Example description."
       affects:
-        type: object
+        $ref: "../metamodel.schema.yaml#/$defs/affects"
         description: "Blueprint entities this goal touches: where it sticks on the domain model, so a story board or a wall can pin the opportunity beside the operation, concept, bounded context, service, package or story it is about."
-        additionalProperties: false
-        properties:
-          operation_refs:
-            type: array
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/operation_ref"
-            description: "Operations affected."
-          concept_refs:
-            type: array
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/concept_ref"
-            description: "Concepts affected."
-          context_refs:
-            type: array
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/scope_prefix"
-            description: "Bounded contexts / slices affected, by scope name. A name, not a reference: it builds no edge. Name a bounded context by its arch id in `bounded_context_refs`."
-          bounded_context_refs:
-            type: array
-            title: Bounded contexts
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/bounded_context_ref"
-            description: "Bounded contexts (BC###) affected as a whole, by arch id. A typed reference: an id no arch file declares is a cross-reference error. A scope name belongs in `context_refs`."
-            examples:
-              - [BC001, shop.BC002]
-          service_refs:
-            type: array
-            title: Services
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/service_ref"
-            description: "Architecture services (SVC###) affected as a whole, by arch id. A typed reference: an id no arch file declares is a cross-reference error."
-            examples:
-              - [SVC001]
-          package_refs:
-            type: array
-            title: Packages
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/package_ref"
-            description: "Third-party packages (PKG###) affected as a whole, by the id their `packages:` declaration carries. A typed reference: an id no arch file declares is a cross-reference error."
-            examples:
-              - [PKG001]
-          process_refs:
-            type: array
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/process_ref"
-            description: "Business processes affected, for a goal about a flow as a whole rather than one of its operations."
       version:
         $ref: "../metamodel.schema.yaml#/$defs/entity_version"
         description: "Goal version for lifecycle tracking."
@@ -389,62 +343,8 @@ $defs:
           $ref: "../metamodel.schema.yaml#/$defs/goal_ref"
         description: "Goals threatened by this risk."
       affects:
-        type: object
+        $ref: "../metamodel.schema.yaml#/$defs/affects"
         description: "Blueprint entities this risk touches: where it sticks on the domain model, so a story board or a wall can pin it beside the operation, concept, bounded context, service, package, capability or story it is about."
-        additionalProperties: false
-        properties:
-          operation_refs:
-            type: array
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/operation_ref"
-            description: "Operations affected."
-          concept_refs:
-            type: array
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/concept_ref"
-            description: "Concepts affected."
-          context_refs:
-            type: array
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/scope_prefix"
-            description: "Bounded contexts / slices affected, by scope name. A name, not a reference: it builds no edge. Name a bounded context by its arch id in `bounded_context_refs`."
-          bounded_context_refs:
-            type: array
-            title: Bounded contexts
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/bounded_context_ref"
-            description: "Bounded contexts (BC###) affected as a whole, by arch id. A typed reference: an id no arch file declares is a cross-reference error. A scope name belongs in `context_refs`."
-            examples:
-              - [BC001, shop.BC002]
-          service_refs:
-            type: array
-            title: Services
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/service_ref"
-            description: "Architecture services (SVC###) affected as a whole, by arch id. A typed reference: an id no arch file declares is a cross-reference error."
-            examples:
-              - [SVC001]
-          package_refs:
-            type: array
-            title: Packages
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/package_ref"
-            description: "Third-party packages (PKG###) affected as a whole, by the id their `packages:` declaration carries. A typed reference: an id no arch file declares is a cross-reference error."
-            examples:
-              - [PKG001]
-          process_refs:
-            type: array
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/process_ref"
-            description: "Business processes affected, for a concern about a flow as a whole rather than one of its operations."
-          capability_refs:
-            type: array
-            title: Capabilities
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/capability_ref"
-            description: "Capabilities and features (CAP###) this risk bears on, each named by its declared id. A typed reference: an id no capability file declares is a cross-reference error. The risk belongs to each capability named here and to no other: a named capability's children, its parent and the capabilities that share an operation with it are not implied, so name every capability or feature the risk is about."
-            examples:
-              - [CAP001, billing.CAP002]
       version:
         $ref: "../metamodel.schema.yaml#/$defs/entity_version"
         description: "Risk version for lifecycle tracking."
@@ -511,54 +411,8 @@ $defs:
           $ref: "../metamodel.schema.yaml#/$defs/risk_ref"
         description: "Risks associated with this assumption being wrong."
       affects:
-        type: object
+        $ref: "../metamodel.schema.yaml#/$defs/affects"
         description: "Blueprint entities this assumption bears on: where it sticks on the domain model, so a story board or a wall can pin it beside the operation, concept, process, bounded context, service or package that depends on it holding."
-        additionalProperties: false
-        properties:
-          operation_refs:
-            type: array
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/operation_ref"
-            description: "Operations that depend on this assumption holding."
-          concept_refs:
-            type: array
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/concept_ref"
-            description: "Concepts that depend on this assumption holding."
-          context_refs:
-            type: array
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/scope_prefix"
-            description: "Bounded contexts / slices this assumption bears on, by scope name. A name, not a reference: it builds no edge. Name a bounded context by its arch id in `bounded_context_refs`."
-          bounded_context_refs:
-            type: array
-            title: Bounded contexts
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/bounded_context_ref"
-            description: "Bounded contexts (BC###) this assumption bears on as a whole, by arch id. A typed reference: an id no arch file declares is a cross-reference error. A scope name belongs in `context_refs`."
-            examples:
-              - [BC001, shop.BC002]
-          service_refs:
-            type: array
-            title: Services
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/service_ref"
-            description: "Architecture services (SVC###) that depend on this assumption holding, by arch id. A typed reference: an id no arch file declares is a cross-reference error."
-            examples:
-              - [SVC001]
-          package_refs:
-            type: array
-            title: Packages
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/package_ref"
-            description: "Third-party packages (PKG###) that depend on this assumption holding, by the id their `packages:` declaration carries. A typed reference: an id no arch file declares is a cross-reference error."
-            examples:
-              - [PKG001]
-          process_refs:
-            type: array
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/process_ref"
-            description: "Business processes that depend on this assumption holding, for an assumption about a flow as a whole rather than one of its operations."
       owned_by:
         $ref: "../metamodel.schema.yaml#/$defs/owned_by"
         description: "Assumption-level ownership override: the unit accountable for confirming or retiring this assumption."
@@ -709,91 +563,8 @@ $defs:
           $ref: "../metamodel.schema.yaml#/$defs/actor_ref"
         description: "Actors who care about the resolution."
       affects:
-        type: object
+        $ref: "../metamodel.schema.yaml#/$defs/affects"
         description: "Blueprint entities this inquiry touches: where it sticks on the domain model, so a story board, a wall or a map can pin it beside the entity, or the part of one, it is about. `element_refs` takes any typed id; each list beside it takes one kind, with the same meaning."
-        additionalProperties: false
-        properties:
-          element_refs:
-            type: array
-            title: Model elements
-            uniqueItems: true
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/model_element_ref"
-            description: >
-              Model elements this inquiry is about, each by the typed id it is declared with: an
-              infrastructure resource, an environment, a finding, a screen, a migration, a watch item
-              or any other entity, or one part of an entity that carries its own id, such as a process
-              activity or a concept attribute. A part names that part only, never its process or
-              concept as a whole, and an entity names itself only: its children, parent and
-              neighbours are not implied. Naming an id here means the same as naming it in the list
-              for its kind, so name each id once. An id no file declares is a cross-reference error,
-              and an inquiry cannot name itself.
-            examples:
-              - [IR003, ENV001, delivery.PA002, orders.CAT004]
-          operation_refs:
-            type: array
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/operation_ref"
-            description: "Operations affected."
-          concept_refs:
-            type: array
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/concept_ref"
-            description: "Concepts affected."
-          context_refs:
-            type: array
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/scope_prefix"
-            description: "Bounded contexts / slices affected, by scope name. A name, not a reference: it builds no edge. Name a bounded context by its arch id in `bounded_context_refs`."
-          bounded_context_refs:
-            type: array
-            title: Bounded contexts
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/bounded_context_ref"
-            description: "Bounded contexts (BC###) affected as a whole, by arch id. A typed reference: an id no arch file declares is a cross-reference error. A scope name belongs in `context_refs`."
-            examples:
-              - [BC001, shop.BC002]
-          service_refs:
-            type: array
-            title: Services
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/service_ref"
-            description: "Architecture services (SVC###) affected as a whole, by arch id. A typed reference: an id no arch file declares is a cross-reference error."
-            examples:
-              - [SVC001]
-          package_refs:
-            type: array
-            title: Packages
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/package_ref"
-            description: "Third-party packages (PKG###) affected as a whole, by the id their `packages:` declaration carries. A typed reference: an id no arch file declares is a cross-reference error."
-            examples:
-              - [PKG001]
-          process_refs:
-            type: array
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/process_ref"
-            description: "Business processes affected, for a concern about a flow as a whole rather than one of its operations."
-          process_activity_refs:
-            type: array
-            title: Process activities
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/process_activity_ref"
-            description: >
-              Process activities (PA###) this inquiry is about, for an open question about one step
-              of a flow: who does it, what it takes or produces, whether it happens at all. Each is
-              the exact id its process declares, so it names one activity only where no other
-              process declares the same id. An id no process declares is a cross-reference error.
-            examples:
-              - [PA004, delivery.PA002]
-          capability_refs:
-            type: array
-            title: Capabilities
-            items:
-              $ref: "../metamodel.schema.yaml#/$defs/capability_ref"
-            description: "Capabilities and features (CAP###) this inquiry bears on, each named by its declared id. A typed reference: an id no capability file declares is a cross-reference error. The inquiry belongs to each capability named here and to no other: a named capability's children, its parent and the capabilities that share an operation with it are not implied, so name every capability or feature the inquiry is about."
-            examples:
-              - [CAP001, billing.CAP002]
       owner:
         $ref: "../metamodel.schema.yaml#/$defs/owner_ref"
         description: >

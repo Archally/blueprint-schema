@@ -214,7 +214,7 @@ $defs:
 
   patch_op_move:
     type: object
-    description: "Move one entity, with its text unchanged, into another file of the same layer and slice. Its id and every reference to it stay as they are. A destination that does not exist is created, and a source file the move empties keeps its empty container."
+    description: "Move one entity, with its text unchanged, into another file of the same layer and slice, or move a visual component from a bounded context's interactions file into the interactions file at the model root. Its id and every reference to it stay as they are. The destination file must already exist, and a source file the move empties keeps its empty container."
     additionalProperties: false
     required: [op, target, file]
     properties:

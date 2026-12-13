@@ -1,7 +1,7 @@
 ---
 $schema: "https://json-schema.org/draft/2020-12/schema"
 title: Blueprint UI
-description: "Design Plane: User interface screens, actions, and navigation. Cross-links to models, operations, goals, decisions, tests, and stories for CIA traceability from domain changes to UI impact."
+description: "Design Plane: User interface screens, reusable visual components, actions, and navigation. Cross-links to models, operations, goals, decisions, tests, and stories for CIA traceability from domain changes to UI impact."
 type: object
 additionalProperties: false
 required:
@@ -26,6 +26,11 @@ properties:
     description: "UI screens the user interacts with. Each screen links to the models it displays, goals it serves, and stories it participates in."
     items:
       $ref: "#/$defs/screen"
+  visual_components:
+    type: array
+    description: "Reusable visual components placed on screens and inside other components. An interactions file in a bounded context folder holds the components that context owns; the interactions file at the model root holds components shared across the product."
+    items:
+      $ref: "#/$defs/visual_component"
   actions:
     type: array
     description: "User-initiated actions on screens that trigger domain operations. Links UI interactions to domain behavior."
@@ -88,6 +93,12 @@ $defs:
         items:
           $ref: "../metamodel.schema.yaml#/$defs/model_ref"
         description: "Data models this screen displays or consumes."
+      uses_components:
+        type: array
+        uniqueItems: true
+        items:
+          $ref: "../metamodel.schema.yaml#/$defs/visual_component_ref"
+        description: "Visual components placed directly on this screen. Components they contain are reached through their `contains` list and are not repeated here."
       motivated_by:
         type: array
         items:
@@ -124,6 +135,80 @@ $defs:
       implementation:
         $ref: "../metamodel.schema.yaml#/$defs/implementation"
         description: "Whether this screen exists yet. Absent means unclear."
+  visual_component:
+    type: object
+    description: "A reusable, technology-neutral visual component, such as a list of one kind of entity, declared once and placed on screens and inside other components. Its lifecycle is stated by `implementation` and by a successor's `supersedes`."
+    additionalProperties: false
+    required:
+      - id
+      - name
+      - kind
+    properties:
+      id:
+        $ref: "../metamodel.schema.yaml#/$defs/visual_component_ref"
+        description: "Unique visual component identifier (VCP001, VCP002, etc.)."
+      name:
+        type: string
+        pattern: "^\\S(?:.*\\S)?$"
+        description: "Human-readable component name (e.g. 'Order list')."
+        examples: ["Order list"]
+      kind:
+        type: string
+        enum: [list, table, grid, tree, form, input, card, details, tabs, dialog, menu, chart, layout, other]
+        description: "Primary user-facing behaviour: list, table (tabular reading), grid (interactive tabular or spatial navigation), tree, form, input (one reusable control), card, details, tabs, dialog, menu, chart, layout (arranges other components), or other (explained in `description`)."
+      summary:
+        type: string
+        description: "One-line summary for listings."
+      description:
+        type: string
+        description: "What the component shows and how the user works with it. Required when `kind` is `other`."
+      contains:
+        type: array
+        uniqueItems: true
+        items:
+          $ref: "../metamodel.schema.yaml#/$defs/visual_component_ref"
+        description: "Visual components placed inside this one. A component may be contained by several components; containment must not form a cycle."
+      depends_on:
+        type: array
+        uniqueItems: true
+        items:
+          $ref: "../metamodel.schema.yaml#/$defs/visual_component_ref"
+        description: "Visual components whose contract this one needs without placing them visually."
+      uses_models:
+        type: array
+        items:
+          $ref: "../metamodel.schema.yaml#/$defs/model_ref"
+        description: "Data models this component presents wherever it is placed. A data model names its concepts through its own `represents` list."
+      supersedes:
+        type: array
+        uniqueItems: true
+        items:
+          $ref: "../metamodel.schema.yaml#/$defs/visual_component_ref"
+        description: "Visual components this one replaces."
+      version:
+        $ref: "../metamodel.schema.yaml#/$defs/entity_version"
+        description: "Component version for lifecycle tracking."
+      implementation:
+        $ref: "../metamodel.schema.yaml#/$defs/implementation"
+        description: "Whether this component exists yet. Absent means unclear."
+      owned_by:
+        $ref: "../metamodel.schema.yaml#/$defs/owned_by"
+        description: "Component-level ownership override."
+      tags:
+        $ref: "../metamodel.schema.yaml#/$defs/tags"
+      code_refs:
+        $ref: "../metamodel.schema.yaml#/$defs/code_refs"
+      properties:
+        $ref: "../metamodel.schema.yaml#/$defs/entity_properties"
+    if:
+      properties:
+        kind:
+          const: other
+      required:
+        - kind
+    then:
+      required:
+        - description
   action:
     type: object
     description: "A user action on a screen that triggers domain operations."
@@ -151,6 +236,9 @@ $defs:
         items:
           $ref: "../metamodel.schema.yaml#/$defs/operation_ref"
         description: "Domain operations triggered by this action."
+      component:
+        $ref: "../metamodel.schema.yaml#/$defs/visual_component_ref"
+        description: "The visual component in which the user performs this action, normally one placed on the action's screen directly or inside another component."
       properties:
         $ref: "../metamodel.schema.yaml#/$defs/entity_properties"
       owned_by:

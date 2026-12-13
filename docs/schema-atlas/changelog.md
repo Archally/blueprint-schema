@@ -10,10 +10,10 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 
 | Impact | Count |
 | --- | --- |
-| Breaking (major) | 34 |
-| Additive (minor) | 329 |
+| Breaking (major) | 50 |
+| Additive (minor) | 357 |
 | Clarification (patch) | 0 |
-| **Total changes** | 363 |
+| **Total changes** | 407 |
 
 ## ⚠ Breaking changes
 
@@ -41,13 +41,29 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 | Requiredness changed | design/arch.schema.yaml#/$defs/dependency/properties/relationship | Property relationship became required (breaking). |
 | Requiredness changed | design/models.schema.yaml#/$defs/model_schema/properties/description | Property description became required (breaking). |
 | Requiredness changed | governance/decisions.schema.yaml#/$defs/decision/properties/summary | Property summary became required (breaking). |
+| Modified | blueprint.schema.yaml#/properties/schemaVersion | Property schemaVersion enum values removed: 2.6.0, 2.5.0, 2.4.0, 2.3.0, 2.2.0. |
+| Modified | design/arch.schema.yaml#/properties/schemaVersion | Property schemaVersion enum values removed: 2.6.0, 2.5.0, 2.4.0, 2.3.0, 2.2.0. |
+| Modified | design/concepts.schema.yaml#/properties/schemaVersion | Property schemaVersion enum values removed: 2.6.0, 2.5.0, 2.4.0, 2.3.0, 2.2.0. |
 | Modified | design/domain.schema.yaml#/$defs/question/properties/owner | Property owner type changed ref → actor_ref → ref → owner_ref. |
+| Modified | design/domain.schema.yaml#/properties/schemaVersion | Property schemaVersion enum values removed: 2.6.0, 2.5.0, 2.4.0, 2.3.0, 2.2.0. |
 | Modified | design/dynamics.schema.yaml#/$defs/race_condition/properties/affects | Property affects type changed array<string> → array<union>. |
+| Modified | design/dynamics.schema.yaml#/properties/schemaVersion | Property schemaVersion enum values removed: 2.6.0, 2.5.0, 2.4.0, 2.3.0, 2.2.0. |
+| Modified | design/models.schema.yaml#/properties/schemaVersion | Property schemaVersion enum values removed: 2.6.0, 2.5.0, 2.4.0, 2.3.0, 2.2.0. |
 | Modified | design/quality.schema.yaml#/$defs/kpi/properties/owner | Property owner type changed string → ref → owner_ref. |
+| Modified | design/quality.schema.yaml#/properties/schemaVersion | Property schemaVersion enum values removed: 2.6.0, 2.5.0, 2.4.0, 2.3.0, 2.2.0. |
+| Modified | design/rules.schema.yaml#/properties/schemaVersion | Property schemaVersion enum values removed: 2.6.0, 2.5.0, 2.4.0, 2.3.0, 2.2.0. |
+| Modified | design/story.schema.yaml#/properties/schemaVersion | Property schemaVersion enum values removed: 2.6.0, 2.5.0, 2.4.0, 2.3.0, 2.2.0. |
 | Modified | governance/capability.schema.yaml#/$defs/capability/properties/owner | Property owner type changed string → ref → owner_ref. |
+| Modified | governance/capability.schema.yaml#/properties/schemaVersion | Property schemaVersion enum values removed: 2.6.0, 2.5.0, 2.4.0, 2.3.0, 2.2.0. |
+| Modified | governance/decisions.schema.yaml#/properties/schemaVersion | Property schemaVersion enum values removed: 2.6.0, 2.5.0, 2.4.0, 2.3.0, 2.2.0. |
 | Modified | governance/motivation.schema.yaml#/$defs/inquiry/properties/owner | Property owner type changed ref → actor_ref → ref → owner_ref. |
 | Modified | governance/motivation.schema.yaml#/$defs/risk/properties/owner | Property owner type changed ref → actor_ref → ref → owner_ref. |
+| Modified | governance/motivation.schema.yaml#/properties/schemaVersion | Property schemaVersion enum values removed: 2.6.0, 2.5.0, 2.4.0, 2.3.0, 2.2.0. |
+| Modified | governance/roadmap.schema.yaml#/properties/schemaVersion | Property schemaVersion enum values removed: 2.6.0, 2.5.0, 2.4.0, 2.3.0, 2.2.0. |
+| Modified | governance/test-cases.schema.yaml#/properties/schemaVersion | Property schemaVersion enum values removed: 2.6.0, 2.5.0, 2.4.0, 2.3.0, 2.2.0. |
+| Modified | governance/value-stream.schema.yaml#/properties/schemaVersion | Property schemaVersion enum values removed: 2.6.0, 2.5.0, 2.4.0, 2.3.0, 2.2.0. |
 | Modified | migration.schema.yaml#/$defs/entity_change/properties/entity_type | Property entity_type enum values removed: story, activity. |
+| Modified | migration.schema.yaml#/properties/schemaVersion | Property schemaVersion enum values removed: 2.6.0, 2.5.0, 2.4.0, 2.3.0, 2.2.0. |
 | Added | design/arch.schema.yaml#/$defs/context/properties/id | Property id added (required - breaking). |
 | Added | design/arch.schema.yaml#/$defs/party/properties/id | Property id added (required - breaking). |
 | Added | design/arch.schema.yaml#/$defs/service/properties/id | Property id added (required - breaking). |
@@ -121,7 +137,7 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
   - _Note: Renamed org.schema.yaml → organization.schema.yaml for naming consistency._
   - _Sources: `schema/v2.6/governance/org.schema.yaml`, `schema/v2.8/governance/organization.schema.yaml`_
 
-## Requiredness changed (11)
+## Requiredness changed (12)
 
 - [additive] `design/arch.schema.yaml#/$defs/channel_contract/properties/output` - Property `output` became optional.
   - _Sources: `schema/v2.8/design/arch.schema.yaml#/$defs/channel_contract/properties/output`, `schema/v2.6/design/arch.schema.yaml#/$defs/channel_contract/properties/output`_
@@ -153,26 +169,32 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - **[breaking]** `design/models.schema.yaml#/$defs/model_schema/properties/description` - Property `description` became required (breaking).
   - _Sources: `schema/v2.8/design/models.schema.yaml#/$defs/model_schema/properties/description`, `schema/v2.6/design/models.schema.yaml#/$defs/model_schema/properties/description`_
 
+- [additive] `governance/decisions.schema.yaml#/$defs/decision/properties/date` - Property `date` became optional.
+  - _Sources: `schema/v2.8/governance/decisions.schema.yaml#/$defs/decision/properties/date`, `schema/v2.6/governance/decisions.schema.yaml#/$defs/decision/properties/date`_
+
 - **[breaking]** `governance/decisions.schema.yaml#/$defs/decision/properties/summary` - Property `summary` became required (breaking).
   - _Sources: `schema/v2.8/governance/decisions.schema.yaml#/$defs/decision/properties/summary`, `schema/v2.6/governance/decisions.schema.yaml#/$defs/decision/properties/summary`_
 
-## Deprecated (1)
+## Deprecated (2)
+
+- [additive] `governance/decisions.schema.yaml#/$defs/decision_links/properties/superseded_by` - Property `superseded_by` marked deprecated.
+  - _Sources: `schema/v2.8/governance/decisions.schema.yaml#/$defs/decision_links/properties/superseded_by`, `schema/v2.6/governance/decisions.schema.yaml#/$defs/decision_links/properties/superseded_by`_
 
 - [additive] `governance/motivation.schema.yaml#/$defs/inquiry/properties/resolved` - Property `resolved` marked deprecated.
   - _Sources: `schema/v2.8/governance/motivation.schema.yaml#/$defs/inquiry/properties/resolved`, `schema/v2.6/governance/motivation.schema.yaml#/$defs/inquiry/properties/resolved`_
 
 ## Modified (29)
 
-- [additive] `blueprint.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values added: `2.8.0`, `2.7.0`.
+- **[breaking]** `blueprint.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values removed: `2.6.0`, `2.5.0`, `2.4.0`, `2.3.0`, `2.2.0`.
   - _Sources: `schema/v2.8/blueprint.schema.yaml#/properties/schemaVersion`, `schema/v2.6/blueprint.schema.yaml#/properties/schemaVersion`_
 
 - [additive] `design/arch.schema.yaml#/$defs/context/properties/complexity` - Property `complexity` enum values added: `state-management`.
   - _Sources: `schema/v2.8/design/arch.schema.yaml#/$defs/context/properties/complexity`, `schema/v2.6/design/arch.schema.yaml#/$defs/context/properties/complexity`_
 
-- [additive] `design/arch.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values added: `2.8.0`, `2.7.0`.
+- **[breaking]** `design/arch.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values removed: `2.6.0`, `2.5.0`, `2.4.0`, `2.3.0`, `2.2.0`.
   - _Sources: `schema/v2.8/design/arch.schema.yaml#/properties/schemaVersion`, `schema/v2.6/design/arch.schema.yaml#/properties/schemaVersion`_
 
-- [additive] `design/concepts.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values added: `2.8.0`, `2.7.0`.
+- **[breaking]** `design/concepts.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values removed: `2.6.0`, `2.5.0`, `2.4.0`, `2.3.0`, `2.2.0`.
   - _Sources: `schema/v2.8/design/concepts.schema.yaml#/properties/schemaVersion`, `schema/v2.6/design/concepts.schema.yaml#/properties/schemaVersion`_
 
 - [additive] `design/domain.schema.yaml#/$defs/parameter/properties/type` - Property `type` enum values added: `path`, `query`, `header`, `cookie`.
@@ -181,7 +203,7 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - **[breaking]** `design/domain.schema.yaml#/$defs/question/properties/owner` - Property `owner` type changed `ref → actor_ref` → `ref → owner_ref`.
   - _Sources: `schema/v2.8/design/domain.schema.yaml#/$defs/question/properties/owner`, `schema/v2.6/design/domain.schema.yaml#/$defs/question/properties/owner`_
 
-- [additive] `design/domain.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values added: `2.8.0`, `2.7.0`.
+- **[breaking]** `design/domain.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values removed: `2.6.0`, `2.5.0`, `2.4.0`, `2.3.0`, `2.2.0`.
   - _Sources: `schema/v2.8/design/domain.schema.yaml#/properties/schemaVersion`, `schema/v2.6/design/domain.schema.yaml#/properties/schemaVersion`_
 
 - **[breaking]** `design/dynamics.schema.yaml#/$defs/race_condition/properties/affects` - Property `affects` type changed `array<string>` → `array<union>`.
@@ -190,34 +212,34 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - [additive] `design/dynamics.schema.yaml#/$defs/race_condition/properties/likelihood` - Property `likelihood` enum values added: `very-high`.
   - _Sources: `schema/v2.8/design/dynamics.schema.yaml#/$defs/race_condition/properties/likelihood`, `schema/v2.6/design/dynamics.schema.yaml#/$defs/race_condition/properties/likelihood`_
 
-- [additive] `design/dynamics.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values added: `2.8.0`, `2.7.0`.
+- **[breaking]** `design/dynamics.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values removed: `2.6.0`, `2.5.0`, `2.4.0`, `2.3.0`, `2.2.0`.
   - _Sources: `schema/v2.8/design/dynamics.schema.yaml#/properties/schemaVersion`, `schema/v2.6/design/dynamics.schema.yaml#/properties/schemaVersion`_
 
-- [additive] `design/models.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values added: `2.8.0`, `2.7.0`.
+- **[breaking]** `design/models.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values removed: `2.6.0`, `2.5.0`, `2.4.0`, `2.3.0`, `2.2.0`.
   - _Sources: `schema/v2.8/design/models.schema.yaml#/properties/schemaVersion`, `schema/v2.6/design/models.schema.yaml#/properties/schemaVersion`_
 
 - **[breaking]** `design/quality.schema.yaml#/$defs/kpi/properties/owner` - Property `owner` type changed `string` → `ref → owner_ref`.
   - _Sources: `schema/v2.8/design/quality.schema.yaml#/$defs/kpi/properties/owner`, `schema/v2.6/design/quality.schema.yaml#/$defs/kpi/properties/owner`_
 
-- [additive] `design/quality.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values added: `2.8.0`, `2.7.0`.
+- **[breaking]** `design/quality.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values removed: `2.6.0`, `2.5.0`, `2.4.0`, `2.3.0`, `2.2.0`.
   - _Sources: `schema/v2.8/design/quality.schema.yaml#/properties/schemaVersion`, `schema/v2.6/design/quality.schema.yaml#/properties/schemaVersion`_
 
-- [additive] `design/rules.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values added: `2.8.0`, `2.7.0`.
+- **[breaking]** `design/rules.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values removed: `2.6.0`, `2.5.0`, `2.4.0`, `2.3.0`, `2.2.0`.
   - _Sources: `schema/v2.8/design/rules.schema.yaml#/properties/schemaVersion`, `schema/v2.6/design/rules.schema.yaml#/properties/schemaVersion`_
 
-- [additive] `design/story.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values added: `2.8.0`, `2.7.0`.
+- **[breaking]** `design/story.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values removed: `2.6.0`, `2.5.0`, `2.4.0`, `2.3.0`, `2.2.0`.
   - _Sources: `schema/v2.8/design/story.schema.yaml#/properties/schemaVersion`, `schema/v2.6/design/story.schema.yaml#/properties/schemaVersion`_
 
 - **[breaking]** `governance/capability.schema.yaml#/$defs/capability/properties/owner` - Property `owner` type changed `string` → `ref → owner_ref`.
   - _Sources: `schema/v2.8/governance/capability.schema.yaml#/$defs/capability/properties/owner`, `schema/v2.6/governance/capability.schema.yaml#/$defs/capability/properties/owner`_
 
-- [additive] `governance/capability.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values added: `2.8.0`, `2.7.0`.
+- **[breaking]** `governance/capability.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values removed: `2.6.0`, `2.5.0`, `2.4.0`, `2.3.0`, `2.2.0`.
   - _Sources: `schema/v2.8/governance/capability.schema.yaml#/properties/schemaVersion`, `schema/v2.6/governance/capability.schema.yaml#/properties/schemaVersion`_
 
 - [additive] `governance/decisions.schema.yaml#/$defs/decision/properties/status` - Property `status` enum values added: `open`, `rfc`.
   - _Sources: `schema/v2.8/governance/decisions.schema.yaml#/$defs/decision/properties/status`, `schema/v2.6/governance/decisions.schema.yaml#/$defs/decision/properties/status`_
 
-- [additive] `governance/decisions.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values added: `2.8.0`, `2.7.0`.
+- **[breaking]** `governance/decisions.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values removed: `2.6.0`, `2.5.0`, `2.4.0`, `2.3.0`, `2.2.0`.
   - _Sources: `schema/v2.8/governance/decisions.schema.yaml#/properties/schemaVersion`, `schema/v2.6/governance/decisions.schema.yaml#/properties/schemaVersion`_
 
 - **[breaking]** `governance/motivation.schema.yaml#/$defs/inquiry/properties/owner` - Property `owner` type changed `ref → actor_ref` → `ref → owner_ref`.
@@ -226,16 +248,16 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - **[breaking]** `governance/motivation.schema.yaml#/$defs/risk/properties/owner` - Property `owner` type changed `ref → actor_ref` → `ref → owner_ref`.
   - _Sources: `schema/v2.8/governance/motivation.schema.yaml#/$defs/risk/properties/owner`, `schema/v2.6/governance/motivation.schema.yaml#/$defs/risk/properties/owner`_
 
-- [additive] `governance/motivation.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values added: `2.8.0`, `2.7.0`.
+- **[breaking]** `governance/motivation.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values removed: `2.6.0`, `2.5.0`, `2.4.0`, `2.3.0`, `2.2.0`.
   - _Sources: `schema/v2.8/governance/motivation.schema.yaml#/properties/schemaVersion`, `schema/v2.6/governance/motivation.schema.yaml#/properties/schemaVersion`_
 
-- [additive] `governance/roadmap.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values added: `2.8.0`, `2.7.0`.
+- **[breaking]** `governance/roadmap.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values removed: `2.6.0`, `2.5.0`, `2.4.0`, `2.3.0`, `2.2.0`.
   - _Sources: `schema/v2.8/governance/roadmap.schema.yaml#/properties/schemaVersion`, `schema/v2.6/governance/roadmap.schema.yaml#/properties/schemaVersion`_
 
-- [additive] `governance/test-cases.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values added: `2.8.0`, `2.7.0`.
+- **[breaking]** `governance/test-cases.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values removed: `2.6.0`, `2.5.0`, `2.4.0`, `2.3.0`, `2.2.0`.
   - _Sources: `schema/v2.8/governance/test-cases.schema.yaml#/properties/schemaVersion`, `schema/v2.6/governance/test-cases.schema.yaml#/properties/schemaVersion`_
 
-- [additive] `governance/value-stream.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values added: `2.8.0`, `2.7.0`.
+- **[breaking]** `governance/value-stream.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values removed: `2.6.0`, `2.5.0`, `2.4.0`, `2.3.0`, `2.2.0`.
   - _Sources: `schema/v2.8/governance/value-stream.schema.yaml#/properties/schemaVersion`, `schema/v2.6/governance/value-stream.schema.yaml#/properties/schemaVersion`_
 
 - **[breaking]** `migration.schema.yaml#/$defs/entity_change/properties/entity_type` - Property `entity_type` enum values removed: `story`, `activity`.
@@ -247,10 +269,10 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - [additive] `migration.schema.yaml#/$defs/relationship_change/properties/predicate` - Property `predicate` enum values added: `translates`, `context_depends_on`, `inquiry_finding`, `goal_assumption`.
   - _Sources: `schema/v2.8/migration.schema.yaml#/$defs/relationship_change/properties/predicate`, `schema/v2.6/migration.schema.yaml#/$defs/relationship_change/properties/predicate`_
 
-- [additive] `migration.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values added: `2.8.0`, `2.7.0`.
+- **[breaking]** `migration.schema.yaml#/properties/schemaVersion` - Property `schemaVersion` enum values removed: `2.6.0`, `2.5.0`, `2.4.0`, `2.3.0`, `2.2.0`.
   - _Sources: `schema/v2.8/migration.schema.yaml#/properties/schemaVersion`, `schema/v2.6/migration.schema.yaml#/properties/schemaVersion`_
 
-## Added (303)
+## Added (345)
 
 - [additive] `blueprint.schema.yaml#/$defs/change_stream` - New definition `change_stream` added to `blueprint.schema.yaml`.
   - _Source: `schema/v2.8/blueprint.schema.yaml#/$defs/change_stream`_
@@ -441,6 +463,9 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - **[breaking]** `design/arch.schema.yaml#/$defs/party/properties/id` - Property `id` added (required - breaking).
   - _Source: `schema/v2.8/design/arch.schema.yaml#/$defs/party/properties/id`_
 
+- [additive] `design/arch.schema.yaml#/$defs/party/properties/provenance` - Property `provenance` added (optional).
+  - _Source: `schema/v2.8/design/arch.schema.yaml#/$defs/party/properties/provenance`_
+
 - [additive] `design/arch.schema.yaml#/$defs/probe` - New definition `probe` added to `design/arch.schema.yaml`.
   - _Source: `schema/v2.8/design/arch.schema.yaml#/$defs/probe`_
 
@@ -495,6 +520,15 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - [additive] `design/arch.schema.yaml#/$defs/service/properties/routes_to` - Property `routes_to` added (optional).
   - _Source: `schema/v2.8/design/arch.schema.yaml#/$defs/service/properties/routes_to`_
 
+- [additive] `design/arch.schema.yaml#/$defs/service/properties/runs_in` - Property `runs_in` added (optional).
+  - _Source: `schema/v2.8/design/arch.schema.yaml#/$defs/service/properties/runs_in`_
+
+- [additive] `design/arch.schema.yaml#/$defs/service/properties/serves_context_refs` - Property `serves_context_refs` added (optional).
+  - _Source: `schema/v2.8/design/arch.schema.yaml#/$defs/service/properties/serves_context_refs`_
+
+- [additive] `design/arch.schema.yaml#/$defs/service/properties/standalone_runtime` - Property `standalone_runtime` added (optional).
+  - _Source: `schema/v2.8/design/arch.schema.yaml#/$defs/service/properties/standalone_runtime`_
+
 - [additive] `design/arch.schema.yaml#/$defs/service/properties/system_ref` - Property `system_ref` added (optional).
   - _Source: `schema/v2.8/design/arch.schema.yaml#/$defs/service/properties/system_ref`_
 
@@ -537,6 +571,9 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - [additive] `design/concepts.schema.yaml#/$defs/association/properties/provenance` - Property `provenance` added (optional).
   - _Source: `schema/v2.8/design/concepts.schema.yaml#/$defs/association/properties/provenance`_
 
+- [additive] `design/concepts.schema.yaml#/$defs/association/properties/subject_cardinality` - Property `subject_cardinality` added (optional).
+  - _Source: `schema/v2.8/design/concepts.schema.yaml#/$defs/association/properties/subject_cardinality`_
+
 - [additive] `design/concepts.schema.yaml#/$defs/concept/properties/implementation` - Property `implementation` added (optional).
   - _Source: `schema/v2.8/design/concepts.schema.yaml#/$defs/concept/properties/implementation`_
 
@@ -549,6 +586,9 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - [additive] `design/concepts.schema.yaml#/$defs/enumeration/properties/provenance` - Property `provenance` added (optional).
   - _Source: `schema/v2.8/design/concepts.schema.yaml#/$defs/enumeration/properties/provenance`_
 
+- [additive] `design/concepts.schema.yaml#/$defs/owned_relationship/properties/subject_cardinality` - Property `subject_cardinality` added (optional).
+  - _Source: `schema/v2.8/design/concepts.schema.yaml#/$defs/owned_relationship/properties/subject_cardinality`_
+
 - [additive] `design/concepts.schema.yaml#/$defs/persona_declaration` - New definition `persona_declaration` added to `design/concepts.schema.yaml`.
   - _Source: `schema/v2.8/design/concepts.schema.yaml#/$defs/persona_declaration`_
 
@@ -560,6 +600,9 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 
 - [additive] `design/concepts.schema.yaml#/$defs/persona/properties/id` - Property `id` added (optional).
   - _Source: `schema/v2.8/design/concepts.schema.yaml#/$defs/persona/properties/id`_
+
+- [additive] `design/concepts.schema.yaml#/$defs/persona/properties/provenance` - Property `provenance` added (optional).
+  - _Source: `schema/v2.8/design/concepts.schema.yaml#/$defs/persona/properties/provenance`_
 
 - [additive] `design/concepts.schema.yaml#/$defs/persona/properties/tags` - Property `tags` added (optional).
   - _Source: `schema/v2.8/design/concepts.schema.yaml#/$defs/persona/properties/tags`_
@@ -621,11 +664,20 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - [additive] `design/dynamics.schema.yaml#/$defs/ordering_constraint/properties/implementation` - Property `implementation` added (optional).
   - _Source: `schema/v2.8/design/dynamics.schema.yaml#/$defs/ordering_constraint/properties/implementation`_
 
+- [additive] `design/dynamics.schema.yaml#/$defs/ordering_constraint/properties/provenance` - Property `provenance` added (optional).
+  - _Source: `schema/v2.8/design/dynamics.schema.yaml#/$defs/ordering_constraint/properties/provenance`_
+
 - [additive] `design/dynamics.schema.yaml#/$defs/parallelism_opportunity/properties/implementation` - Property `implementation` added (optional).
   - _Source: `schema/v2.8/design/dynamics.schema.yaml#/$defs/parallelism_opportunity/properties/implementation`_
 
+- [additive] `design/dynamics.schema.yaml#/$defs/parallelism_opportunity/properties/provenance` - Property `provenance` added (optional).
+  - _Source: `schema/v2.8/design/dynamics.schema.yaml#/$defs/parallelism_opportunity/properties/provenance`_
+
 - [additive] `design/dynamics.schema.yaml#/$defs/race_condition/properties/implementation` - Property `implementation` added (optional).
   - _Source: `schema/v2.8/design/dynamics.schema.yaml#/$defs/race_condition/properties/implementation`_
+
+- [additive] `design/dynamics.schema.yaml#/$defs/race_condition/properties/provenance` - Property `provenance` added (optional).
+  - _Source: `schema/v2.8/design/dynamics.schema.yaml#/$defs/race_condition/properties/provenance`_
 
 - [additive] `design/models.schema.yaml#/$defs/header_component` - New definition `header_component` added to `design/models.schema.yaml`.
   - _Source: `schema/v2.8/design/models.schema.yaml#/$defs/header_component`_
@@ -669,6 +721,9 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - [additive] `design/quality.schema.yaml#/$defs/objective` - New definition `objective` added to `design/quality.schema.yaml`.
   - _Source: `schema/v2.8/design/quality.schema.yaml#/$defs/objective`_
 
+- [additive] `design/quality.schema.yaml#/$defs/observability_signal/properties/id` - Property `id` added (optional).
+  - _Source: `schema/v2.8/design/quality.schema.yaml#/$defs/observability_signal/properties/id`_
+
 - [additive] `design/quality.schema.yaml#/$defs/resilience_requirement/properties/provenance` - Property `provenance` added (optional).
   - _Source: `schema/v2.8/design/quality.schema.yaml#/$defs/resilience_requirement/properties/provenance`_
 
@@ -696,6 +751,9 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - [additive] `design/rules.schema.yaml#/$defs/rule/properties/implementation` - Property `implementation` added (optional).
   - _Source: `schema/v2.8/design/rules.schema.yaml#/$defs/rule/properties/implementation`_
 
+- [additive] `design/rules.schema.yaml#/$defs/rule/properties/link_provenance` - Property `link_provenance` added (optional).
+  - _Source: `schema/v2.8/design/rules.schema.yaml#/$defs/rule/properties/link_provenance`_
+
 - [additive] `design/rules.schema.yaml#/$defs/rule/properties/provenance` - Property `provenance` added (optional).
   - _Source: `schema/v2.8/design/rules.schema.yaml#/$defs/rule/properties/provenance`_
 
@@ -716,6 +774,9 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 
 - [additive] `design/story.schema.yaml#/$defs/alternative_flow` - New definition `alternative_flow` added to `design/story.schema.yaml`.
   - _Source: `schema/v2.8/design/story.schema.yaml#/$defs/alternative_flow`_
+
+- [additive] `design/story.schema.yaml#/$defs/linked_activity_step` - New definition `linked_activity_step` added to `design/story.schema.yaml`.
+  - _Source: `schema/v2.8/design/story.schema.yaml#/$defs/linked_activity_step`_
 
 - [additive] `design/story.schema.yaml#/$defs/process` - New definition `process` added to `design/story.schema.yaml`.
   - _Source: `schema/v2.8/design/story.schema.yaml#/$defs/process`_
@@ -753,11 +814,20 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - [additive] `design/story.schema.yaml#/$defs/use_case/properties/extends` - Property `extends` added (optional).
   - _Source: `schema/v2.8/design/story.schema.yaml#/$defs/use_case/properties/extends`_
 
+- [additive] `design/story.schema.yaml#/$defs/use_case/properties/goal_level` - Property `goal_level` added (optional).
+  - _Source: `schema/v2.8/design/story.schema.yaml#/$defs/use_case/properties/goal_level`_
+
+- [additive] `design/story.schema.yaml#/$defs/use_case/properties/implementation` - Property `implementation` added (optional).
+  - _Source: `schema/v2.8/design/story.schema.yaml#/$defs/use_case/properties/implementation`_
+
 - [additive] `design/story.schema.yaml#/$defs/use_case/properties/includes` - Property `includes` added (optional).
   - _Source: `schema/v2.8/design/story.schema.yaml#/$defs/use_case/properties/includes`_
 
 - [additive] `design/story.schema.yaml#/$defs/use_case/properties/processes` - Property `processes` added (optional).
   - _Source: `schema/v2.8/design/story.schema.yaml#/$defs/use_case/properties/processes`_
+
+- [additive] `design/story.schema.yaml#/$defs/use_case/properties/provenance` - Property `provenance` added (optional).
+  - _Source: `schema/v2.8/design/story.schema.yaml#/$defs/use_case/properties/provenance`_
 
 - [additive] `design/story.schema.yaml#/$defs/use_case/properties/secondary_actors` - Property `secondary_actors` added (optional).
   - _Source: `schema/v2.8/design/story.schema.yaml#/$defs/use_case/properties/secondary_actors`_
@@ -768,14 +838,26 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - [additive] `design/story.schema.yaml#/$defs/user_story/properties/concern_ref` - Property `concern_ref` added (optional).
   - _Source: `schema/v2.8/design/story.schema.yaml#/$defs/user_story/properties/concern_ref`_
 
+- [additive] `design/story.schema.yaml#/$defs/user_story/properties/link_provenance` - Property `link_provenance` added (optional).
+  - _Source: `schema/v2.8/design/story.schema.yaml#/$defs/user_story/properties/link_provenance`_
+
+- [additive] `design/story.schema.yaml#/$defs/user_story/properties/provenance` - Property `provenance` added (optional).
+  - _Source: `schema/v2.8/design/story.schema.yaml#/$defs/user_story/properties/provenance`_
+
 - [additive] `design/story.schema.yaml#/$defs/user_story/properties/tracker_ref` - Property `tracker_ref` added (optional).
   - _Source: `schema/v2.8/design/story.schema.yaml#/$defs/user_story/properties/tracker_ref`_
 
 - **[breaking]** `design/story.schema.yaml#/properties/processes` - Property `processes` added (required - breaking).
   - _Source: `schema/v2.8/design/story.schema.yaml#/properties/processes`_
 
+- [additive] `governance/capability.schema.yaml#/$defs/capability/properties/basis` - Property `basis` added (optional).
+  - _Source: `schema/v2.8/governance/capability.schema.yaml#/$defs/capability/properties/basis`_
+
 - [additive] `governance/capability.schema.yaml#/$defs/capability/properties/kind` - Property `kind` added (optional).
   - _Source: `schema/v2.8/governance/capability.schema.yaml#/$defs/capability/properties/kind`_
+
+- [additive] `governance/capability.schema.yaml#/$defs/capability/properties/link_provenance` - Property `link_provenance` added (optional).
+  - _Source: `schema/v2.8/governance/capability.schema.yaml#/$defs/capability/properties/link_provenance`_
 
 - [additive] `governance/capability.schema.yaml#/$defs/capability/properties/products` - Property `products` added (optional).
   - _Source: `schema/v2.8/governance/capability.schema.yaml#/$defs/capability/properties/products`_
@@ -789,11 +871,17 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - **[breaking]** `governance/decisions.schema.yaml#/$defs/business_decision/properties/domain_scope` - Property `domain_scope` added (required - breaking).
   - _Source: `schema/v2.8/governance/decisions.schema.yaml#/$defs/business_decision/properties/domain_scope`_
 
+- [additive] `governance/decisions.schema.yaml#/$defs/business_decision/properties/provenance` - Property `provenance` added (optional).
+  - _Source: `schema/v2.8/governance/decisions.schema.yaml#/$defs/business_decision/properties/provenance`_
+
 - [additive] `governance/decisions.schema.yaml#/$defs/decision_links/properties/related` - Property `related` added (optional).
   - _Source: `schema/v2.8/governance/decisions.schema.yaml#/$defs/decision_links/properties/related`_
 
 - [additive] `governance/decisions.schema.yaml#/$defs/decision_participants` - New definition `decision_participants` added to `governance/decisions.schema.yaml`.
   - _Source: `schema/v2.8/governance/decisions.schema.yaml#/$defs/decision_participants`_
+
+- [additive] `governance/decisions.schema.yaml#/$defs/decision/properties/date_basis` - Property `date_basis` added (optional).
+  - _Source: `schema/v2.8/governance/decisions.schema.yaml#/$defs/decision/properties/date_basis`_
 
 - [additive] `governance/decisions.schema.yaml#/$defs/decision/properties/participants` - Property `participants` added (optional).
   - _Source: `schema/v2.8/governance/decisions.schema.yaml#/$defs/decision/properties/participants`_
@@ -803,6 +891,9 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 
 - [additive] `governance/motivation.schema.yaml#/$defs/assumption/properties/affects` - Property `affects` added (optional).
   - _Source: `schema/v2.8/governance/motivation.schema.yaml#/$defs/assumption/properties/affects`_
+
+- [additive] `governance/motivation.schema.yaml#/$defs/assumption/properties/basis` - Property `basis` added (optional).
+  - _Source: `schema/v2.8/governance/motivation.schema.yaml#/$defs/assumption/properties/basis`_
 
 - [additive] `governance/motivation.schema.yaml#/$defs/assumption/properties/domain_scope` - Property `domain_scope` added (optional).
   - _Source: `schema/v2.8/governance/motivation.schema.yaml#/$defs/assumption/properties/domain_scope`_
@@ -845,6 +936,9 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 
 - [additive] `governance/motivation.schema.yaml#/$defs/risk/properties/affects` - Property `affects` added (optional).
   - _Source: `schema/v2.8/governance/motivation.schema.yaml#/$defs/risk/properties/affects`_
+
+- [additive] `governance/motivation.schema.yaml#/$defs/risk/properties/basis` - Property `basis` added (optional).
+  - _Source: `schema/v2.8/governance/motivation.schema.yaml#/$defs/risk/properties/basis`_
 
 - [additive] `governance/motivation.schema.yaml#/$defs/vision` - New definition `vision` added to `governance/motivation.schema.yaml`.
   - _Source: `schema/v2.8/governance/motivation.schema.yaml#/$defs/vision`_
@@ -939,6 +1033,9 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - [additive] `governance/test-cases.schema.yaml#/$defs/validates_refs/properties/infrastructure` - Property `infrastructure` added (optional).
   - _Source: `schema/v2.8/governance/test-cases.schema.yaml#/$defs/validates_refs/properties/infrastructure`_
 
+- [additive] `governance/test-cases.schema.yaml#/$defs/validates_refs/properties/link_provenance` - Property `link_provenance` added (optional).
+  - _Source: `schema/v2.8/governance/test-cases.schema.yaml#/$defs/validates_refs/properties/link_provenance`_
+
 - [additive] `governance/test-cases.schema.yaml#/$defs/validates_refs/properties/processes` - Property `processes` added (optional).
   - _Source: `schema/v2.8/governance/test-cases.schema.yaml#/$defs/validates_refs/properties/processes`_
 
@@ -947,6 +1044,24 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 
 - [additive] `governance/test-cases.schema.yaml#/$defs/validates_refs/properties/use_cases` - Property `use_cases` added (optional).
   - _Source: `schema/v2.8/governance/test-cases.schema.yaml#/$defs/validates_refs/properties/use_cases`_
+
+- [additive] `governance/value-stream.schema.yaml#/$defs/value_stream_stage/properties/processes` - Property `processes` added (optional).
+  - _Source: `schema/v2.8/governance/value-stream.schema.yaml#/$defs/value_stream_stage/properties/processes`_
+
+- [additive] `governance/value-stream.schema.yaml#/$defs/value_stream/properties/basis` - Property `basis` added (optional).
+  - _Source: `schema/v2.8/governance/value-stream.schema.yaml#/$defs/value_stream/properties/basis`_
+
+- [additive] `metamodel.schema.yaml#/$defs/activity_step_id` - New definition `activity_step_id` added to `metamodel.schema.yaml`.
+  - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/activity_step_id`_
+
+- [additive] `metamodel.schema.yaml#/$defs/activity_step_ref` - New definition `activity_step_ref` added to `metamodel.schema.yaml`.
+  - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/activity_step_ref`_
+
+- [additive] `metamodel.schema.yaml#/$defs/affects` - New definition `affects` added to `metamodel.schema.yaml`.
+  - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/affects`_
+
+- [additive] `metamodel.schema.yaml#/$defs/assertion_basis` - New definition `assertion_basis` added to `metamodel.schema.yaml`.
+  - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/assertion_basis`_
 
 - [additive] `metamodel.schema.yaml#/$defs/binding_ref` - New definition `binding_ref` added to `metamodel.schema.yaml`.
   - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/binding_ref`_
@@ -1023,6 +1138,12 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - [additive] `metamodel.schema.yaml#/$defs/likelihood_scale` - New definition `likelihood_scale` added to `metamodel.schema.yaml`.
   - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/likelihood_scale`_
 
+- [additive] `metamodel.schema.yaml#/$defs/link_provenance_entries` - New definition `link_provenance_entries` added to `metamodel.schema.yaml`.
+  - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/link_provenance_entries`_
+
+- [additive] `metamodel.schema.yaml#/$defs/log_convention_ref` - New definition `log_convention_ref` added to `metamodel.schema.yaml`.
+  - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/log_convention_ref`_
+
 - [additive] `metamodel.schema.yaml#/$defs/message_channel_ref` - New definition `message_channel_ref` added to `metamodel.schema.yaml`.
   - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/message_channel_ref`_
 
@@ -1032,8 +1153,17 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - [additive] `metamodel.schema.yaml#/$defs/migration_business_case` - New definition `migration_business_case` added to `metamodel.schema.yaml`.
   - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/migration_business_case`_
 
+- [additive] `metamodel.schema.yaml#/$defs/migration_dependency` - New definition `migration_dependency` added to `metamodel.schema.yaml`.
+  - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/migration_dependency`_
+
 - [additive] `metamodel.schema.yaml#/$defs/migration_dependency_reason` - New definition `migration_dependency_reason` added to `metamodel.schema.yaml`.
   - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/migration_dependency_reason`_
+
+- [additive] `metamodel.schema.yaml#/$defs/migration_executed_by` - New definition `migration_executed_by` added to `metamodel.schema.yaml`.
+  - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/migration_executed_by`_
+
+- [additive] `metamodel.schema.yaml#/$defs/migration_motivation_refs` - New definition `migration_motivation_refs` added to `metamodel.schema.yaml`.
+  - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/migration_motivation_refs`_
 
 - [additive] `metamodel.schema.yaml#/$defs/migration_reach` - New definition `migration_reach` added to `metamodel.schema.yaml`.
   - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/migration_reach`_
@@ -1049,6 +1179,9 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 
 - [additive] `metamodel.schema.yaml#/$defs/modeling_space` - New definition `modeling_space` added to `metamodel.schema.yaml`.
   - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/modeling_space`_
+
+- [additive] `metamodel.schema.yaml#/$defs/observability_signal_ref` - New definition `observability_signal_ref` added to `metamodel.schema.yaml`.
+  - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/observability_signal_ref`_
 
 - [additive] `metamodel.schema.yaml#/$defs/outcome` - New definition `outcome` added to `metamodel.schema.yaml`.
   - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/outcome`_
@@ -1125,6 +1258,18 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 - [additive] `metamodel.schema.yaml#/$defs/subdomain_ref` - New definition `subdomain_ref` added to `metamodel.schema.yaml`.
   - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/subdomain_ref`_
 
+- [additive] `metamodel.schema.yaml#/$defs/telemetry_flow_ref` - New definition `telemetry_flow_ref` added to `metamodel.schema.yaml`.
+  - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/telemetry_flow_ref`_
+
+- [additive] `metamodel.schema.yaml#/$defs/telemetry_signal` - New definition `telemetry_signal` added to `metamodel.schema.yaml`.
+  - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/telemetry_signal`_
+
+- [additive] `metamodel.schema.yaml#/$defs/telemetry_stream_ref` - New definition `telemetry_stream_ref` added to `metamodel.schema.yaml`.
+  - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/telemetry_stream_ref`_
+
+- [additive] `metamodel.schema.yaml#/$defs/telemetry_viewpoint_ref` - New definition `telemetry_viewpoint_ref` added to `metamodel.schema.yaml`.
+  - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/telemetry_viewpoint_ref`_
+
 - [additive] `metamodel.schema.yaml#/$defs/tracker_ref` - New definition `tracker_ref` added to `metamodel.schema.yaml`.
   - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/tracker_ref`_
 
@@ -1133,6 +1278,9 @@ A generated structural changelog for the **`v2.6` → `v2.8`** diff path. It exp
 
 - [additive] `metamodel.schema.yaml#/$defs/validates_links/properties/infrastructure` - Property `infrastructure` added (optional).
   - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/validates_links/properties/infrastructure`_
+
+- [additive] `metamodel.schema.yaml#/$defs/visual_component_ref` - New definition `visual_component_ref` added to `metamodel.schema.yaml`.
+  - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/visual_component_ref`_
 
 - [additive] `metamodel.schema.yaml#/$defs/work_item_ref` - New definition `work_item_ref` added to `metamodel.schema.yaml`.
   - _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/work_item_ref`_

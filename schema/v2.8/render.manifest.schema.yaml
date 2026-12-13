@@ -62,6 +62,12 @@ properties:
       timestamped copies beside them. Its date leads every artifact filename, which is what makes a
       re-rendered delivery replace itself rather than accumulate beside its predecessor. Required -
       there is no clock fallback.
+  render_budget_seconds:
+    type: number
+    exclusiveMinimum: 0
+    description: >
+      Target wall-time limit for advisories. Defaults to 120 seconds.
+      Use `bp render --budget-seconds` to override it for one run.
   locale:
     type: string
     enum: [en, pl]
@@ -957,7 +963,14 @@ $defs:
           options:
             type: object
             description: Rendering choices for business-glossary are configured by this target - draws the declared glossary without a view config.
-            properties: {}
+            properties:
+              modelFiles:
+                type: array
+                minItems: 1
+                items:
+                  type: string
+                  pattern: ^(?![/\\]|[A-Za-z]:)\s*\S
+                description: declare the model-relative paths or globs whose files supply glossary units
             additionalProperties: false
       c4-map:
         type: object

@@ -1,7 +1,7 @@
 ---
 $schema: "https://json-schema.org/draft/2020-12/schema"
 title: Blueprint Process
-description: "Design Plane - Layer 4: Business processes expressing logical operation sequences, actor interactions, and side effects. Ordering here is logical; runtime ordering is in dynamics."
+description: "Design Plane - Layer 4: Business processes, user stories, and use cases. A use-case step can link to a specific process activity step or state its own operation and UI."
 type: object
 additionalProperties: false
 required:
@@ -333,7 +333,8 @@ $defs:
       steps:
         type: array
         description: >
-          The operations this activity runs, in order, each with an optional note. This list is the
+          The operations this activity runs, in order. A step may name its UI and carry an
+          activity-local identifier so a use case can reference that occurrence. This list is the
           model's statement of within-activity ORDER and INCLUSION: which operations run in this
           phase and in what sequence, including the queries and the commands a person issues next,
           which no causal link can carry. Domain causal links (`produces` / `reacts_to`) state
@@ -348,9 +349,18 @@ $defs:
           required: [operation_ref]
           additionalProperties: false
           properties:
+            id:
+              $ref: "../metamodel.schema.yaml#/$defs/activity_step_id"
+              description: "Identifier used when a use-case step refers to this occurrence."
             operation_ref:
               $ref: "../metamodel.schema.yaml#/$defs/operation_ref"
               description: "Reference to a domain operation."
+            screen:
+              $ref: "../metamodel.schema.yaml#/$defs/screen_ref"
+              description: "UI screen where this occurrence takes place."
+            ui_action:
+              $ref: "../metamodel.schema.yaml#/$defs/ui_action_ref"
+              description: "UI action performed at this occurrence."
             note:
               type: string
               description: "Implementation note, human context, or estimated duration for this step."
@@ -774,6 +784,9 @@ $defs:
       this happens instead of, or in addition to, the step it branches from.
     additionalProperties: false
     required: [step, condition, action]
+    dependentSchemas:
+      activity_step_ref:
+        $ref: "#/$defs/linked_activity_step"
     properties:
       step:
         type: integer
@@ -787,9 +800,18 @@ $defs:
         type: string
         pattern: "\\S"
         description: "What happens on this branch."
+      activity_step_ref:
+        $ref: "../metamodel.schema.yaml#/$defs/activity_step_ref"
+        description: "Process activity step that supplies the operation, screen and UI action for this branch."
       operation:
         $ref: "../metamodel.schema.yaml#/$defs/operation_ref"
         description: "Domain operation performed on this branch. Its initiator is the performer."
+      screen:
+        $ref: "../metamodel.schema.yaml#/$defs/screen_ref"
+        description: "UI screen for a standalone branch."
+      ui_action:
+        $ref: "../metamodel.schema.yaml#/$defs/ui_action_ref"
+        description: "UI action performed on a standalone branch."
       actor:
         $ref: "../metamodel.schema.yaml#/$defs/actor_ref"
         description: "Actor who performs this branch, when it is not a modelled operation. Consulted only when `operation` is absent."
@@ -809,6 +831,12 @@ $defs:
             propertyNames:
               $ref: "../metamodel.schema.yaml#/$defs/operation_ref"
             description: "Evidence for the operation named in `operation`, keyed by that reference."
+
+  linked_activity_step:
+    properties:
+      operation: false
+      screen: false
+      ui_action: false
 
   use_case_step_id:
     type: string
@@ -897,6 +925,9 @@ $defs:
           type: object
           additionalProperties: false
           required: [step, action]
+          dependentSchemas:
+            activity_step_ref:
+              $ref: "#/$defs/linked_activity_step"
           properties:
             step:
               type: integer
@@ -909,6 +940,9 @@ $defs:
               type: string
               pattern: "\\S"
               description: "What happens at this step (plain language)."
+            activity_step_ref:
+              $ref: "../metamodel.schema.yaml#/$defs/activity_step_ref"
+              description: "Process activity step that supplies the operation, screen and UI action for this scenario step."
             operation:
               $ref: "../metamodel.schema.yaml#/$defs/operation_ref"
               description: "Domain operation at this step (functional mode). Its initiator is the performer of the step."

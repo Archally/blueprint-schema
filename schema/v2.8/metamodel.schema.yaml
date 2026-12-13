@@ -346,6 +346,31 @@ $defs:
     pattern: "^([a-z][a-z0-9-]*\\.)?PA\\d{3}$"
     description: "Reference to a process activity (e.g. PA001 or billing.PA001)."
 
+  activity_step_id:
+    type: string
+    pattern: "^PAS\\d{3,}$"
+    description: >-
+      Identifier of one step within a process activity. Use PAS followed by at least three
+      digits. The identifier is unique within its activity and may recur in another activity.
+
+  activity_step_ref:
+    type: object
+    additionalProperties: false
+    required: [process, activity, step]
+    description: "Reference to an explicit step of an activity in a process."
+    properties:
+      process:
+        $ref: "#/$defs/process_ref"
+        description: "The process that contains the activity."
+      activity:
+        $ref: "#/$defs/process_activity_ref"
+        description: "The activity that contains the step."
+      step:
+        $ref: "#/$defs/activity_step_id"
+        description: "The step identifier within that activity."
+    examples:
+      - {process: orders.PRC001, activity: PA001, step: PAS001}
+
   user_story_ref:
     type: string
     pattern: "^([a-z][a-z0-9-]*\\.)?US\\d{3,}$"
@@ -485,6 +510,11 @@ $defs:
     type: string
     pattern: "^([a-z][a-z0-9-]*\\.)?UNV\\d{3}$"
     description: "Reference to a UI navigation element (e.g. UNV001 or orders.UNV001)."
+
+  visual_component_ref:
+    type: string
+    pattern: "^([a-z][a-z0-9-]*\\.)?VCP\\d{3}$"
+    description: "Reference to a reusable visual component (e.g. VCP001 or orders.VCP001)."
 
   party_ref:
     type: string
@@ -1753,6 +1783,81 @@ $defs:
             every group is stored in one table and behaves the same, so a size and a colour
             differ only in data.
 
+  affects:
+    type: object
+    description: "Model targets named by a goal, risk, assumption, inquiry or finding."
+    additionalProperties: false
+    properties:
+      element_refs:
+        type: array
+        title: Model elements
+        uniqueItems: true
+        items:
+          $ref: "#/$defs/model_element_ref"
+        description: "Model elements and their parts, each named by its declared typed ID. List each target once across the typed lists."
+        examples:
+          - [IR003, ENV001, delivery.PA002, orders.CAT004]
+      operation_refs:
+        type: array
+        items:
+          $ref: "#/$defs/operation_ref"
+        description: "Operations affected."
+      concept_refs:
+        type: array
+        items:
+          $ref: "#/$defs/concept_ref"
+        description: "Concepts affected."
+      context_refs:
+        type: array
+        items:
+          $ref: "#/$defs/scope_prefix"
+        description: "Slices named by their scope. Use `bounded_context_refs` to link by bounded context ID."
+      bounded_context_refs:
+        type: array
+        title: Bounded contexts
+        items:
+          $ref: "#/$defs/bounded_context_ref"
+        description: "Bounded contexts named by their declared ID."
+        examples:
+          - [BC001, shop.BC002]
+      service_refs:
+        type: array
+        title: Services
+        items:
+          $ref: "#/$defs/service_ref"
+        description: "Architecture services named by their declared ID."
+        examples:
+          - [SVC001]
+      package_refs:
+        type: array
+        title: Packages
+        items:
+          $ref: "#/$defs/package_ref"
+        description: "Third-party packages named by their declared ID."
+        examples:
+          - [PKG001]
+      process_refs:
+        type: array
+        items:
+          $ref: "#/$defs/process_ref"
+        description: "Business processes affected as a whole."
+      process_activity_refs:
+        type: array
+        title: Process activities
+        items:
+          $ref: "#/$defs/process_activity_ref"
+        description: "Individual process activities named by their declared ID."
+        examples:
+          - [PA004, delivery.PA002]
+      capability_refs:
+        type: array
+        title: Capabilities
+        items:
+          $ref: "#/$defs/capability_ref"
+        description: "Capabilities and features named directly by their declared ID."
+        examples:
+          - [CAP001, billing.CAP002]
+
   link_provenance_entries:
     type: object
     title: Link evidence for one reference field
@@ -1886,7 +1991,7 @@ x-retired-bands:
 # added deliberately and pruned on curation; nothing writes here automatically, and nothing
 # here is loaded into a session unless it is asked for.
 x-gdsm:
-  schema_release: "2.8.126"
+  schema_release: "2.8.130"
   version: "1.0.0"
   methodology: "GDSM v1.0 (Goal-Driven Schema Modeling)"
   status: draft

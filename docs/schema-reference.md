@@ -65,7 +65,7 @@ Two planes + one cross-cutting metamodel:
 | `decisions.schema.yaml` | Governance | Architecture Decision Log (ADR) |
 | `test-cases.schema.yaml` | Governance | Test cases validating rules, operations, concepts |
 | `organization.schema.yaml` | Governance | Organizational hierarchy: parties, departments, teams (v2.2) |
-| `interactions.schema.yaml` | Design | UI screens, actions, and navigation with cross-links (v2.2) |
+| `interactions.schema.yaml` | Design | UI screens, reusable visual components (v2.8), actions, and navigation with cross-links (v2.2) |
 | `roadmap.schema.yaml` | Governance | Product milestones with deliverables and success criteria (v2.5); execution-tier work items / WBS with sprint cadence and typed relations (v2.7.2) |
 
 > **Note:** In v2.6 and earlier, `infrastructure.schema.yaml` was named `rg.schema.yaml`, `interactions.schema.yaml` was `ui.schema.yaml`, and `organization.schema.yaml` was `org.schema.yaml`. The v2.7 names are used throughout this document.
@@ -288,6 +288,7 @@ Rule prefixes: `SR`=structural, `CR`=classification, `DR`=derivation, `EQ`=equiv
 |--------|---------|---------|
 | Process | `PRC\d{3}` | `PRC001`, `orders.PRC001` |
 | Process activity | `PA\d{3}` | `PA001` |
+| Process activity step | `PAS\d{3,}` | `PAS001` (unique within one activity, no context prefix) |
 | User story | `US\d{3,}` | `US001`, `orders.US001` |
 | Use case | `UC\d{3,}` | `UC001`, `orders.UC001` |
 | Use case step | `UCS\d{3,}` | `UCS001` (unique within one main scenario; no context prefix) |
@@ -297,6 +298,7 @@ Rule prefixes: `SR`=structural, `CR`=classification, `DR`=derivation, `EQ`=equiv
 | Entity | Pattern | Example |
 |--------|---------|---------|
 | Screen | `SCR\d{3}` | `SCR001` |
+| Visual component | `VCP\d{3}` | `VCP001`, `orders.VCP001` |
 | UI action | `UAC\d{3}` | `UAC001` |
 | UI navigation | `UNV\d{3}` | `UNV001` |
 
@@ -529,6 +531,11 @@ A complete e-commerce bounded context with all planes populated demonstrates all
 
 ## 9. Traceability Map
 
+Goals, risks, assumptions, inquiries and findings share the same optional `affects` fields.
+Alongside the target lists below, `operation_refs`, `concept_refs` and `process_refs` name
+operations, concepts and whole processes. `context_refs` names slices by scope and creates
+no link. Each typed ID names only the declared element or part. List each target once.
+
 Cross-layer reference paths for tooling validation:
 
 | From | To | Via | Strength |
@@ -547,6 +554,7 @@ Cross-layer reference paths for tooling validation:
 | Migration | Bounded contexts and domains it changes, stated where its changes cannot show them | `migration.reach` | Optional (v2.8) |
 | Decision | Motivation | `decision.motivation_refs` | Optional (recommended) |
 | Decision | Capability | `decision.capability_refs` | Optional |
+| Decision | Related decisions or migrations in the model, plus URLs or labels for outside records | `decision.links.related` | Optional |
 | Decision | Participants by role (ACT### or TM###): who decides, who is consulted, who is informed; an empty `consulted` or `informed` states nobody, an absent role is not recorded | `decision.participants.{decision_makers,consulted,informed}` | Optional (v2.8) |
 | Migration register entry | Decisions that motivated it | `migrations[].related_decisions` | Optional (v2.8) |
 | Migration business case | Assumptions the estimate rests on | `business_case.assumption_refs` on `migration` or `migrations[]` | Optional (v2.8) |
@@ -577,8 +585,8 @@ Cross-layer reference paths for tooling validation:
 | Use Case | Actor | `use_case.primary_actor` | Required (v2.5) |
 | Use Case | User Stories | `use_case.user_stories` | Optional (v2.5) |
 | Use Case | Processes | `use_case.processes` | Optional (v2.5) |
-| Use Case | Operations | `use_case.main_scenario[].operation` | Optional (v2.5) |
-| Use Case | Screens | `use_case.main_scenario[].screen` | Optional (v2.5) |
+| Use Case | Process activity step | `activity_step_ref` on a main or branch step | Optional (v2.8) |
+| Use Case | Operations and UI | `operation`, `screen`, `ui_action` on a standalone main or branch step | Optional |
 | Milestone | Milestones | `milestone.dependencies` | Optional (v2.5) |
 | Milestone | Deliverables | `milestone.deliverables[].ref` | Optional (v2.5) |
 | Question | Owner | `question.owner` | Optional (v2.5) |
@@ -587,8 +595,9 @@ Cross-layer reference paths for tooling validation:
 | Goal / Risk / Assumption / Inquiry / Finding | Bounded contexts (BC###) | `affects.bounded_context_refs` | Optional (v2.8) |
 | Goal / Risk / Assumption / Inquiry / Finding | Services (SVC###) | `affects.service_refs` | Optional (v2.8) |
 | Goal / Risk / Assumption / Inquiry / Finding | Third-party packages (PKG###) | `affects.package_refs` | Optional (v2.8) |
-| Risk / Inquiry | Capabilities and features (CAP###), each named directly; children, parents and capabilities sharing an operation are not implied | `affects.capability_refs` | Optional (v2.8) |
-| Inquiry | Any element the model declares by a typed id: an entity of any type (IR###, ENV###, SCR###, WCH###, MIG###, ...) or a part of one (a process activity PA###, a concept attribute CAT###), each named directly; a part names that part only, and children, parents and neighbours are not implied; naming an id here means the same as naming it in its kind list, so each id is named once; the inquiry's own id is refused; never a resource type (RT###), a use case step (UCS###), a scope name or a keyed `scope:key` | `affects.element_refs` | Optional (v2.8) |
+| Goal / Risk / Assumption / Inquiry / Finding | Capabilities and features by declared ID | `affects.capability_refs` | Optional (v2.8) |
+| Goal / Risk / Assumption / Inquiry / Finding | Process activities by declared ID | `affects.process_activity_refs` | Optional (v2.8) |
+| Goal / Risk / Assumption / Inquiry / Finding | Model elements and their parts by declared typed ID, such as an infrastructure resource, resilience requirement or concept attribute | `affects.element_refs` | Optional (v2.8) |
 | Watch item | Risks (RSK###) and findings (FN###) the watch item concerns | `watchlist[].risk_refs`, `watchlist[].finding_refs` | Optional (v2.7) |
 | Inquiry | Findings (FN###) | `inquiry.finding_refs` | Optional (v2.8) |
 | Inquiry | Addressee, who is expected to answer it now: an actor (ACT###) or a team (TM###), or a name alone that draws no edge; never inferred from `owner` | `inquiry.asked_of.actor`, `inquiry.asked_of.team` | Optional (v2.8) |
@@ -710,6 +719,7 @@ reference has at most one entry.
 | Message channel | `broker_ref` |
 | Messaging contract subscription | `channel_ref` |
 | Topic or queue of an operation's exchange | `channel_ref` |
+| Test UI validation (`validates.ui.link_provenance`) | `screens`, `actions`, `navigation`, `components` |
 
 Every contract kind also carries `provenance` for the contract as a whole; it is not evidence for
 any one operation the contract lists. A key that is a typed id resolves like every other reference,
@@ -2137,7 +2147,7 @@ New optional `user_stories[]` array in story.yaml, alongside the narrative proce
 
 ### Use Cases (`story.schema.yaml`)
 
-New optional `use_cases[]` array with dual-mode steps:
+The optional `use_cases[]` array supports linked and standalone scenario steps.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
@@ -2145,17 +2155,60 @@ New optional `use_cases[]` array with dual-mode steps:
 | `name` | string | Yes | Use case name |
 | `primary_actor` | `actor_ref` | Yes | Initiating actor |
 | `main_scenario` | step[] | No | Ordered steps |
-| `extensions` | extension[] | No | Alternative flows |
+| `extensions` or `alternative_flows` | alternative_flow[] | No | Conditional branches anchored to a main scenario step |
 | `user_stories` | user_story_ref[] | No | Grouped stories |
 | `processes` | process_ref[] | No | Implementing PRC### processes |
 | `delivery_priority` | enum | No | MoSCoW |
 | `release_target` | string | No | Target release |
 
-Step fields (all optional except `step` + `action`):
-- `operation`: operation_ref — functional mode
-- `screen`: screen_ref — journey mode
-- `emotion`: enum (frustrated, confused, neutral, satisfied, delighted) — empathy mapping
-- `pain_point`: string — UX friction
+### Linked and standalone use-case steps
+
+Give the source activity step an ID such as `PAS001` in its `steps` list.
+The ID is local to that activity. The tuple in `activity_step_ref` selects
+the owning process, its activity and one explicit step. The use case lists
+each referenced process in `processes`. This excerpt shows a main step in
+one process and a branch in another.
+
+```yaml
+processes: [orders.PRC001, orders.PRC002]
+main_scenario:
+  - step: 1
+    action: The shopper submits the order.
+    activity_step_ref: {process: orders.PRC001, activity: PA001, step: PAS001}
+alternative_flows:
+  - step: 1
+    condition: The payment needs another attempt.
+    action: The shopper retries the payment.
+    activity_step_ref: {process: orders.PRC002, activity: PA002, step: PAS001}
+```
+
+In the branch, `step: 1` anchors the branch to the main scenario. The two
+`PAS001` IDs refer to distinct activity steps. A linked row takes its operation,
+screen and UI action from the source step, which declares them as
+`operation_ref`, `screen` and `ui_action`. Leave `operation`, `screen` and
+`ui_action` off the linked row. Keep the scenario's own action text, order
+and branch condition in the use case.
+
+A standalone step can name UI before the use case lists a process. Main and
+branch steps can also name an operation directly.
+
+```yaml
+main_scenario:
+  - step: 1
+    action: The shopper reviews the delivery address.
+    screen: checkout.SCR001
+    ui_action: checkout.UAC001
+```
+
+The reference validator accepts both forms and checks that a linked row resolves
+to exactly one step within a listed process. Archally Pro's `bp check` reports
+advisory activity occurrence candidates for unlinked rows that name an operation
+or UI. In JSON, see `activity_occurrence_candidates`. Each row identifies the use
+case and scenario position and reports explicit matches, entry operation hints
+and reasons. One explicit match still calls for author review. Several matches
+need disambiguation, and an entry operation hint alone gives you no step to link.
+Keep a row standalone until you can confirm its occurrence and reconcile any
+differences in the screen or UI action.
 
 ### Milestones (`governance/roadmap.schema.yaml`) — NEW FILE
 
