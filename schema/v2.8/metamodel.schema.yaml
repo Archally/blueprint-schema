@@ -1883,14 +1883,10 @@ $defs:
   # Shared Traceability Links (use typed refs)
   # ---------------------------------------------------------------------------
 
-  # NOTE (v2.7.7): validates_links / impacts_links are shared TEMPLATE $defs - the consuming
-  # schemas carry their own local copies (test-cases `validates_refs`, decisions
-  # `impact_declaration.direct`) which are the authoritative, validated structures. These
-  # templates are kept in sync as a reference shape; editing them alone is
-  # validation-inert.
   validates_links:
     type: object
-    description: "Cross-layer traceability from a test case to what it validates."
+    deprecated: true
+    description: "Compatibility template for direct schema references. Use the test case's `validates` field, defined by `validates_refs` in the governance test-case schema."
     properties:
       rules:
         type: array
@@ -1913,6 +1909,7 @@ $defs:
           $ref: "#/$defs/infra_resource_ref"
         description: "Infrastructure resources (IR###) whose placement/behaviour this test validates."
 
+  # The decisions schema defines the validated impact structure.
   impacts_links:
     type: object
     description: "Decision impact references across layers."
@@ -1991,7 +1988,7 @@ x-retired-bands:
 # added deliberately and pruned on curation; nothing writes here automatically, and nothing
 # here is loaded into a session unless it is asked for.
 x-gdsm:
-  schema_release: "2.8.130"
+  schema_release: "2.8.131"
   version: "1.0.0"
   methodology: "GDSM v1.0 (Goal-Driven Schema Modeling)"
   status: draft

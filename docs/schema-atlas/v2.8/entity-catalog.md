@@ -409,7 +409,9 @@ _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/link_provenance_entries`_
 
 #### `validates_links`
 
-Cross-layer traceability from a test case to what it validates.
+> ⚠ **Deprecated definition.**
+
+Compatibility template for direct schema references. Use the test case's `validates` field, defined by `validates_refs` in the governance test-case schema.
 
 | Property | Type | Req | Enum | Description |
 | --- | --- | --- | --- | --- |
@@ -5208,7 +5210,7 @@ Typed references to blueprint entities this test validates. Tests OWN these link
 | `ui` | `object` | - |  | UI elements this test validates. |
 | `questions` | `array<ref → question_ref>` | - |  | Questions this test validates the answer quality of. E.g., a test may verify that "What is the current order status?" is answered correctly under various condi… |
 | `ownership` | `array<string>` | - |  | Org ownership refs (party, department, or team) this test validates. |
-| `infrastructure` | `array<ref → infra_resource_ref>` | - |  | Infrastructure resources (IR###) this test validates placement or behaviour of - e.g. a test asserting a service is `hosted_on` the intended tier, or that a DR… |
+| `infrastructure` | `array<ref → infra_resource_ref>` | - |  | Infrastructure resources whose placement or behaviour this test checks, such as a service's hosting tier or the presence of a disaster recovery failover target. |
 | `link_provenance` | `object` | - |  | Evidence for individual links this test states in its lists. Under the name of a list, each key is a target exactly as written in that list, and its value is t… |
 
 _Source: `schema/v2.8/governance/test-cases.schema.yaml#/$defs/validates_refs`_

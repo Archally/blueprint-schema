@@ -5,6 +5,25 @@
 #
 # The index, with every line and its status, is ../CHANGELOG.md.
 entries:
+  - version: "2.8.131"
+    date: "2026-12-13"
+    step: "Deprecate the shared test traceability template"
+    summary: |
+      The shared test traceability template is deprecated. Use the test case's `validates` field.
+      The template stays in the metamodel, so a schema that refers to it still resolves.
+
+      FULL, PATCH against 2.8.130. The same models are valid before and after; no migration is needed.
+    changes:
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/metamodel.schema.yaml#/$defs/validates_links"
+        notes: "Marked deprecated; the description points to the test case's validates field."
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/governance/test-cases.schema.yaml#/$defs/validates_refs/properties/infrastructure/description"
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/metamodel.schema.yaml#/x-gdsm/schema_release"
   - version: "2.8.130"
     date: "2026-12-13"
     step: "Decisions can declare an unknown date"
