@@ -116,8 +116,12 @@ $defs:
     properties:
       # --- Identity ---
       id:
-        $ref: "../metamodel.schema.yaml#/$defs/operation_ref"
-        description: "Unique operation identifier. Prefix encodes kind: CMD=command, EVT=event, QRY=query, DOC=document. The prefix MUST match the operation's kind field. Validator WARNS on mismatch."
+        type: string
+        pattern: "^([a-z][a-z0-9-]*\\.)?(CMD|EVT|QRY|DOC)\\d{3,}$"
+        description: >-
+          Typed operation ID with an optional context prefix, such as CMD001 or orders.CMD001.
+          The validator warns when the ID prefix disagrees with kind. References can also
+          use the operation's map key with its scope, such as orders:submitOrder.
       kind:
         type: string
         enum: [event, command, query, document]
@@ -534,7 +538,7 @@ $defs:
     properties:
       protocol:
         description: "Communication protocol. Standard protocols or x- prefixed custom."
-        oneOf:
+        anyOf:
           - type: string
             enum: [http, http-sse, tcp, tds/tcp, grpc, trpc, orpc, json-rpc, x-ws, amqp, amqp091, amqp1, mqtt, kafka, graphql, stdio, cli]
           - type: string
@@ -595,6 +599,15 @@ $defs:
           required: [protocol]
         then:
           required: [endpoint]
+      - if:
+          properties:
+            protocol: { const: json-rpc }
+          required: [protocol]
+        then:
+          properties:
+            method:
+              properties:
+                streaming: { const: unary }
 
   endpoint:
     type: object
@@ -905,8 +918,11 @@ $defs:
     required: [id, name]
     properties:
       id:
-        $ref: "../metamodel.schema.yaml#/$defs/error_ref"
-        description: "Unique error identifier (ERR001, ERR002, etc.)."
+        type: string
+        pattern: "^([a-z][a-z0-9-]*\\.)?ERR\\d{3,}$"
+        description: >-
+          Typed error ID with an optional context prefix, such as ERR001 or orders.ERR001.
+          References can also use the error's map key with its scope, such as orders:invalidOrder.
       name:
         type: string
         pattern: "^\\S(?:.*\\S)?$"
@@ -1086,19 +1102,12 @@ $defs:
       bounded_context_ref:
         $ref: "../metamodel.schema.yaml#/$defs/bounded_context_ref"
         description: >
-          The bounded context whose knowledge boundary this competency question
-          defines (v2.7.6, D17). SINGLE-VALUED and EXPLICIT: a competency question
-          is a knowledge requirement of exactly one BC - unlike operations (which
-          are m:n and DERIVED from arch service contracts, so they carry no ref,
-          D14). Questions are referenced by NO arch construct, so this ref is the
-          only explicit binding; it is especially load-bearing for UNANSWERED
-          questions (empty answered_by), which have no operations to inherit a BC
-          from yet still belong to the BC carrying the knowledge gap. Points at an
-          arch `context.id` (BC###, optionally scope-prefixed e.g. shop.BC001; the
-          legacy kebab-context-name is a deprecated compat shim). When absent, the
-          owning BC falls back to the deprecated file `name`/`scope` heuristic; an
-          op-less, ref-less question resolves to 0 contexts → resolvability WARN
-          Strongly encouraged in v2.7.x, aligned to required in v2.8.
+          Optional reference to the one bounded context whose knowledge boundary this
+          competency question defines. The question binds to an exact declared
+          `context.id`, such as `BC001` or `shop.BC001`. An unknown typed ID is a
+          cross-reference error. The schema accepts a legacy context name, but only
+          a matching typed ID binds the question. An unbound question produces an advisory
+          regardless of its file name, scope or answering operations.
       motivated_by:
         type: array
         items:

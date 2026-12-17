@@ -202,7 +202,8 @@ $defs:
             description: >
               Where the results of this metric are kept: a URL, a repository path, or the tool and
               query that produce them. It points at the results and does not copy them. Not where
-              the data comes from, which is `source`. Required when `status` is `measured`.
+              the data comes from, which is `source`. Required with at least one non-whitespace
+              character when `status` is `measured`.
         if:
           required: [status]
           properties:
@@ -210,6 +211,9 @@ $defs:
               const: measured
         then:
           required: [results_location]
+          properties:
+            results_location:
+              pattern: "\\S"
       version:
         $ref: "../metamodel.schema.yaml#/$defs/entity_version"
         description: "Metric version for lifecycle tracking."
@@ -412,9 +416,10 @@ $defs:
         description: "Human-readable SLA name."
       slos:
         type: array
+        minItems: 1
         items:
           $ref: "../metamodel.schema.yaml#/$defs/slo_ref"
-        description: "SLOs this SLA is built upon."
+        description: "One or more SLOs this SLA is built upon."
       parties:
         type: object
         description: "Parties involved in this agreement."
@@ -593,6 +598,21 @@ $defs:
           `discovery_stage` says where it stands in the workflow, from `hypothesis` to
           `committed`. Optional.
 
+  recovery_duration:
+    type: object
+    description: "A nonnegative recovery duration in a fixed time unit."
+    additionalProperties: false
+    required: [value, unit]
+    properties:
+      value:
+        type: number
+        minimum: 0
+        description: "Duration in the stated time unit."
+      unit:
+        type: string
+        enum: [ms, s, min, h, d]
+        description: "Milliseconds, seconds, minutes, hours, or 24-hour days."
+
   resilience_requirement:
     type: object
     description: "An availability, disaster recovery, or continuity requirement."
@@ -627,6 +647,33 @@ $defs:
       rpo:
         type: string
         description: "Recovery Point Objective - maximum acceptable data loss (e.g. '0', '1h')."
+      rto_limit:
+        $ref: "#/$defs/recovery_duration"
+        description: >
+          Maximum acceptable downtime as a duration. Omit when no numeric downtime limit is specified.
+          Validation warns when an RTO is stated in prose and this field is absent.
+        examples: [{ value: 5, unit: min }]
+      rpo_limit:
+        $ref: "#/$defs/recovery_duration"
+        description: >
+          Maximum acceptable data loss expressed as the age of the recovered data.
+          Zero means no acceptable data loss. Omit when no numeric data loss limit is specified.
+          Validation warns when an RPO is stated in prose and this field is absent.
+        examples: [{ value: 0, unit: s }]
+      rto_metric_ref:
+        anyOf:
+          - $ref: "../metamodel.schema.yaml#/$defs/metric_ref"
+          - $ref: "../metamodel.schema.yaml#/$defs/model_element_ref"
+        description: >
+          Exact ID of the declared metric measuring recovery downtime. Omit when no metric is linked.
+          Validation warns when the ID fails to identify one declared metric.
+      rpo_metric_ref:
+        anyOf:
+          - $ref: "../metamodel.schema.yaml#/$defs/metric_ref"
+          - $ref: "../metamodel.schema.yaml#/$defs/model_element_ref"
+        description: >
+          Exact ID of the declared metric measuring the age of recovered data. Omit when no metric is linked.
+          Validation warns when the ID fails to identify one declared metric.
       strategy:
         type: string
         description: "How resilience is achieved (e.g. 'active-passive failover', 'multi-region active-active')."

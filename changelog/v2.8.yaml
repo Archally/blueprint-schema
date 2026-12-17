@@ -5,6 +5,196 @@
 #
 # The index, with every line and its status, is ../CHANGELOG.md.
 entries:
+  - version: "2.8.139"
+    date: "2026-12-17"
+    step: "Validation, semantic checks and quality reports use resolved model evidence"
+    summary: |
+      This release's changes run in two places. In this repository, the schema files carry the
+      modeling guidance below, and the open validator and semantic checker run the environment
+      checks below. The validation, semantic-check and quality-report changes below run in
+      Archally Pro's Blueprint CLI: `bp validate`, `bp check` and `bp quality`. The open
+      validator and semantic checker do not run them.
+
+      Models written for earlier 2.8 releases may need some identifiers, dates or rule placements
+      corrected after the upgrade. Those requirements are in the schema files, so the open
+      validator and `bp validate` both report them.
+
+      **Validation** in `bp validate` checks a typed reference against declarations of the kind
+      its field expects, including in nested model records and migration changes. It reports
+      competing declarations at their source. A model has one vision, and a scoped map key
+      resolves within its own collection. Operation aliases follow the same resolution order in
+      validation and in the built model. A use-case branch follows its authored main-scenario
+      step number when one matches, and validation flags ambiguous anchors.
+
+      **Modeling guidance** in the schema descriptions explains how to bind a competency question
+      to a bounded context, refer to a rule by its declared ID, and write an alternative flow
+      within a use case. It describes conventions as authoring guidance, a test summary as
+      optional, and tracked migration reach as a set of typed targets. Cross-repository code
+      references can use an organization and repository pair or a declared repository key. In
+      the open semantic checker, an unmatched environment name receives an advisory when the
+      model declares environments, and in the open validator an unknown typed environment ID is
+      an error.
+
+      **Process and lifecycle checks** in `bp check` follow all resolved starts and look for
+      unreachable activities, recursive subprocess calls, ambiguous forks, unsatisfiable joins,
+      conflicting lanes and causal or ordering gaps. With explicit starts, every continuation
+      uses an authored link. Lifecycle checks compare state names with their declared vocabulary
+      and flag unknown states, transitions owned by another concept, and unreachable or isolated
+      states. Walkthroughs distinguish stated scenario performers from inferred ones.
+
+      **Architecture and operation checks** in `bp check` compare declared traffic with context
+      dependencies, contract counterparts with their transports, and bindings, brokers and
+      stores with their resolved targets. They also check command outcomes, query effects,
+      policy direction, non-functional requirement evidence, retention periods and telemetry
+      routes. A finding about competing effective bindings identifies every tied declaration.
+
+      **Governance and roadmap checks** in `bp check` report migration prerequisite and
+      alternative conflicts, treat accepted or landed decision replacements as effective, and
+      flag inquiry handoffs with conflicting recipients or dates. History checks compare against
+      an explicit pre-edit snapshot when supplied and report missing history as unknown. Roadmap
+      checks report inverted spans, early buffers, work ending after its milestone, sprint
+      bounds without a cadence, and prerequisite overlaps or cycles. Capability checks compare
+      parentage, depth, realization and value-stream links. Goal and KPI links are compared when
+      both ends resolve.
+
+      **Quality reports** in `bp quality` use eight profile-based measures for test coverage,
+      settled inquiries and assumption risks, scenario participation, motivation and decision
+      evidence, process and story detail, value streams and capabilities, glossary and
+      operational evidence, and delivery and ownership. Tests earn coverage through direct or UI
+      targets they declare and that resolve. A screen's claim is checked against the test's own
+      links. A test's act counts as covered when the test declares a link to the operation it
+      invokes. An empty applicable scope is reported explicitly.
+
+      **Archally Pro’s Blueprint CLI** offers compact agent reports for validation, semantic
+      checks and quality checks. JSON validation reports preserve individual findings. Batch
+      previews check the candidate text and require explicit acceptance of advisories before
+      a write is eligible.
+    changes:
+      - kind: modify
+        semver: patch
+        target: "Authoring guidance, typed reference validation and declaration diagnostics"
+      - kind: modify
+        semver: patch
+        target: "Semantic checks for behavior, architecture, governance and delivery"
+      - kind: modify
+        semver: patch
+        target: "Quality profiles, test-owned coverage and check reports"
+  - version: "2.8.138"
+    date: "2026-12-17"
+    step: "Process routes, exchange modes and test outcomes are explicit"
+    summary: |
+      A **process activity** can use `next` or `next_activities` for successors. Declaring both is invalid, even if a list is empty.
+
+      A **JSON-RPC exchange** can omit its streaming mode or declare it as unary. A **WebSocket exchange** can use `x-ws` and declares a method. Typed **command**, **event**, **query** and **document** references accept a numeric suffix of three or more digits.
+
+      A **test case** can assert that a transition it validates is taken or refused. Each assertion names one transition from the case's own validation links, and `bp validate` in Archally Pro's Blueprint CLI checks that it is uniquely declared. A transition in those links can also serve as traceability without an asserted outcome.
+    changes:
+      - kind: modify
+        semver: patch
+        target: "Process activity successor declarations"
+      - kind: modify
+        semver: patch
+        target: "JSON-RPC and WebSocket exchanges, and typed operation references"
+      - kind: add
+        semver: patch
+        target: "Test case transition outcomes"
+  - version: "2.8.137"
+    date: "2026-12-17"
+    step: "Measures and trade-offs can state verifiable evidence"
+    summary: |
+      A **measured metric** names a nonblank results location. A **service-level agreement** names at least one service-level objective, and each **value-stream stage** names at least one capability.
+
+      A **resilience requirement** can state maximum recovery time and acceptable data loss as separate nonnegative durations in milliseconds, seconds, minutes, hours or 24-hour days. Zero is a valid limit. Each objective can link to its own metric. In Archally Pro's Blueprint CLI, `bp validate` advises on a prose objective without a corresponding numeric limit.
+
+      A **goal** can state whether it is in progress, achieved or abandoned, independently of any KPI. A **trade-off** can link to the risk it accepted, including a risk that is now closed.
+    changes:
+      - kind: modify
+        semver: patch
+        target: "Measured metrics, service-level agreements and value-stream stages"
+      - kind: add
+        semver: patch
+        target: "Quantified recovery limits and metric links"
+      - kind: add
+        semver: patch
+        target: "Goal achievement status and trade-off risk links"
+  - version: "2.8.136"
+    date: "2026-12-17"
+    step: "Rules, identifiers and lifecycle vocabulary identify their subject"
+    summary: |
+      A **rule identifier** uses the prefix of its category. Structural rules use `SR`, classification rules `CR`, derivation rules `DR`, equivalence rules `EQ`, validation rules `VR`, and transition rules `TR`. A rule with an alternative conclusion states the condition that determines when the alternative applies.
+
+      A **structural rule** can name the aggregate root whose invariant it states. A **concept** can bind its lifecycle to one enumeration, using its value names as lifecycle state names. In Archally Pro's Blueprint CLI, `bp validate` advises when a supplied binding fails to identify one declaration of the expected kind.
+
+      An **operation** or **error** declaration uses a typed identifier, optionally prefixed with its context. References can also use the scoped map key. `bp validate` advises when an operation identifier's prefix disagrees with its declared kind.
+    changes:
+      - kind: modify
+        semver: patch
+        target: "Rule category prefixes and conditional rule logic"
+      - kind: add
+        semver: patch
+        target: "Structural rule aggregate roots and concept lifecycle enumerations"
+      - kind: modify
+        semver: patch
+        target: "Operation and error declaration identifiers"
+  - version: "2.8.135"
+    date: "2026-12-17"
+    step: "Decisions can identify the chosen option and must supply change snapshots"
+    summary: |
+      An **architecture decision** can give each structured option a stable lowercase identifier and select one by that identifier. A decision can also describe its choice in prose. In Archally Pro's Blueprint CLI, `bp validate` advises on duplicate option identifiers, on a selection that fails to identify one option, and on an accepted or landed decision whose selected option still has open questions.
+
+      A **decision change** includes its before snapshot for a removal, its after snapshot for an addition, and both snapshots for a modification.
+    changes:
+      - kind: add
+        semver: patch
+        target: "Decision option identifiers and selection"
+      - kind: modify
+        semver: patch
+        target: "Decision change snapshots"
+  - version: "2.8.134"
+    date: "2026-12-17"
+    step: "Decision and migration dates follow the calendar"
+    summary: |
+      An **architecture decision** can supply a calendar month in YYYY-MM or a full calendar date in YYYY-MM-DD. A decision with an unknown date basis can omit the date. Any supplied date must still be valid.
+
+      An **executable migration** uses a full calendar date. A **migration register entry**, including a tracked migration, uses a full calendar date when it states one. Impossible dates, including February 29 in a non-leap year, fail validation.
+    changes:
+      - kind: modify
+        semver: patch
+        target: "Calendar validation for decisions and migrations"
+  - version: "2.8.133"
+    date: "2026-12-17"
+    step: "Migrations carry executable changes and milestones name typed deliverables"
+    summary: |
+      An **executable migration** contains at least one entity, property, relationship or metadata change. An entity modification, removal or merge supplies the before snapshot. An addition, modification or split supplies the after snapshot, with at least two results for a split.
+
+      A **tracked migration** supplies a source pointer for each move or copy and an explicit value for each add, replace or test. That value may be null. Draft, pending, rejected, discarded and rolled-back entries omit inverse changes and edit sites. A rolled-back entry can retain the explanation that an inverse was unavailable. An applied entry that declares an unavailable inverse supplies an empty inverse change set.
+
+      A **milestone deliverable** uses a reference of the kind it declares, whether it names a capability, user story, use case, operation or migration.
+    changes:
+      - kind: modify
+        semver: patch
+        target: "Executable migration changes and entity snapshots"
+      - kind: modify
+        semver: patch
+        target: "Tracked migration patch operands and rollback metadata"
+      - kind: modify
+        semver: patch
+        target: "Milestone deliverable references"
+  - version: "2.8.132"
+    date: "2026-12-13"
+    step: "Migrations can state a prose title"
+    summary: |
+      A migration can state a prose title in its header. Archally Pro's migration views show
+      that title when present, then use a configured title if available, then the migration name.
+
+      BACKWARD, PATCH against 2.8.131. Existing documents need no migration.
+    changes:
+      - kind: add
+        semver: patch
+        target: "schema/v2.8/migration.schema.yaml#/properties/migration/properties/title"
+      - kind: modify
+        semver: patch
+        target: "schema/v2.8/metamodel.schema.yaml#/x-gdsm/schema_release"
   - version: "2.8.131"
     date: "2026-12-13"
     step: "Deprecate the shared test traceability template"

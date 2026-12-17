@@ -163,6 +163,16 @@ $defs:
                 description:
                   type: string
                   description: "What this state means."
+      lifecycle_enumeration_ref:
+        anyOf:
+          - $ref: "../metamodel.schema.yaml#/$defs/enumeration_ref"
+          - $ref: "../metamodel.schema.yaml#/$defs/model_element_ref"
+        description: >
+          Exact ID of the enumeration that supplies this concept's lifecycle vocabulary.
+          State names correspond to enumeration value names, including plain-string values.
+          Codes identify values for machines. Omit when no enumeration is bound to the lifecycle.
+          Validation warns when the ID fails to identify one declared enumeration.
+        examples: [orders.EN001]
       initial_state:
         type: string
         description: "Name of the initial lifecycle state."

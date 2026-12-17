@@ -28,7 +28,7 @@ properties:
     description: >
       Source code repository configuration for the primary repo. Used by the viewer to
       construct clickable links from code_refs to the actual files. For blueprints whose
-      code_refs span multiple repositories use `repositories` (keyed by the code_ref org/repo
+      code_refs span multiple repositories use `repositories` (keyed by the code_ref
       prefix); `repository` stays the fallback for unprefixed (same-repo) code_refs. Tools
       that check code_refs against disk find the repository's local clone from this url: the
       git repository holding the model when one of its remotes names it, else a directory a
@@ -38,10 +38,13 @@ properties:
     additionalProperties:
       $ref: "#/$defs/repository_config"
     description: >
-      Per-repository configuration for cross-repo code_refs written in `org/repo#path` form
-      (see metamodel `code_ref_entry`). The map KEY is the code_ref prefix - the `org/repo`
-      segment before `#` - and each VALUE is a repository config. The viewer resolves a
-      prefixed code_ref by looking up its prefix here; unprefixed refs fall back to `repository`.
+      Per-repository configuration for cross-repo code_refs written in `prefix#path` form
+      (see metamodel `code_ref_entry`). The map KEY is the code_ref prefix - the segment
+      before `#` - and each VALUE is a repository config. A prefix is either an `org/repo`
+      pair or any key declared in this map, so a short key such as `billing` makes
+      `billing#src/Invoice.ts` a valid code_ref; a prefix that is neither is invalid. The
+      viewer resolves a prefixed code_ref by looking up its prefix here; unprefixed refs fall
+      back to `repository`.
       Example: { "acme/orders-service": { url: "https://gitlab.com/acme/orders-service", provider: gitlab } }.
 
   # === Trackers (v2.7.5) - issue/document link registry for tracker_ref ===
@@ -197,7 +200,9 @@ properties:
             description: "Convention for enum values (e.g., 'kebab-case')."
       conventions:
         type: array
-        description: "Soft constraints documented as conventions. Validators WARN on violation but do not reject. Examples: Produces Convention - commands typically produce events/documents; Operation ID-Kind Consistency - operation ID prefix must match kind (CMD=command, EVT=event, QRY=query, DOC=document)."
+        description: >
+          Authoring guidance for this model. Entries record conventions as text, such
+          as "Commands typically produce events or documents".
         items:
           type: object
           required: [name, rule]
@@ -215,7 +220,7 @@ properties:
               type: string
               enum: [warn, info]
               default: warn
-              description: "Validator behavior on violation."
+              description: "Advisory level recorded with the convention."
 
   # === Migrations ===
   migrations:

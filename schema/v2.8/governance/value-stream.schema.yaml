@@ -126,9 +126,10 @@ $defs:
         description: "What happens in this stage."
       capabilities:
         type: array
+        minItems: 1
         items:
           $ref: "../metamodel.schema.yaml#/$defs/capability_ref"
-        description: "Capabilities that serve this stage."
+        description: "One or more capabilities that serve this stage."
       processes:
         type: array
         uniqueItems: true

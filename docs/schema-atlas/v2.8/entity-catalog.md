@@ -33,7 +33,7 @@ _Source: `schema/v2.8/blueprint.schema.yaml` · root type `object`_
 | `name` | `string` | ✓ |  | Name of the system being modeled. |
 | `description` | `string` | - |  | Brief system summary for human and AI agent orientation. |
 | `repository` | `ref → repository_config` | - |  | Source code repository configuration for the primary repo. Used by the viewer to construct clickable links from code_refs to the actual files. For blueprints w… |
-| `repositories` | `object` | - |  | Per-repository configuration for cross-repo code_refs written in `org/repo#path` form (see metamodel `code_ref_entry`). The map KEY is the code_ref prefix - th… |
+| `repositories` | `object` | - |  | Per-repository configuration for cross-repo code_refs written in `prefix#path` form (see metamodel `code_ref_entry`). The map KEY is the code_ref prefix - the… |
 | `trackers` | `object` | - |  | Registry of external issue/document trackers used to turn a `tracker_ref` (on roadmap work-items, milestones, blockers, …) into a clickable link. The map KEY i… |
 | `default_tracker` | `string` | - |  | Tracker id (a key of `trackers`) used to resolve a bare `tracker_ref` key that carries no `<tracker>:` prefix. Omit if refs always carry a prefix or a full URL. |
 | `layout` | `union` | - |  | Blueprint file layout. Omit for legacy single-folder layout using design/governance paths. |
@@ -348,19 +348,19 @@ When/then/else structure for rule logic. 'when' omitted for invariants; 'then' a
 | --- | --- | --- | --- | --- |
 | `when` | `string` | - |  | Condition or triggering context. |
 | `then` | `string` | ✓ |  | Required conclusion or obligation. |
-| `else` | `string` | - |  | Alternative conclusion when condition is false. |
+| `else` | `string` | - |  | Alternative conclusion when the condition is false. Requires `when`. |
 
 _Source: `schema/v2.8/metamodel.schema.yaml#/$defs/logic_tuple`_
 
 #### `code_ref_entry`
 
-Reference to a source code file implementing or reflecting this entity: a file or, for an entity larger than one file, the directory that holds it. Path is relative to repository root for same-repo files. For cross-repo files, use URI-style prefix: org/repo#path/to/file. In the viewer, paths render as clickable links to the file in the configured repository provider (GitHub, GitLab, Bitbucket).
+Reference to a source code file implementing or reflecting this entity: a file or, for an entity larger than one file, the directory that holds it. Path is relative to repository root for same-repo files. For cross-repo files, prefix the path with a repository and `#`: either an org/repo pair (org/repo#path/to/file) or a key declared in the blueprint's `repositories` map (billing#path/to/file whe…
 
 **Required:** `path`
 
 | Property | Type | Req | Enum | Description |
 | --- | --- | --- | --- | --- |
-| `path` | `string` | ✓ |  | File path relative to repository root (e.g., src/models/Order.ts). For cross-repo: org/repo#src/models/Order.ts. |
+| `path` | `string` | ✓ |  | File path relative to repository root (e.g., src/models/Order.ts). For cross-repo: org/repo#src/models/Order.ts, or billing#src/models/Invoice.ts when `billing… |
 | `role` | `string` | - |  | Purpose of this file relative to the entity. Recommended values: model, interface, implementation, test, validation, migration, configuration, documentation, s… |
 | `description` | `string` | - |  | Optional clarification of what this file contributes. |
 
@@ -617,7 +617,7 @@ A change to a whole entity (node in the graph). A part declared inside another e
 | `target` | `string` | ✓ |  | Entity identifier (typed ref, e.g., CN005, CMD012) or SpecPath. For add: new entity ID. For merge: comma-separated source IDs. For move: the entity that moves. |
 | `description` | `string` | - |  | Human-readable description of this change. |
 | `before` | `object` | - |  | Entity state before change. REQUIRED for modify, remove, merge. Enables rollback. Its typed references resolve as those in `after` do. |
-| `after` | `any` | - |  | Entity state after the change. Required for add, modify and split; for split, an array of entities. It is validated against the definition its `entity_type` na… |
+| `after` | `any` | - |  | Entity state after the change. Required for add, modify and split; for split, an array of at least two entities. It is validated against the definition its `en… |
 | `reason` | `string` | - |  | Why this specific entity change is needed. |
 | `group` | `string` | - |  | Atomic group name within the entities change collection. All entity changes sharing a group apply together or not at all; do not reuse the same group name acro… |
 | `order` | `integer` | - |  | Explicit ordering within this migration. Lower numbers apply first. |
@@ -1098,8 +1098,8 @@ One field change, in JSON Patch terms (RFC 6902).
 | --- | --- | --- | --- | --- |
 | `op` | `string` | ✓ | `add`, `remove`, `replace`, `move`, `copy`, `test` | What to do at `path`. |
 | `path` | `string` | ✓ |  | JSON Pointer to the field, relative to the entity. |
-| `value` | `any` | - |  | The value to write. Carried by add, replace and test. |
-| `from` | `string` | - |  | JSON Pointer to the source field. Carried by move and copy. |
+| `value` | `any` | - |  | The value to add, replace or test. Required for those operations and may be null. |
+| `from` | `string` | - |  | JSON Pointer to the source field, relative to the entity. Required for move and copy. |
 
 _Source: `schema/v2.8/tracked-migrations.schema.yaml#/$defs/json_patch_op`_
 
@@ -1159,7 +1159,7 @@ One migration: a named set of changes with a status, and once applied, a record 
 | `name` | `string` | ✓ |  | Short name for the migration, in kebab-case, naming what it does rather than when it was made. |
 | `status` | `ref → tracked_status` | ✓ |  |  |
 | `author` | `string` | - |  | Who staged this migration. |
-| `date` | `string` | - |  | When the migration was created (YYYY-MM-DD). |
+| `date` | `string` | - |  | Calendar date when the migration was created (YYYY-MM-DD). |
 | `description` | `string` | - |  | What this migration does and why, in plain language. |
 | `breaking` | `boolean` | - |  | Whether applying this migration breaks readers of the model as it stands. |
 | `dependencies` | `array<ref → tracked_dependency>` | - |  | The migrations of this register that must apply before this one, each item naming one predecessor and, optionally, why this migration waits for it. Each predec… |
@@ -1172,7 +1172,7 @@ One migration: a named set of changes with a status, and once applied, a record 
 | `owned_by` | `ref → owned_by` | - |  | The one team accountable for this migration: it answers for the change as one release, whichever teams carry it out. The teams that do the work are `executed_b… |
 | `executed_by` | `ref → migration_executed_by` | - |  | The teams that carry out this migration, each listed once. Absent, the team in `owned_by` carries it out alone. |
 | `change_stream_ref` | `ref → change_stream_ref` | - |  | The change stream this migration belongs to. At most one; absent means none. An id that `change_streams` in the model's blueprint.yaml does not declare is a cr… |
-| `reach` | `ref → migration_reach` | - |  | The bounded contexts and domains this migration changes, stated by hand only where its changes cannot show them. Otherwise they are derived from the changes, a… |
+| `reach` | `ref → migration_reach` | - |  | The bounded contexts and domains this tracked migration changes. Validation checks that typed IDs name declared targets. |
 | `tracker_ref` | `ref → tracker_ref` | - |  | The item that stands for this migration in an external issue tracker, resolved to a link like every other `tracker_ref`. |
 | `variant_group` | `string` | - |  | Names a set of mutually exclusive alternatives. Migrations sharing a group are competing answers to the same question: accepting one rejects its siblings, and… |
 | `change_set` | `array<ref → patch_op>` | ✓ |  | The changes this migration makes, in the order they apply. Empty while the migration is still collecting them. |
@@ -1805,6 +1805,7 @@ Core domain vocabulary entry. Minimum: id + name (v2.3) or id + term (v2.1/v2.2 
 | `examples` | `array<object>` | - |  | Concrete examples of this concept. |
 | `relationships` | `array<ref → owned_relationship>` | - |  | Owned relationships from this concept to others. Subject is implicit (this concept). |
 | `states` | `array<union>` | - |  | Possible lifecycle states. Can be plain strings or objects with name and description. |
+| `lifecycle_enumeration_ref` | `union` | - |  | Exact ID of the enumeration that supplies this concept's lifecycle vocabulary. State names correspond to enumeration value names, including plain-string values… |
 | `initial_state` | `string` | - |  | Name of the initial lifecycle state. |
 | `terminal_states` | `array<string>` | - |  | Names of terminal (final) lifecycle states. |
 | `transition_rules` | `array<ref → transition_ref>` | - |  | Transition rule refs (TR prefix) defining valid state transitions for this concept. |
@@ -1995,7 +1996,7 @@ A domain operation with protocol binding, rule governance, and behavioral proper
 
 | Property | Type | Req | Enum | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `ref → operation_ref` | ✓ |  | Unique operation identifier. Prefix encodes kind: CMD=command, EVT=event, QRY=query, DOC=document. The prefix MUST match the operation's kind field. Validator… |
+| `id` | `string` | ✓ |  | Typed operation ID with an optional context prefix, such as CMD001 or orders.CMD001. The validator warns when the ID prefix disagrees with kind. References can… |
 | `kind` | `string` | ✓ | `event`, `command`, `query`, `document` | Operation category: command=intent to change state, event=fact that happened, query=read-only, document=structured data transfer. An event states a business fa… |
 | `name` | `string` | - |  | Human-readable operation name. |
 | `version` | `ref → entity_version` | - |  | Operation version for individual lifecycle tracking. |
@@ -2242,7 +2243,7 @@ Domain error type for consistent API error responses.
 
 | Property | Type | Req | Enum | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `ref → error_ref` | ✓ |  | Unique error identifier (ERR001, ERR002, etc.). |
+| `id` | `string` | ✓ |  | Typed error ID with an optional context prefix, such as ERR001 or orders.ERR001. References can also use the error's map key with its scope, such as orders:inv… |
 | `name` | `string` | ✓ |  | Human-readable error name. |
 | `description` | `string` | - |  | Detailed description of when and why this error occurs. |
 | `category` | `string` | - | `validation`, `authorization`, `not-found`, `conflict`, `timeout`, `external` … (7) | Error classification for grouping and handling. |
@@ -2302,7 +2303,7 @@ A competency question this domain was created to answer. Questions are first-cla
 | `priority` | `ref → priority_scale` | - |  | Question priority. Critical questions define the domain's raison d'être - if the system can't answer them, the domain has no justification. |
 | `answered_by` | `array<ref → operation_ref>` | - |  | Operations that answer this question. Accepts ANY operation kind (CMD, EVT, QRY, DOC) - not limited to queries. A question about "Can X happen?" may be answere… |
 | `concepts` | `array<ref → concept_ref>` | - |  | Concepts this question is about. Links questions to the ubiquitous language. E.g., a question about "order status" references the Order and OrderStatus concept… |
-| `bounded_context_ref` | `ref → bounded_context_ref` | - |  | The bounded context whose knowledge boundary this competency question defines (v2.7.6, D17). SINGLE-VALUED and EXPLICIT: a competency question is a knowledge r… |
+| `bounded_context_ref` | `ref → bounded_context_ref` | - |  | Optional reference to the one bounded context whose knowledge boundary this competency question defines. The question binds to an exact declared `context.id`,… |
 | `motivated_by` | `array<ref → goal_ref>` | - |  | Goals that motivated this question. Closes the goal→question traceability chain. E.g., goal "Enable real-time order visibility" motivates question "What is the… |
 | `stakeholders` | `array<ref → actor_ref>` | - |  | Actors who need this question answered. Captures the human demand side - who in the organization needs this knowledge and why. |
 | `owner` | `ref → owner_ref` | - |  | A person or role (ACT###) or a team (TM###) who drives resolution. Distinct from stakeholders[] (who care about the answer) - owner is who must actually resolv… |
@@ -3660,7 +3661,7 @@ Service Level Agreement - external contractual commitment built on SLOs. Carries
 | --- | --- | --- | --- | --- |
 | `id` | `ref → sla_ref` | ✓ |  | Unique SLA identifier (SLA + NNN). |
 | `name` | `string` | ✓ |  | Human-readable SLA name. |
-| `slos` | `array<ref → slo_ref>` | ✓ |  | SLOs this SLA is built upon. |
+| `slos` | `array<ref → slo_ref>` | ✓ |  | One or more SLOs this SLA is built upon. |
 | `parties` | `object` | - |  | Parties involved in this agreement. |
 | `penalties` | `array<object>` | - |  | Business consequences of SLA breach. |
 | `review_period` | `string` | - |  | How often the SLA is reviewed (e.g. 'quarterly'). |
@@ -3720,6 +3721,19 @@ A regulatory, privacy, or data governance requirement.
 
 _Source: `schema/v2.8/design/quality.schema.yaml#/$defs/compliance_requirement`_
 
+#### `recovery_duration`
+
+A nonnegative recovery duration in a fixed time unit.
+
+**Required:** `value`, `unit`
+
+| Property | Type | Req | Enum | Description |
+| --- | --- | --- | --- | --- |
+| `value` | `number` | ✓ |  | Duration in the stated time unit. |
+| `unit` | `string` | ✓ | `ms`, `s`, `min`, `h`, `d` | Milliseconds, seconds, minutes, hours, or 24-hour days. |
+
+_Source: `schema/v2.8/design/quality.schema.yaml#/$defs/recovery_duration`_
+
 #### `resilience_requirement`
 
 An availability, disaster recovery, or continuity requirement.
@@ -3734,6 +3748,10 @@ An availability, disaster recovery, or continuity requirement.
 | `target` | `string` | - |  | Target (e.g. '99.99%' for availability). |
 | `rto` | `string` | - |  | Recovery Time Objective - maximum acceptable downtime (e.g. '5min', '1h'). |
 | `rpo` | `string` | - |  | Recovery Point Objective - maximum acceptable data loss (e.g. '0', '1h'). |
+| `rto_limit` | `ref → recovery_duration` | - |  | Maximum acceptable downtime as a duration. Omit when no numeric downtime limit is specified. Validation warns when an RTO is stated in prose and this field is… |
+| `rpo_limit` | `ref → recovery_duration` | - |  | Maximum acceptable data loss expressed as the age of the recovered data. Zero means no acceptable data loss. Omit when no numeric data loss limit is specified.… |
+| `rto_metric_ref` | `union` | - |  | Exact ID of the declared metric measuring recovery downtime. Omit when no metric is linked. Validation warns when the ID fails to identify one declared metric. |
+| `rpo_metric_ref` | `union` | - |  | Exact ID of the declared metric measuring the age of recovered data. Omit when no metric is linked. Validation warns when the ID fails to identify one declared… |
 | `strategy` | `string` | - |  | How resilience is achieved (e.g. 'active-passive failover', 'multi-region active-active'). |
 | `resource_refs` | `array<ref → infra_resource_ref>` | - |  | Infrastructure resources (IR###) this resilience requirement applies to - the concrete host/store/failover target the RTO/RPO is measured against. Additive/opt… |
 | `description` | `string` | - |  | Human-readable description. |
@@ -3843,14 +3861,14 @@ _Source: `schema/v2.8/design/rules.schema.yaml` · root type `object`_
 | --- | --- | --- | --- | --- |
 | `version` | `ref → semver` | ✓ |  | Content version of this document. Bump major for removed/renamed rules, minor for new rules, patch for logic clarifications. |
 | `schemaVersion` | `ref → schema_version` | - |  | Schema version this document conforms to. Omit to assume latest. |
-| `scope` | `ref → scope_prefix` | - |  | Bounded context this file belongs to. When set, all rule IDs are addressable as scope.ID from outside. |
+| `scope` | `ref → scope_prefix` | - |  | Bounded context this file belongs to. Reference a rule by its exact declared ID. In a file with scope `orders`, reference a rule declared as `SR001` with `SR00… |
 | `tags` | `ref → tags` | - |  |  |
 | `owned_by` | `ref → owned_by` | - |  | File-level ownership default. Entities inherit unless overridden. |
-| `structural` | `array<ref → rule>` | - |  | Invariant rules that must always hold true. Express fundamental domain constraints that cannot be violated. |
-| `classification` | `array<ref → rule>` | - |  | If-then categorization rules that classify domain entities into categories based on conditions. |
-| `derivation` | `array<ref → rule>` | - |  | Rules defining how values are computed or derived from other concept properties. |
-| `equivalence` | `array<ref → rule>` | - |  | Rules defining when two concepts or values are considered equivalent for domain purposes. |
-| `validation` | `array<ref → rule>` | - |  | Input validation rules applied at system boundaries, checking external data before it enters the domain. |
+| `structural` | `array<ref → rule>` | - |  | Invariant rules that must always hold true. Express fundamental domain constraints that cannot be violated. Rule IDs use the SR prefix. |
+| `classification` | `array<ref → rule>` | - |  | If-then categorization rules that classify domain entities into categories based on conditions. Rule IDs use the CR prefix. |
+| `derivation` | `array<ref → rule>` | - |  | Rules defining how values are computed or derived from other concept properties. Rule IDs use the DR prefix. |
+| `equivalence` | `array<ref → rule>` | - |  | Rules defining when two concepts or values are considered equivalent for domain purposes. Rule IDs use the EQ prefix. |
+| `validation` | `array<ref → rule>` | - |  | Input validation rules applied at system boundaries, checking external data before it enters the domain. Rule IDs use the VR prefix. |
 | `transition` | `array<ref → transition_rule>` | - |  | State transition rules defining when and how concepts may move between lifecycle states. Referenced by concept transition_rules[]. |
 
 #### Definitions
@@ -3864,13 +3882,14 @@ Business rule. Minimum: id, name.
 | Property | Type | Req | Enum | Description |
 | --- | --- | --- | --- | --- |
 | `id` | `ref → rule_ref` | ✓ |  | Unique rule ID. Prefix indicates category: SR=structural, CR=classification, DR=derivation, EQ=equivalence, VR=validation. |
-| `name` | `string` | ✓ |  | Human-readable name in imperative form. Describes what the rule enforces, not how. |
+| `name` | `string` | ✓ |  | Human-readable name that states what the rule says. Phrase an invariant as a proposition, such as "An order total equals the sum of its line totals". Other exa… |
 | `description` | `string` | - |  | Human-readable description of what the rule does and why. |
-| `summary` | `string` | - |  | One-line summary for listings and quick reference. Must be self-contained. |
+| `summary` | `string` | - |  | Optional one-line summary for listings. Write a line that makes sense on its own, such as "The order total equals the sum of its line totals". |
 | `logic` | `ref → logic_tuple` | - |  | Business logic as when/then/else. 'when' = condition (omit for invariants). 'then' = required outcome. 'else' = alternative. |
 | `version` | `ref → entity_version` | - |  | Rule version for individual lifecycle tracking. |
 | `modality` | `ref → sbvr_modality` | - |  | Deontic strength: necessary=domain truth, obligatory=system enforced, prohibited=must never happen, permitted=explicitly allowed. |
 | `concepts` | `array<ref → concept_ref>` | - |  | Concepts this rule constrains or references. Enables traceability from rules to domain vocabulary. |
+| `constrained_root_ref` | `union` | - |  | Exact ID of the aggregate root whose invariant this structural rule states. Omit when the rule does not declare a constrained root. The concepts list independe… |
 | `link_provenance` | `object` | - |  | Evidence for individual concepts this rule lists in `concepts`. Under `concepts`, each key is a concept reference exactly as written in that list, and its valu… |
 | `fact` | `string` | - |  | Structured predicate anchoring the rule to concept properties. Optional; supplements human-readable logic. Example: 'Inventory.entries.count > 0'. |
 | `rationale` | `string` | - |  | Why this rule exists and what business need it serves. |
@@ -3979,8 +3998,8 @@ A business process: a named narrative of who does what, in which order, coordina
 | `properties` | `ref → entity_properties` | - |  |  |
 | `tracker_ref` | `ref → tracker_ref` | - |  |  |
 | `initiated_by` | `array<ref → actor_ref>` | - |  | Optional list of actor refs that can initiate this process (human, system, or time). Used for Event Storming lane-start actor stickies. |
-| `activities` | `array<ref → process_activity>` | - |  | Process activities composing this process, listed in execution order. Each activity is an asynchronous phase containing synchronous steps. The main-path activi… |
-| `trigger` | `ref → process_trigger` | - |  | Process start event, for a process with one start. The process starts at the activity whose `entry_operation` or `steps` hold `operation`, the first listed one… |
+| `activities` | `array<ref → process_activity>` | - |  | Process activities composing this process, listed in execution order. Each activity is an asynchronous phase containing synchronous steps. Main-path activities… |
+| `trigger` | `ref → process_trigger` | - |  | Process start event for a process with one start. When list order applies, it starts at the first listed main-path activity. Otherwise it starts at the first l… |
 | `triggers` | `array<ref → process_start>` | - |  | Alternative start events of this process. Each start leads to the activity its `to` names, and any one of them starts the process. Several starts may lead to t… |
 | `end_states` | `array<object>` | - |  | Process terminal states with their types. Where any end state of the process states `from`, the stated attachments are the whole end routing of the process: ea… |
 | `lanes` | `array<object>` | - |  | Swim lanes: who performs which part of this process. A lane names an actor (a role), a team, or both, the role and the team that staffs it, and lists the opera… |
@@ -4343,7 +4362,7 @@ An Architecture Decision Record (ADR). Requires id, title, summary, status and r
 | `description` | `string` | - |  | Human-readable description. |
 | `title` | `string` | ✓ |  | Short descriptive title understandable without reading the full rationale. |
 | `summary` | `string` | ✓ |  | One-line summary for listings and quick scanning. Self-contained. |
-| `date` | `string` | - |  | Date proposed or accepted, in YYYY-MM or YYYY-MM-DD format. A supplied date must match this format even when date_basis is unknown. |
+| `date` | `string` | - |  | Date proposed or accepted. Use YYYY-MM for a calendar month or YYYY-MM-DD for a calendar date, even when date_basis is unknown. |
 | `date_basis` | `ref → assertion_basis` | - |  | How the proposed or accepted date was established. The value unknown states that the date has not been established, even if a date string is supplied. |
 | `status` | `ref → decision_status` | ✓ |  | Lifecycle status: open -> proposed -> rfc -> accepted -> landed; rejected or deprecated at any stage. |
 | `rationale` | `ref → rationale` | ✓ |  | The reasoning behind this decision. Answers 'why' for future readers. |
@@ -4378,6 +4397,7 @@ The reasoning behind a decision: problem context, options explored, chosen appro
 | `problem` | `string` | ✓ |  | The problem or question that prompted this decision. Describes context and constraints. |
 | `options` | `array<union>` | - |  | Alternative approaches considered before choosing. Items can be plain strings (backward compatible) or structured objects with pros/cons analysis for ADR gener… |
 | `chosen` | `string` | ✓ |  | The option selected and why it was preferred over alternatives. |
+| `chosen_option_ref` | `ref → decision_option_id` | - |  | ID of the selected structured option in this rationale. An accepted or landed decision with open questions on its selected option receives a validation warning. |
 
 _Source: `schema/v2.8/governance/decisions.schema.yaml#/$defs/rationale`_
 
@@ -4472,6 +4492,7 @@ A structured decision option with description, pros, cons, and open questions. U
 
 | Property | Type | Req | Enum | Description |
 | --- | --- | --- | --- | --- |
+| `id` | `ref → decision_option_id` | - |  | Optional identity of this option. An ID shared by options in one decision receives a validation warning. |
 | `name` | `string` | ✓ |  | Short name of the option (e.g. 'x-vector voice conversion', 'McAdams coefficient'). |
 | `description` | `string` | - |  | Detailed description of the option - technical approach, constraints, prerequisites. |
 | `pros` | `array<string>` | - |  | Advantages of this option. Each item is a self-contained benefit statement. |
@@ -4502,6 +4523,12 @@ BCC v5 Business Decision - a key rule or policy that governs the behaviour of on
 | `code_refs` | `ref → code_refs` | - |  |  |
 
 _Source: `schema/v2.8/governance/decisions.schema.yaml#/$defs/business_decision`_
+
+#### Value definitions
+
+| Definition | Type | Values | Description |
+| --- | --- | --- | --- |
+| `decision_option_id` | `string` |  | Stable lowercase identifier within a single decision, such as async-command. |
 
 <a id="governance-leverage"></a>
 
@@ -4650,11 +4677,12 @@ A strategic objective the system aims to achieve. Measurable goals link to KPIs;
 
 | Property | Type | Req | Enum | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `ref → goal_ref` | ✓ |  | Unique goal identifier (G + NNN). |
+| `id` | `ref → goal_ref` | ✓ |  | Unique goal identifier, such as `GL001` or `orders.GL001`. The legacy `G###` form is accepted. |
 | `description` | `string` | - |  | Human-readable description. |
 | `statement` | `string` | ✓ |  | The goal as a clear, actionable statement (e.g. 'Reduce order processing time to under 2 seconds'). |
 | `summary` | `string` | - |  | One-line summary for listings. |
 | `priority` | `ref → priority_scale` | ✓ |  | Goal priority: critical=must have at launch, high=must have, medium=should have, low=nice to have. |
+| `achievement_status` | `string` | - | `in-progress`, `achieved`, `abandoned` | Whether work toward this goal is underway, the goal was achieved, or pursuit of it was abandoned. Omit when its achievement status is unspecified. |
 | `measure` | `string` | - |  | How achievement is measured (e.g. 'p95 latency < 200ms'). Link to kpi for formal tracking. |
 | `kpi` | `ref → kpi_ref` | - |  | KPI in quality.schema.yaml that formally tracks this goal. Closes the goal→KPI→metric traceability chain. |
 | `goal_relations` | `array<ref → goal_relation>` | - |  | Claims about achievement of this goal and another goal. Absence makes no independence claim. |
@@ -4717,7 +4745,7 @@ An identified threat to the system's goals with probability, severity, and mitig
 
 | Property | Type | Req | Enum | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `ref → risk_ref` | ✓ |  | Unique risk identifier (R + NNN). |
+| `id` | `ref → risk_ref` | ✓ |  | Unique risk identifier, such as `RSK001` or `orders.RSK001`. The legacy `R###` form is accepted. |
 | `description` | `string` | - |  | Human-readable description. |
 | `statement` | `string` | ✓ |  | What could go wrong. |
 | `summary` | `string` | - |  | One-line summary for listings. |
@@ -4749,7 +4777,7 @@ Something believed to be true but not yet verified. Carries risk if wrong; conse
 
 | Property | Type | Req | Enum | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `ref → assumption_ref` | ✓ |  | Unique assumption identifier (A + NNN). |
+| `id` | `ref → assumption_ref` | ✓ |  | Unique assumption identifier, such as `ASM001` or `orders.ASM001`. The legacy `A###` form is accepted. |
 | `description` | `string` | - |  | Human-readable description. |
 | `statement` | `string` | ✓ |  | What is assumed to be true. |
 | `consequence` | `string` | ✓ |  | What happens if this assumption is wrong - the risk carried by the assumption. |
@@ -4775,13 +4803,14 @@ A conscious compromise between competing concerns. Documents what was chosen, re
 
 | Property | Type | Req | Enum | Description |
 | --- | --- | --- | --- | --- |
-| `id` | `ref → trade_off_ref` | ✓ |  | Unique trade-off identifier (T + NNN). |
+| `id` | `ref → trade_off_ref` | ✓ |  | Unique trade-off identifier, such as `TRO001` or `orders.TRO001`. The legacy `T###` form is accepted. |
 | `description` | `string` | - |  | Human-readable description. |
 | `choice` | `string` | ✓ |  | The tension or competing concern being resolved. |
 | `selected` | `string` | ✓ |  | What was chosen. |
 | `rejected` | `string` | ✓ |  | What was rejected. |
 | `rationale` | `string` | ✓ |  | Why the selected option is preferable given the context. |
-| `accepted_risk` | `string` | - |  | Risk accepted by making this trade-off (use risk_ref for traceability). |
+| `accepted_risk` | `string` | - |  | Explanation of the risk accepted when this trade-off was made. |
+| `risk_ref` | `union` | - |  | Exact ID of the risk accepted when this trade-off was made, regardless of its current status. Omit when no risk record is linked. Validation warns when the ID… |
 | `version` | `ref → entity_version` | - |  | Trade-off version for lifecycle tracking. |
 | `discovery_stage` | `ref → discovery_stage` | - |  | Epistemic maturity of this trade-off. |
 | `certainty` | `ref → certainty` | - |  | Confidence level of this trade-off. |
@@ -5167,7 +5196,7 @@ _Source: `schema/v2.8/governance/test-cases.schema.yaml#/$defs/fitness_function`
 
 #### `test_case`
 
-A single test case. Minimum: id, name, summary, validates.
+A single test case with required `id`, `name` and `validates`, and an optional `summary`.
 
 **Required:** `id`, `name`, `validates`
 
@@ -5249,6 +5278,7 @@ Expected test outcome (Assert phase). Covers result codes, output assertions, fo
 | --- | --- | --- | --- | --- |
 | `code` | `integer` | - |  | Expected result code: CLI exit code (0=success) or HTTP status (200, 400, etc.). |
 | `status` | `ref → outcome` | - |  | High-level outcome: success=intended completion, failure=domain rejection, error=unexpected fault. |
+| `transition_outcomes` | `array<object>` | - |  | Expected outcomes for individual transitions listed in this case's validates.transitions. A transition with no row is a traceability mention. Each asserted tra… |
 | `counts` | `object` | - |  | Expected numeric counts in output. Useful for collection-processing operations. |
 | `output` | `object` | - |  | Assertions about output content: string matching, structural lists, and format checks. |
 | `model` | `object` | - |  | Expected output data model. Reference to models.schema.yaml or inline JSON Schema. |
@@ -5319,7 +5349,7 @@ An ordered phase of value creation within a value stream.
 | --- | --- | --- | --- | --- |
 | `name` | `string` | ✓ |  | Stage name (e.g., 'Discover', 'Select', 'Purchase', 'Fulfill'). |
 | `description` | `string` | - |  | What happens in this stage. |
-| `capabilities` | `array<ref → capability_ref>` | ✓ |  | Capabilities that serve this stage. |
+| `capabilities` | `array<ref → capability_ref>` | ✓ |  | One or more capabilities that serve this stage. |
 | `processes` | `array<ref → process_ref>` | - |  | The operating processes that carry this stage. Stated beside `capabilities`, which keeps its own meaning: a stage names the processes it runs on and the capabi… |
 | `key_operations` | `array<ref → operation_ref>` | - |  | Highlight critical operations in this stage (optional convenience). |
 | `actors` | `array<ref → actor_ref>` | - |  | Actors active in this stage. |

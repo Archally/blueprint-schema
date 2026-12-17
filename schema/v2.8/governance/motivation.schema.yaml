@@ -119,7 +119,7 @@ $defs:
     properties:
       id:
         $ref: "../metamodel.schema.yaml#/$defs/goal_ref"
-        description: "Unique goal identifier (G + NNN)."
+        description: "Unique goal identifier, such as `GL001` or `orders.GL001`. The legacy `G###` form is accepted."
       description:
         type: string
         description: "Human-readable description."
@@ -133,6 +133,12 @@ $defs:
       priority:
         $ref: "../metamodel.schema.yaml#/$defs/priority_scale"
         description: "Goal priority: critical=must have at launch, high=must have, medium=should have, low=nice to have."
+      achievement_status:
+        type: string
+        enum: [in-progress, achieved, abandoned]
+        description: >
+          Whether work toward this goal is underway, the goal was achieved, or pursuit of it was abandoned.
+          Omit when its achievement status is unspecified.
       measure:
         type: string
         description: "How achievement is measured (e.g. 'p95 latency < 200ms'). Link to kpi for formal tracking."
@@ -297,7 +303,7 @@ $defs:
     properties:
       id:
         $ref: "../metamodel.schema.yaml#/$defs/risk_ref"
-        description: "Unique risk identifier (R + NNN)."
+        description: "Unique risk identifier, such as `RSK001` or `orders.RSK001`. The legacy `R###` form is accepted."
       description:
         type: string
         description: "Human-readable description."
@@ -385,7 +391,7 @@ $defs:
     properties:
       id:
         $ref: "../metamodel.schema.yaml#/$defs/assumption_ref"
-        description: "Unique assumption identifier (A + NNN)."
+        description: "Unique assumption identifier, such as `ASM001` or `orders.ASM001`. The legacy `A###` form is accepted."
       description:
         type: string
         description: "Human-readable description."
@@ -455,7 +461,7 @@ $defs:
     properties:
       id:
         $ref: "../metamodel.schema.yaml#/$defs/trade_off_ref"
-        description: "Unique trade-off identifier (T + NNN)."
+        description: "Unique trade-off identifier, such as `TRO001` or `orders.TRO001`. The legacy `T###` form is accepted."
       description:
         type: string
         description: "Human-readable description."
@@ -477,7 +483,14 @@ $defs:
         description: "Why the selected option is preferable given the context."
       accepted_risk:
         type: string
-        description: "Risk accepted by making this trade-off (use risk_ref for traceability)."
+        description: "Explanation of the risk accepted when this trade-off was made."
+      risk_ref:
+        anyOf:
+          - $ref: "../metamodel.schema.yaml#/$defs/risk_ref"
+          - $ref: "../metamodel.schema.yaml#/$defs/model_element_ref"
+        description: >
+          Exact ID of the risk accepted when this trade-off was made, regardless of its current status.
+          Omit when no risk record is linked. Validation warns when the ID fails to identify one declared risk.
       version:
         $ref: "../metamodel.schema.yaml#/$defs/entity_version"
         description: "Trade-off version for lifecycle tracking."

@@ -178,22 +178,22 @@ $defs:
 
   command_ref:
     type: string
-    pattern: "^([a-z][a-z0-9-]*\\.)?CMD\\d{3}$"
+    pattern: "^([a-z][a-z0-9-]*\\.)?CMD\\d{3,}$"
     description: "Command operation identifier. Commands express intent to change state."
 
   event_ref:
     type: string
-    pattern: "^([a-z][a-z0-9-]*\\.)?EVT\\d{3}$"
+    pattern: "^([a-z][a-z0-9-]*\\.)?EVT\\d{3,}$"
     description: "Event operation identifier. Events are facts that happened (past tense, broadcast)."
 
   query_ref:
     type: string
-    pattern: "^([a-z][a-z0-9-]*\\.)?QRY\\d{3}$"
+    pattern: "^([a-z][a-z0-9-]*\\.)?QRY\\d{3,}$"
     description: "Query operation identifier. Queries are read-only data requests."
 
   document_ref:
     type: string
-    pattern: "^([a-z][a-z0-9-]*\\.)?DOC\\d{3}$"
+    pattern: "^([a-z][a-z0-9-]*\\.)?DOC\\d{3,}$"
     description: "Document operation identifier. Documents represent full state transfers."
 
   operation_ref:
@@ -1376,9 +1376,11 @@ $defs:
         description: "Required conclusion or obligation."
       else:
         type: string
-        description: "Alternative conclusion when condition is false."
+        description: "Alternative conclusion when the condition is false. Requires `when`."
     required:
       - then
+    dependentRequired:
+      else: [when]
 
   # ---------------------------------------------------------------------------
   # Decision Lifecycle
@@ -1408,7 +1410,9 @@ $defs:
       Reference to a source code file implementing or reflecting this entity: a file or, for an
       entity larger than one file, the directory that holds it.
       Path is relative to repository root for same-repo files.
-      For cross-repo files, use URI-style prefix: org/repo#path/to/file.
+      For cross-repo files, prefix the path with a repository and `#`: either an
+      org/repo pair (org/repo#path/to/file) or a key declared in the blueprint's
+      `repositories` map (billing#path/to/file when `billing` is a key there).
       In the viewer, paths render as clickable links to the file in the
       configured repository provider (GitHub, GitLab, Bitbucket).
     additionalProperties: false
@@ -1420,7 +1424,8 @@ $defs:
         pattern: "^(?![/\\\\])\\S(?:.*\\S)?$"
         description: >
           File path relative to repository root (e.g., src/models/Order.ts).
-          For cross-repo: org/repo#src/models/Order.ts.
+          For cross-repo: org/repo#src/models/Order.ts, or billing#src/models/Invoice.ts
+          when `billing` is a key of the blueprint's `repositories` map.
       role:
         type: string
         description: >
@@ -1988,7 +1993,7 @@ x-retired-bands:
 # added deliberately and pruned on curation; nothing writes here automatically, and nothing
 # here is loaded into a session unless it is asked for.
 x-gdsm:
-  schema_release: "2.8.131"
+  schema_release: "2.8.139"
   version: "1.0.0"
   methodology: "GDSM v1.0 (Goal-Driven Schema Modeling)"
   status: draft

@@ -116,6 +116,27 @@ $defs:
           required:
             - kind
             - ref
+          allOf:
+            - if: { properties: { kind: { const: capability } }, required: [kind] }
+              then:
+                properties:
+                  ref: { $ref: "../metamodel.schema.yaml#/$defs/capability_ref" }
+            - if: { properties: { kind: { const: user-story } }, required: [kind] }
+              then:
+                properties:
+                  ref: { $ref: "../metamodel.schema.yaml#/$defs/user_story_ref" }
+            - if: { properties: { kind: { const: use-case } }, required: [kind] }
+              then:
+                properties:
+                  ref: { $ref: "../metamodel.schema.yaml#/$defs/use_case_ref" }
+            - if: { properties: { kind: { const: operation } }, required: [kind] }
+              then:
+                properties:
+                  ref: { $ref: "../metamodel.schema.yaml#/$defs/operation_ref" }
+            - if: { properties: { kind: { const: migration } }, required: [kind] }
+              then:
+                properties:
+                  ref: { $ref: "../metamodel.schema.yaml#/$defs/migration_ref" }
           properties:
             kind:
               type: string

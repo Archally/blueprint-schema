@@ -156,7 +156,7 @@ $defs:
 
   test_case:
     type: object
-    description: "A single test case. Minimum: id, name, summary, validates."
+    description: "A single test case with required `id`, `name` and `validates`, and an optional `summary`."
     additionalProperties: false
     required:
       - id
@@ -508,6 +508,25 @@ $defs:
       status:
         $ref: "../metamodel.schema.yaml#/$defs/outcome"
         description: "High-level outcome: success=intended completion, failure=domain rejection, error=unexpected fault."
+      transition_outcomes:
+        type: array
+        description: >
+          Expected outcomes for individual transitions listed in this case's validates.transitions.
+          A transition with no row is a traceability mention. Each asserted transition has one row.
+        items:
+          type: object
+          additionalProperties: false
+          required: [transition_ref, outcome]
+          properties:
+            transition_ref:
+              anyOf:
+                - $ref: "../metamodel.schema.yaml#/$defs/transition_ref"
+                - $ref: "../metamodel.schema.yaml#/$defs/model_element_ref"
+              description: "ID of a declared transition listed in this case's validates.transitions."
+            outcome:
+              type: string
+              enum: [taken, refused]
+              description: "Whether the attempted transition occurs (taken) or is denied (refused)."
       counts:
         type: object
         description: "Expected numeric counts in output. Useful for collection-processing operations."

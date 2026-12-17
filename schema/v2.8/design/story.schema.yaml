@@ -121,22 +121,21 @@ $defs:
         type: array
         description: >
           Process activities composing this process, listed in execution order. Each activity is an
-          asynchronous phase containing synchronous steps. The main-path activities run in the order
-          they are listed, unless a main-path activity states a main-path successor (`next` or
-          `next_activities`): then the stated links are the whole order. An activity whose
-          `path_type` is `error` or `compensation` is never placed in the listed order; it is reached
-          only by a stated link.
+          asynchronous phase containing synchronous steps. Main-path activities follow list order
+          only when the process omits `triggers` and no stated successor (`next` or
+          `next_activities`) links two main-path activities. Otherwise activity order follows the
+          stated links. Activities with `path_type` of `error` or `compensation` are reached only
+          by a stated link.
         items:
           $ref: "#/$defs/process_activity"
       trigger:
         $ref: "#/$defs/process_trigger"
         description: >
-          Process start event, for a process with one start. The process starts at the activity
-          whose `entry_operation` or `steps` hold `operation`, the first listed one where several
-          do, else at the first listed main-path activity. In a process none of whose main-path
-          activities states a main-path successor, it starts at the first listed main-path
-          activity. A process with several alternative starts states `triggers` instead; a process
-          states one of the two, never both.
+          Process start event for a process with one start. When list order applies, it starts at
+          the first listed main-path activity. Otherwise it starts at the first listed activity
+          whose `entry_operation` or `steps` hold `operation`, falling back to the first listed
+          main-path activity. When present, `triggers` supplies the starts. The singular
+          `trigger` field is still accepted and still read until the next major line.
       triggers:
         type: array
         minItems: 1
@@ -144,9 +143,9 @@ $defs:
         description: >
           Alternative start events of this process. Each start leads to the activity its `to`
           names, and any one of them starts the process. Several starts may lead to the same
-          activity. Where starts lead to different activities, those activities state their own
-          successors (`next`, with `join` where routes meet); starts are never chained to one
-          another by list order. A process states `triggers` or `trigger`, never both.
+          activity. With `triggers` present, every continuation uses a stated successor, even
+          with one start or a shared entry activity. For example, a manual start and a timer start
+          can both set `to: PA001`. Set `next: [{to: PA002}]` on `PA001` to continue to `PA002`.
         items:
           $ref: "#/$defs/process_start"
       end_states:
@@ -302,6 +301,8 @@ $defs:
       system takes part.
     additionalProperties: false
     required: [id, name]
+    not:
+      required: [next, next_activities]
     properties:
       id:
         $ref: "../metamodel.schema.yaml#/$defs/process_activity_ref"
@@ -372,9 +373,8 @@ $defs:
           SOFT-DEPRECATED (v2.8.23). Explicit links to subsequent activities. Use `next`, which
           names the same successors and can also state the condition under which each branch is
           taken, which this key has no room for; an activity declares one or the other, never
-          both, and the schema-update tool rewrites one into the other. Still accepted and still
-          read until the next major line. Where no main-path activity of the process states
-          either, its activities run in the order they are listed (see `activities`).
+          both. List order applies only where the process omits `triggers` and no stated
+          successor links two main-path activities (see `activities`).
       gateway:
         $ref: "../metamodel.schema.yaml#/$defs/gateway_kind"
         description: >
@@ -400,8 +400,9 @@ $defs:
           Where this activity goes next, and why. Each entry names the following activity and may
           state the condition under which that branch is taken. A link between two main-path
           activities states the process's whole order: the listed order then no longer applies, so
-          every main-path link the process has is written. A link to an `error` or `compensation`
-          activity leaves the listed order of the main path standing. Use it in preference to
+          every main-path link the process has is written. With `triggers` present, continuation
+          always uses stated links. Without `triggers`, a link to an `error` or `compensation`
+          activity alone leaves list order in effect. Use it in preference to
           `next_activities`, which names the following activities and can say nothing about what
           chooses between them; an activity declares one or the other, never both.
         items:
@@ -1052,8 +1053,7 @@ $defs:
         description: >
           Use cases this one conditionally adds behaviour to. The reference points from the
           extending use case to the one extended, so the base use case stays unaware of it and can
-          be read on its own. For a branch WITHIN this use case, use `extensions` instead - that is
-          a step-level alternative, not a use case of its own.
+          be read on its own. Use `alternative_flows` to describe a branch within this use case.
       user_stories:
         type: array
         items:

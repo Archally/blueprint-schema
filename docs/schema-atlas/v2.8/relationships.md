@@ -100,7 +100,7 @@ Aggregated `$ref` edges between schema files. The metamodel is the shared hub - 
 
 | Schema file | Inbound refs |
 | --- | --- |
-| [`metamodel.schema.yaml`](./entity-catalog.md#metamodel) | 1114 |
+| [`metamodel.schema.yaml`](./entity-catalog.md#metamodel) | 1129 |
 | [`design/arch.schema.yaml`](./entity-catalog.md#design-arch) | 1 |
 | [`design/concepts.schema.yaml`](./entity-catalog.md#design-concepts) | 1 |
 | [`design/domain.schema.yaml`](./entity-catalog.md#design-domain) | 1 |
@@ -134,22 +134,22 @@ Aggregated `$ref` edges between schema files. The metamodel is the shared hub - 
 | `blueprint.schema.yaml` | `metamodel.schema.yaml` | 24 |
 | `blueprint.schema.yaml` | `migration.schema.yaml` | 1 |
 | `design/arch.schema.yaml` | `metamodel.schema.yaml` | 162 |
-| `design/concepts.schema.yaml` | `metamodel.schema.yaml` | 45 |
-| `design/domain.schema.yaml` | `metamodel.schema.yaml` | 66 |
+| `design/concepts.schema.yaml` | `metamodel.schema.yaml` | 47 |
+| `design/domain.schema.yaml` | `metamodel.schema.yaml` | 64 |
 | `design/dynamics.schema.yaml` | `metamodel.schema.yaml` | 32 |
 | `design/infrastructure.schema.yaml` | `metamodel.schema.yaml` | 74 |
 | `design/interactions.schema.yaml` | `metamodel.schema.yaml` | 46 |
 | `design/models.schema.yaml` | `metamodel.schema.yaml` | 19 |
-| `design/quality.schema.yaml` | `metamodel.schema.yaml` | 85 |
-| `design/rules.schema.yaml` | `metamodel.schema.yaml` | 28 |
+| `design/quality.schema.yaml` | `metamodel.schema.yaml` | 89 |
+| `design/rules.schema.yaml` | `metamodel.schema.yaml` | 30 |
 | `design/story.schema.yaml` | `metamodel.schema.yaml` | 102 |
 | `governance/capability.schema.yaml` | `metamodel.schema.yaml` | 29 |
 | `governance/decisions.schema.yaml` | `metamodel.schema.yaml` | 83 |
 | `governance/leverage.schema.yaml` | `metamodel.schema.yaml` | 29 |
-| `governance/motivation.schema.yaml` | `metamodel.schema.yaml` | 91 |
+| `governance/motivation.schema.yaml` | `metamodel.schema.yaml` | 93 |
 | `governance/organization.schema.yaml` | `metamodel.schema.yaml` | 24 |
-| `governance/roadmap.schema.yaml` | `metamodel.schema.yaml` | 39 |
-| `governance/test-cases.schema.yaml` | `metamodel.schema.yaml` | 68 |
+| `governance/roadmap.schema.yaml` | `metamodel.schema.yaml` | 44 |
+| `governance/test-cases.schema.yaml` | `metamodel.schema.yaml` | 70 |
 | `governance/value-stream.schema.yaml` | `metamodel.schema.yaml` | 21 |
 | `migration.schema.yaml` | `metamodel.schema.yaml` | 20 |
 | `migrations.schema.yaml` | `metamodel.schema.yaml` | 18 |

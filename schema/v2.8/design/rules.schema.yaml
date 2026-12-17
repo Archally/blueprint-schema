@@ -15,7 +15,10 @@ properties:
     description: "Schema version this document conforms to. Omit to assume latest."
   scope:
     $ref: "../metamodel.schema.yaml#/$defs/scope_prefix"
-    description: "Bounded context this file belongs to. When set, all rule IDs are addressable as scope.ID from outside."
+    description: >
+      Bounded context this file belongs to. Reference a rule by its exact declared ID.
+      In a file with scope `orders`, reference a rule declared as `SR001` with `SR001`
+      and a rule declared as `orders.SR002` with `orders.SR002`.
   tags:
     $ref: "../metamodel.schema.yaml#/$defs/tags"
   owned_by:
@@ -23,29 +26,52 @@ properties:
     description: "File-level ownership default. Entities inherit unless overridden."
   structural:
     type: array
-    description: "Invariant rules that must always hold true. Express fundamental domain constraints that cannot be violated."
+    description: "Invariant rules that must always hold true. Express fundamental domain constraints that cannot be violated. Rule IDs use the SR prefix."
     items:
       $ref: "#/$defs/rule"
+      properties:
+        id:
+          pattern: "^([a-z][a-z0-9-]*\\.)?SR\\d{3}$"
   classification:
     type: array
-    description: "If-then categorization rules that classify domain entities into categories based on conditions."
+    description: "If-then categorization rules that classify domain entities into categories based on conditions. Rule IDs use the CR prefix."
     items:
       $ref: "#/$defs/rule"
+      properties:
+        id:
+          pattern: "^([a-z][a-z0-9-]*\\.)?CR\\d{3}$"
+      not:
+        required: [constrained_root_ref]
   derivation:
     type: array
-    description: "Rules defining how values are computed or derived from other concept properties."
+    description: "Rules defining how values are computed or derived from other concept properties. Rule IDs use the DR prefix."
     items:
       $ref: "#/$defs/rule"
+      properties:
+        id:
+          pattern: "^([a-z][a-z0-9-]*\\.)?DR\\d{3}$"
+      not:
+        required: [constrained_root_ref]
   equivalence:
     type: array
-    description: "Rules defining when two concepts or values are considered equivalent for domain purposes."
+    description: "Rules defining when two concepts or values are considered equivalent for domain purposes. Rule IDs use the EQ prefix."
     items:
       $ref: "#/$defs/rule"
+      properties:
+        id:
+          pattern: "^([a-z][a-z0-9-]*\\.)?EQ\\d{3}$"
+      not:
+        required: [constrained_root_ref]
   validation:
     type: array
-    description: "Input validation rules applied at system boundaries, checking external data before it enters the domain."
+    description: "Input validation rules applied at system boundaries, checking external data before it enters the domain. Rule IDs use the VR prefix."
     items:
       $ref: "#/$defs/rule"
+      properties:
+        id:
+          pattern: "^([a-z][a-z0-9-]*\\.)?VR\\d{3}$"
+      not:
+        required: [constrained_root_ref]
   transition:
     type: array
     description: "State transition rules defining when and how concepts may move between lifecycle states. Referenced by concept transition_rules[]."
@@ -68,13 +94,21 @@ $defs:
       name:
         type: string
         pattern: "^\\S(?:.*\\S)?$"
-        description: "Human-readable name in imperative form. Describes what the rule enforces, not how."
+        description: >
+          Human-readable name that states what the rule says. Phrase an invariant as a
+          proposition, such as "An order total equals the sum of its line totals".
+          Other examples are "Orders over 100 units are bulk orders" (classification),
+          "Line total equals quantity times unit price" (derivation),
+          "Two customers with the same customer number are equivalent" (equivalence),
+          and "An order request includes a shipping address" (validation).
       description:
         type: string
         description: "Human-readable description of what the rule does and why."
       summary:
         type: string
-        description: "One-line summary for listings and quick reference. Must be self-contained."
+        description: >
+          Optional one-line summary for listings. Write a line that makes sense on its own,
+          such as "The order total equals the sum of its line totals".
       logic:
         $ref: "../metamodel.schema.yaml#/$defs/logic_tuple"
         description: "Business logic as when/then/else. 'when' = condition (omit for invariants). 'then' = required outcome. 'else' = alternative."
@@ -89,6 +123,16 @@ $defs:
         items:
           $ref: "../metamodel.schema.yaml#/$defs/concept_ref"
         description: "Concepts this rule constrains or references. Enables traceability from rules to domain vocabulary."
+      constrained_root_ref:
+        anyOf:
+          - $ref: "../metamodel.schema.yaml#/$defs/concept_ref"
+          - $ref: "../metamodel.schema.yaml#/$defs/model_element_ref"
+        description: >
+          Exact ID of the aggregate root whose invariant this structural rule states.
+          Omit when the rule does not declare a constrained root. The concepts list
+          independently records concepts that the rule constrains or references.
+          Validation warns when the ID fails to identify one concept with the aggregate-root stereotype.
+        examples: [orders.CN001]
       link_provenance:
         type: object
         additionalProperties: false

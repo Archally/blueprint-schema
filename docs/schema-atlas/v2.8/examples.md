@@ -52,6 +52,8 @@ Examples are illustrative projections, **not validation authority**. Schema-nati
 
 - `schema/v2.8/design/arch.schema.yaml#/$defs/service/properties/serves_context_refs/examples/1`: `["admin.BC102","staff.BC103"]`
 
+- `schema/v2.8/design/concepts.schema.yaml#/$defs/concept/properties/lifecycle_enumeration_ref/examples/0`: `"orders.EN001"`
+
 - `schema/v2.8/design/domain.schema.yaml#/properties/message_traits/examples/0`: `["orders.MDL011"]`
 
 - `schema/v2.8/design/domain.schema.yaml#/$defs/operation/properties/message_traits/examples/0`: `["orders.MDL013"]`
@@ -104,9 +106,7 @@ Examples are illustrative projections, **not validation authority**. Schema-nati
 
 - `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_flow/properties/carries/examples/1`: `["OBS001"]`
 
-- `schema/v2.8/design/infrastructure.schema.yaml#/$defs/telemetry_flow/properties/legacy_sink/examples/0`: `"ESB Log Analytics"`
-
-_… and 225 more (listed first 50 for readability)._
+_… and 229 more (listed first 50 for readability)._
 
 ## Reference example models
 

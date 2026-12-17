@@ -943,8 +943,9 @@ $defs:
                 reference (ENV###) naming an environment the model declares, so the server points
                 at the entity carrying that environment's class, substrate, provider and target
                 scope; or an `x-` prefixed name, for an environment outside the common vocabulary.
-                Only the typed form resolves - naming an ENV### the model does not declare is a
-                cross-reference error, while a name is checked against nothing.
+                An undeclared typed ID is a cross-reference error. If the model declares
+                environments, a name that matches none of them produces an advisory warning.
+                With no environments declared, names produce no advisory.
               oneOf:
                 - type: string
                   enum: [production, staging, development, test]
