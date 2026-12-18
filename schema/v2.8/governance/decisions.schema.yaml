@@ -30,10 +30,7 @@ properties:
   business_decisions:
     type: array
     description: >
-      Bounded Context Canvas v5 business decisions (BD###). Distinct from
-      `decisions[]` above: business_decisions are high-level policy statements
-      governing a bounded context's behaviour, not ADRs. Optional; introduced
-      in v2.6.3.
+      Bounded Context Canvas v5 business decisions (BD###). Distinct from `decisions[]` above: business_decisions are high-level policy statements governing a bounded context's behaviour, not ADRs. Optional; introduced in v2.6.3.
     items:
       $ref: "#/$defs/business_decision"
 
@@ -42,8 +39,7 @@ $defs:
   decision:
     type: object
     description: >
-      An Architecture Decision Record (ADR). Requires id, title, summary, status and rationale.
-      A date is required unless date_basis is unknown.
+      An Architecture Decision Record (ADR). Requires id, title, summary, status and rationale. A date is required unless date_basis is unknown.
     additionalProperties: false
     required:
       - id
@@ -52,13 +48,13 @@ $defs:
       - status
       - rationale
     if:
-      required: [date_basis]
+      required: [ date_basis ]
       properties:
         date_basis:
           const: unknown
     then: {}
     else:
-      required: [date]
+      required: [ date ]
     properties:
       id:
         $ref: "../metamodel.schema.yaml#/$defs/decision_ref"
@@ -80,13 +76,11 @@ $defs:
           - format: date
           - pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
         description: >
-          Date proposed or accepted. Use YYYY-MM for a calendar month or YYYY-MM-DD
-          for a calendar date, even when date_basis is unknown.
+          Date proposed or accepted. Use YYYY-MM for a calendar month or YYYY-MM-DD for a calendar date, even when date_basis is unknown.
       date_basis:
         $ref: "../metamodel.schema.yaml#/$defs/assertion_basis"
         description: >
-          How the proposed or accepted date was established. The value unknown states that
-          the date has not been established, even if a date string is supplied.
+          How the proposed or accepted date was established. The value unknown states that the date has not been established, even if a date string is supplied.
       status:
         $ref: "../metamodel.schema.yaml#/$defs/decision_status"
         description: "Lifecycle status: open -> proposed -> rfc -> accepted -> landed; rejected or deprecated at any stage."
@@ -173,9 +167,7 @@ $defs:
       options:
         type: array
         description: >
-          Alternative approaches considered before choosing. Items can be plain
-          strings (backward compatible) or structured objects with pros/cons
-          analysis for ADR generation.
+          Alternative approaches considered before choosing. Items can be plain strings (backward compatible) or structured objects with pros/cons analysis for ADR generation.
         items:
           oneOf:
             - type: string
@@ -187,23 +179,14 @@ $defs:
       chosen_option_ref:
         $ref: "#/$defs/decision_option_id"
         description: >
-          ID of the selected structured option in this rationale. An accepted or landed decision
-          with open questions on its selected option receives a validation warning.
+          ID of the selected structured option in this rationale. An accepted or landed decision with open questions on its selected option receives a validation warning.
 
   decision_participants:
     type: object
     additionalProperties: false
     minProperties: 1
     description: >
-      The people and teams who take part in a decision, by role. Each role lists actors (ACT###)
-      or teams (TM###), each once, and a reference nobody declares is a cross-reference error. At
-      least one role is stated. A role that is absent is not recorded; it does not state that
-      nobody holds it. An empty `consulted` or `informed` list states that nobody holds that role;
-      `decision_makers`, when stated, names at least one actor or team. The roles state who is
-      meant to decide, advise and be told. They are not an approval: they leave the decision's
-      `status` as it is, and an agreement is recorded as `evidence` of kind
-      `stakeholder-signoff`. Distinct from `owned_by`, the unit accountable for the decision
-      record, which need not take part in the decision itself.
+      The people and teams who take part in a decision, by role. Each role lists actors (ACT###) or teams (TM###), each once, and a reference nobody declares is a cross-reference error. At least one role is stated. A role that is absent is not recorded; it does not state that nobody holds it. An empty `consulted` or `informed` list states that nobody holds that role; `decision_makers`, when stated, names at least one actor or team. The roles state who is meant to decide, advise and be told. They are not an approval: they leave the decision's `status` as it is, and an agreement is recorded as `evidence` of kind `stakeholder-signoff`. Distinct from `owned_by`, the unit accountable for the decision record, which need not take part in the decision itself.
     properties:
       decision_makers:
         type: array
@@ -213,7 +196,7 @@ $defs:
           $ref: "../metamodel.schema.yaml#/$defs/owner_ref"
         description: "Who may make this decision. When stated, it names at least one actor or team; when absent, who decides is not recorded."
         examples:
-          - [ACT001]
+          - [ ACT001 ]
       consulted:
         type: array
         uniqueItems: true
@@ -221,7 +204,7 @@ $defs:
           $ref: "../metamodel.schema.yaml#/$defs/owner_ref"
         description: "Who is asked for advice before the decision is made. An empty list states that nobody is consulted; when absent, consultation is not recorded."
         examples:
-          - [TM001]
+          - [ TM001 ]
           - []
       informed:
         type: array
@@ -230,13 +213,13 @@ $defs:
           $ref: "../metamodel.schema.yaml#/$defs/owner_ref"
         description: "Who is told the outcome once the decision is made. An empty list states that nobody is told; when absent, who is told is not recorded."
         examples:
-          - [ACT002]
+          - [ ACT002 ]
           - []
     examples:
-      - decision_makers: [ACT001]
-        consulted: [TM001]
-        informed: [ACT002]
-      - decision_makers: [ACT001]
+      - decision_makers: [ ACT001 ]
+        consulted: [ TM001 ]
+        informed: [ ACT002 ]
+      - decision_makers: [ ACT001 ]
         consulted: []
 
   motivation_links:
@@ -275,9 +258,7 @@ $defs:
         items:
           $ref: "../metamodel.schema.yaml#/$defs/inquiry_ref"
         description: >
-          Governance inquiries (INQ###) that drove or are resolved by this
-          decision. Distinct from questions - inquiries are temporary governance
-          concerns, questions are permanent domain knowledge requirements.
+          Governance inquiries (INQ###) that drove or are resolved by this decision. Distinct from questions - inquiries are temporary governance concerns, questions are permanent domain knowledge requirements.
 
   change_item:
     type: object
@@ -288,19 +269,19 @@ $defs:
       - target
     allOf:
       - if:
-          required: [kind]
+          required: [ kind ]
           properties:
             kind:
-              enum: [modify, remove]
+              enum: [ modify, remove ]
         then:
-          required: [before]
+          required: [ before ]
       - if:
-          required: [kind]
+          required: [ kind ]
           properties:
             kind:
-              enum: [add, modify]
+              enum: [ add, modify ]
         then:
-          required: [after]
+          required: [ after ]
     properties:
       kind:
         $ref: "../metamodel.schema.yaml#/$defs/change_kind"
@@ -367,34 +348,27 @@ $defs:
             items:
               $ref: "../metamodel.schema.yaml#/$defs/bounded_context_ref"
             description: >
-              Bounded contexts (BC###) this decision changes as a whole, by arch id - e.g. a
-              decision that splits a context or moves its boundary. A typed reference: an id no
-              arch file declares is a cross-reference error.
+              Bounded contexts (BC###) this decision changes as a whole, by arch id - e.g. a decision that splits a context or moves its boundary. A typed reference: an id no arch file declares is a cross-reference error.
             examples:
-              - [BC001]
+              - [ BC001 ]
           services:
             type: array
             title: Services
             items:
               $ref: "../metamodel.schema.yaml#/$defs/service_ref"
             description: >
-              Architecture services (SVC###) this decision changes directly, by arch id - e.g. a
-              decision that replaces a service's runtime or retires it. A typed reference: an id
-              no arch file declares is a cross-reference error.
+              Architecture services (SVC###) this decision changes directly, by arch id - e.g. a decision that replaces a service's runtime or retires it. A typed reference: an id no arch file declares is a cross-reference error.
             examples:
-              - [SVC001, shop.SVC002]
+              - [ SVC001, shop.SVC002 ]
           packages:
             type: array
             title: Packages
             items:
               $ref: "../metamodel.schema.yaml#/$defs/package_ref"
             description: >
-              Third-party packages (PKG###) this decision changes directly, by the id their
-              `packages:` declaration carries - e.g. a decision that adopts, replaces or upgrades a
-              package, or renews its license. A typed reference: an id no arch file declares is a
-              cross-reference error.
+              Third-party packages (PKG###) this decision changes directly, by the id their `packages:` declaration carries - e.g. a decision that adopts, replaces or upgrades a package, or renews its license. A typed reference: an id no arch file declares is a cross-reference error.
             examples:
-              - [PKG001, platform.PKG002]
+              - [ PKG001, platform.PKG002 ]
           ui:
             type: object
             description: "UI elements directly affected by this decision."
@@ -419,10 +393,7 @@ $defs:
                 type: object
                 additionalProperties: false
                 description: >
-                  Evidence for individual UI elements this decision directly affects. Under the name of a list
-                  in `ui`, each key is a target exactly as written in that list, and its value is the shared
-                  provenance of that one link: how sure the model is that the decision affects that element,
-                  and on what evidence. A link without an entry states no evidence of its own.
+                  Evidence for individual UI elements this decision directly affects. Under the name of a list in `ui`, each key is a target exactly as written in that list, and its value is the shared provenance of that one link: how sure the model is that the decision affects that element, and on what evidence. A link without an entry states no evidence of its own.
                 properties:
                   screens:
                     $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
@@ -444,27 +415,18 @@ $defs:
             items:
               $ref: "../metamodel.schema.yaml#/$defs/infra_resource_ref"
             description: >
-              Infrastructure resources (IR###) directly affected by this decision - e.g. a
-              hosting-modernization ADR that re-platforms a store. Puts infra into decision
-              impact analysis (v2.7.7, additive). Parallels the metamodel `impacts_links` shape.
+              Infrastructure resources (IR###) directly affected by this decision - e.g. a hosting-modernization ADR that re-platforms a store. Puts infra into decision impact analysis (v2.7.7, additive). Parallels the metamodel `impacts_links` shape.
           environments:
             type: array
             items:
               $ref: "../metamodel.schema.yaml#/$defs/environment_ref"
             description: >
-              Deployment environments (ENV###) directly affected - e.g. a decision that adds a
-              DR environment or changes a binding for staging. Additive (v2.7.7).
+              Deployment environments (ENV###) directly affected - e.g. a decision that adds a DR environment or changes a binding for staging. Additive (v2.7.7).
           link_provenance:
             type: object
             additionalProperties: false
             description: >
-              Evidence for individual links this decision states in its direct impact lists. Under the
-              name of a list, each key is a target exactly as written in that list, and its value is the
-              shared provenance of that one link: how sure the model is that the decision directly affects
-              that target, and on what evidence. An entry describes a link the list states; it neither
-              adds nor redirects one, and one entry covers every occurrence of its target in the list. A
-              link without an entry states no evidence of its own. The lists in `ui` carry their own map
-              there, and `transitive_hints` take none.
+              Evidence for individual links this decision states in its direct impact lists. Under the name of a list, each key is a target exactly as written in that list, and its value is the shared provenance of that one link: how sure the model is that the decision directly affects that target, and on what evidence. An entry describes a link the list states; it neither adds nor redirects one, and one entry covers every occurrence of its target in the list. A link without an entry states no evidence of its own. The lists in `ui` carry their own map there, and `transitive_hints` take none.
             properties:
               concepts:
                 $ref: "../metamodel.schema.yaml#/$defs/link_provenance_entries"
@@ -583,21 +545,14 @@ $defs:
         items:
           $ref: "../metamodel.schema.yaml#/$defs/decision_ref"
         description: >
-          Decisions this one replaces, stated on the replacing decision so the replaced record is
-          not edited. Several entries record a merge; several decisions naming the same replaced
-          decision record a split. Readers take what replaced a decision from the `supersedes`
-          lists of the other decisions.
+          Decisions this one replaces, stated on the replacing decision so the replaced record is not edited. Several entries record a merge; several decisions naming the same replaced decision record a split. Readers take what replaced a decision from the `supersedes` lists of the other decisions.
       superseded_by:
         type: array
         deprecated: true
         items:
           $ref: "../metamodel.schema.yaml#/$defs/decision_ref"
         description: >
-          Deprecated optional declaration of decisions that replace this decision. Model readers
-          derive this relationship from the replacing decisions' `supersedes` declarations. Still
-          accepted and read on this line. Where the replacing decision already lists this
-          decision in `supersedes`, the entry here can be removed; otherwise add this decision to
-          the replacing decision's `supersedes` before removing it here.
+          Deprecated optional declaration of decisions that replace this decision. Model readers derive this relationship from the replacing decisions' `supersedes` declarations. Still accepted and read on this line. Where the replacing decision already lists this decision in `supersedes`, the entry here can be removed; otherwise add this decision to the replacing decision's `supersedes` before removing it here.
 
   decision_option_id:
     type: string
@@ -607,8 +562,7 @@ $defs:
   option:
     type: object
     description: >
-      A structured decision option with description, pros, cons, and open
-      questions. Used for ADR generation with full analysis per alternative.
+      A structured decision option with description, pros, cons, and open questions. Used for ADR generation with full analysis per alternative.
     additionalProperties: false
     required:
       - name
@@ -650,11 +604,7 @@ $defs:
   business_decision:
     type: object
     description: >
-      BCC v5 Business Decision - a key rule or policy that governs the
-      behaviour of one or more bounded contexts. NOT a data-level invariant
-      (those live in rules.schema.yaml as Rule); NOT an ADR (DC### above).
-      These are higher-level policy statements expressing "what we will / will
-      not do" in the bounded context's domain.
+      BCC v5 Business Decision - a key rule or policy that governs the behaviour of one or more bounded contexts. NOT a data-level invariant (those live in rules.schema.yaml as Rule); NOT an ADR (DC### above). These are higher-level policy statements expressing "what we will / will not do" in the bounded context's domain.
     additionalProperties: false
     required:
       - id
@@ -676,9 +626,7 @@ $defs:
       domain_scope:
         $ref: "../metamodel.schema.yaml#/$defs/scope_prefix"
         description: >
-          The problem-space scope that owns this decision, as a kebab-case scope slug
-          (e.g. billing, order-mgmt). Matched by name, not resolved as a typed reference. A single
-          decision may apply to several scopes through `linked_contexts[]`.
+          The problem-space scope that owns this decision, as a kebab-case scope slug (e.g. billing, order-mgmt). Matched by name, not resolved as a typed reference. A single decision may apply to several scopes through `linked_contexts[]`.
       linked_contexts:
         type: array
         items:
@@ -700,8 +648,7 @@ $defs:
       provenance:
         $ref: "../metamodel.schema.yaml#/$defs/provenance"
         description: >
-          How the model knows this policy holds, how sure it is and on what evidence, such as a
-          policy document, a stakeholder statement or behaviour read from code. Optional.
+          How the model knows this policy holds, how sure it is and on what evidence, such as a policy document, a stakeholder statement or behaviour read from code. Optional.
       tags:
         $ref: "../metamodel.schema.yaml#/$defs/tags"
       code_refs:
@@ -710,23 +657,12 @@ $defs:
 x-gdsm:
   modeling_guidance:
     - lesson: >
-        Use status open for a question with no proposed direction yet. Use proposed once a
-        direction is put forward, and rfc while that direction circulates for comments before
-        acceptance. Accepted records agreement; landed records implementation. Rejected or
-        deprecated may end any stage. Status describes the decision lifecycle independently
-        of discovery_stage, certainty and evidence. The required rationale.chosen remains a
-        statement of the current position; for open, state that no direction is proposed yet.
+        Use status open for a question with no proposed direction yet. Use proposed once a direction is put forward, and rfc while that direction circulates for comments before acceptance. Accepted records agreement; landed records implementation. Rejected or deprecated may end any stage. Status describes the decision lifecycle independently of discovery_stage, certainty and evidence. The required rationale.chosen remains a statement of the current position; for open, state that no direction is proposed yet.
       category: semantics
       date: "2026-10-27"
       schema_version: "2.8.79"
     - lesson: >
-        A decision records a choice people made about the system or the product, with a lifecycle
-        and the people who agreed. A sentence about how the model itself represents something is
-        not a decision and has no decider: it belongs in the element's
-        `provenance.modeling_choice`, on the bounded context when it holds for a slice, or in a
-        constitution principle when it holds for the whole model. A fact about the system as built
-        belongs on the element it describes, and an intended change is a proposed decision with a
-        draft migration.
+        A decision records a choice people made about the system or the product, with a lifecycle and the people who agreed. A sentence about how the model itself represents something is not a decision and has no decider: it belongs in the element's `provenance.modeling_choice`, on the bounded context when it holds for a slice, or in a constitution principle when it holds for the whole model. A fact about the system as built belongs on the element it describes, and an intended change is a proposed decision with a draft migration.
       category: semantics
       date: "2026-11-27"
       schema_version: "2.8.111"

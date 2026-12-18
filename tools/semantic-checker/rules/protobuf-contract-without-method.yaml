@@ -1,0 +1,16 @@
+engineVersion: "0.1"
+rules:
+  - id: protobuf-contract-without-method
+    severity: warn
+    description: >-
+      A Protocol Buffers contract lists neither an exposed nor a called RPC. The model does
+      not supply an RPC surface for the contract. The source declaration determines whether
+      the file also defines a service.
+    find:
+      entity_type: Contract
+    filter:
+      field_eq:
+        data._contractType: protobuf
+    check:
+      any_non_empty: [data.expose, data.call]
+    message: 'Protocol Buffers contract "{displayId}" lists no RPC methods. List its exposed or called RPCs, or use the file as a payload definition if it declares only messages.'

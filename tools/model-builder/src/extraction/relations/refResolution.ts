@@ -93,6 +93,53 @@ export function resolveReference(index: RefIndex, reference: string, containment
   return { status: 'ambiguous', handles: sorted };
 }
 
+interface ContextDeclaration {
+  handle: string;
+  ids: readonly unknown[];
+  name: unknown;
+}
+
+type ContextTargetResolution =
+  | { status: 'resolved'; handle: string; via: 'exact' | 'legacy' }
+  | Exclude<RefResolution, { status: 'resolved' }>;
+
+const LEGACY_CONTEXT_SLUG = /^[a-z][a-z0-9-]*$/;
+
+/** Context IDs and permitted legacy names have separate lookup tiers. */
+export function indexContextTargets(declarations: Iterable<ContextDeclaration>) {
+  const exact: RefDeclaration[] = [];
+  const names: RefDeclaration[] = [];
+  const slugs: RefDeclaration[] = [];
+  for (const { handle, ids, name } of declarations) {
+    for (const id of ids) {
+      if (typeof id === 'string') exact.push({ id, handle });
+    }
+    if (typeof name !== 'string') continue;
+    names.push({ id: name, handle });
+    const slug = name.toLowerCase().replace(/ +/g, '-');
+    if (LEGACY_CONTEXT_SLUG.test(slug)) slugs.push({ id: slug, handle });
+  }
+  return { exact: indexDeclarations(exact), names: indexDeclarations(names), slugs: indexDeclarations(slugs) };
+}
+
+/** Resolve an explicit context ID first. An explicit legacy slug may match a unique context name. */
+export function resolveContextTarget(
+  index: ReturnType<typeof indexContextTargets>,
+  reference: unknown,
+  legacyName: unknown,
+): ContextTargetResolution {
+  if (typeof reference === 'string') {
+    const exact = resolveReference(index.exact, reference);
+    if (exact.status === 'resolved') return { ...exact, via: 'exact' };
+    if (exact.status === 'ambiguous' || !LEGACY_CONTEXT_SLUG.test(reference)) return exact;
+    const match = resolveReference(index.slugs, reference);
+    return match.status === 'resolved' ? { ...match, via: 'legacy' } : match;
+  }
+  if (reference !== undefined || typeof legacyName !== 'string') return { status: 'unresolved' };
+  const match = resolveReference(index.names, legacyName);
+  return match.status === 'resolved' ? { ...match, via: 'legacy' } : match;
+}
+
 /** A scope prefix: a lower-case slice or subdomain name followed by a dot. */
 const SLICE_PREFIX = /^([a-z][a-z0-9-]*)\./;
 

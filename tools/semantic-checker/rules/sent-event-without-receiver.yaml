@@ -34,22 +34,13 @@ rules:
       the finding. A rule cannot tell an intentional broadcast from an unfinished one, so this is
       a question for the author rather than a verdict. Override per-project via
       .blueprint-lint.yaml.
-    # Subjects: every event Operation. Both contract edges point AT the operation, so both are
-    # INCOMING. Healthy = no contract sends it (nothing to be missing), OR some contract receives
-    # it. The engine emits only when it is sent and received by nobody.
     find:
       entity_type: Operation
     filter:
       field_eq:
         data.kind: event
     check:
-      any_of:
-        - has_relation:
-            direction: in
-            type: contract_sends
-            exists: false
-        - has_relation:
-            direction: in
-            type: contract_receives
-            exists: true
+      custom:
+        module: ./received-without-publisher.mjs
+        export: sentEventWithoutReceiver
     message: 'Integration event "{displayId}" ({name|''unnamed''}) is published by a service contract and consumed by none - add it to the consuming service''s `receive:` list, or drop the `send:` entry if nothing in this model is meant to hear it.'

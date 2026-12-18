@@ -1,0 +1,42 @@
+version: "1.0.0"
+name: Orders stories
+scope: orders
+processes: []
+user_stories:
+  - id: orders.US001
+    actor: orders.ACT001
+    goal: Place an order and pay for it
+    operations: [orders.CMD001, payments.CMD001]
+    link_provenance:
+      operations:
+        payments.CMD001:
+          certainty: probable
+          evidence:
+            - kind: interview
+              source: Checkout interview notes
+              summary: Paying is part of placing the order, not a later step.
+use_cases:
+  - id: orders.UC001
+    name: Place an order
+    primary_actor: orders.ACT001
+    goal: The customer has a placed and paid order.
+    main_scenario:
+      - step: 1
+        action: The customer submits the basket.
+        operation: orders.CMD001
+        link_provenance:
+          operation:
+            orders.CMD001:
+              certainty: confirmed
+      - step: 2
+        action: The shop charges the card.
+        operation: payments.CMD001
+    alternative_flows:
+      - step: 2
+        condition: The card is declined.
+        action: The shop cancels the order.
+        operation: orders.CMD002
+        link_provenance:
+          operation:
+            orders.CMD002:
+              certainty: speculative

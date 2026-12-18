@@ -1,0 +1,15 @@
+engineVersion: "0.1"
+rules:
+  - id: process-join-unsatisfiable
+    severity: warn
+    description: >-
+      An AND join cannot receive both incoming branches of a closed XOR diamond.
+      This check requires a single entry to the fork, two exclusive activities with one
+      route each to the join, and no other incoming route to either activity or the join.
+    find:
+      entity_type: Process
+    check:
+      custom:
+        module: ./process-join-unsatisfiable.mjs
+        export: processJoinUnsatisfiable
+    message: 'Process "{displayId}" has {count} unsatisfiable join(s): {joins}.'

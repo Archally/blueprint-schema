@@ -1,4 +1,5 @@
 import type { Entity } from '../../model/types.js';
+import { sourceScope } from '../../sourceScope.js';
 import { ENTITY_TYPE } from '../../model/entityTypes.js';
 import { indexDeclarations, resolveReference, type RefDeclaration, type RefIndex, type RefResolution } from './refResolution.js';
 import { modelParts, type ModelPart } from './modelParts.js';
@@ -8,9 +9,7 @@ import { modelParts, type ModelPart } from './modelParts.js';
  * Mirrors the logic in entities/id.ts for consistency.
  */
 export function entityDomain(entity: Entity): string {
-  const fileOrigin = entity.fileOrigin ?? '';
-  const segments = fileOrigin.replace(/\\/g, '/').split('/').filter(Boolean);
-  return segments.length > 1 ? segments[0]! : 'default';
+  return sourceScope(entity.fileOrigin).folder ?? 'default';
 }
 
 /**

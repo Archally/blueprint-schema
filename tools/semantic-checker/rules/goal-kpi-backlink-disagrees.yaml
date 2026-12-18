@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: goal-kpi-backlink-disagrees
+    severity: warn
+    description: >-
+      A goal names a KPI whose stated goal resolves to a different declaration.
+      Either side may state a link on its own.
+    find:
+      entity_type: Goal
+    check:
+      custom:
+        module: ./goal-kpi-links.mjs
+        export: goalKpiBacklinkDisagrees
+    message: 'Goal {goal} names {kpi} at {path}, whose /goal names {measured}.'

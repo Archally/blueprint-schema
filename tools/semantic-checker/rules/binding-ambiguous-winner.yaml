@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: binding-ambiguous-winner
+    severity: warn
+    description: >-
+      Equally specific bindings for a service need and environment yield different effective
+      values. Align those values or give the intended selection a distinct scope.
+    find:
+      entity_type: Service
+    check:
+      custom:
+        module: ./binding-ambiguous-winner.mjs
+        export: bindingAmbiguousWinner
+    message: 'Service "{displayId}" ({name|''unnamed''}) has ambiguous effective bindings for {conflicts}.'

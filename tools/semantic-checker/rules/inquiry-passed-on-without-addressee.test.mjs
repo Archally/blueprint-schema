@@ -53,3 +53,22 @@ for (const [what, data] of [
 test('silent for an entity that is not an inquiry', () => {
   assert.deepEqual(inquiryPassedOnWithoutAddressee({}, { type: 'Risk', data: { previously_asked_of: REDIRECTED } }), { ok: true });
 });
+
+test('a blank current recipient leaves an unsettled handoff without an addressee', () => {
+  const clean = { id: 'INQ114', status: 'open', asked_of: { name: 'Claims desk' }, previously_asked_of: REDIRECTED };
+  assert.deepEqual(check(clean), { ok: true });
+  assert.equal(check({ ...clean, asked_of: { name: '  ' } }).ok, false);
+  assert.deepEqual(check({ ...clean, asked_of: {}, status: 'closed' }), { ok: true });
+});
+
+test('legacy settlement is used only without an explicit status', () => {
+  const legacy = { id: 'INQ115', resolved: true, previously_asked_of: REDIRECTED };
+  assert.deepEqual(check(legacy), { ok: true });
+  assert.equal(check({ ...legacy, status: 'open' }).ok, false);
+});
+
+test('a blank placeholder in history does not assert a handoff', () => {
+  assert.deepEqual(check({ id: 'INQ116', status: 'open', previously_asked_of: [{ asked_of: { name: ' ' } }] }), {
+    ok: true,
+  });
+});

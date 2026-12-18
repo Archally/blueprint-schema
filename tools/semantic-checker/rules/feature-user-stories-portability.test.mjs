@@ -66,6 +66,7 @@ function fixture(t, { checker = false } = {}) {
   writeFileSync(join(builder, 'package.json'), '{"type":"module"}\n');
   cpSync(join(sourceBuilder, 'dist'), join(builder, 'dist'), { recursive: true, dereference: true });
   cpSync(join(sourceRules, 'feature-user-stories.yaml'), join(rules, 'feature-user-stories.yaml'));
+  cpSync(join(sourceRules, 'feature-story-comparison.mjs'), join(rules, 'feature-story-comparison.mjs'));
   writeFileSync(join(rules, 'feature-user-stories.mjs'), candidate);
   assertNoSymlinks(root);
   assert.equal(existsSync(join(root, 'node_modules/@archally/blueprint-model-builder')), false);

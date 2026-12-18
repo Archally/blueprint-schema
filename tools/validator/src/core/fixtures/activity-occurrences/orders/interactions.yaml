@@ -1,0 +1,14 @@
+version: "1.0.0"
+scope: orders
+screens:
+  - { id: orders.SCR001, name: Order editor }
+  - { id: orders.SCR002, name: Order review }
+actions:
+  - id: orders.UAC001
+    name: Submit from editor
+    screen: SCR001
+    triggers_operations: [CMD001]
+  - id: orders.UAC002
+    name: Amend from review
+    screen: SCR002
+    triggers_operations: [orders:amend]

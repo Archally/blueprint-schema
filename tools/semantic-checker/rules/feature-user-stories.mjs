@@ -1,4 +1,5 @@
 import { statSync } from 'node:fs';
+import { featureStoryMismatches } from './feature-story-comparison.mjs';
 
 // Canonical rules and published rules sit at different depths beside model-builder.
 const helperURLs = [
@@ -25,11 +26,13 @@ const cache = new WeakMap();
 function comparison(model) {
   let result = cache.get(model);
   if (result) return result;
-  result = compareFeatureUserStories(model.entities, model.relations.map(relation => ({
+  const relations = model.relations.map(relation => ({
     ...relation,
     source_entity_id: relation.source,
     target_entity_id: relation.target,
-  })));
+  }));
+  const compared = compareFeatureUserStories(model.entities, relations);
+  result = { ...compared, mismatches: featureStoryMismatches(model.entities, relations, compared) };
   cache.set(model, result);
   return result;
 }
@@ -56,12 +59,12 @@ export function featureStoryExclusive(model, subject) {
 
 export function featureStoryMismatch(model, subject) {
   const result = comparison(model);
-  const mismatch = result.mismatches.find(entry => entry.featureId === subject.id);
+  const mismatch = result.mismatches.get(subject.id);
   const unresolved = result.referenceIssues.filter(entry => entry.featureId === subject.id);
   const details = [];
   if (mismatch) {
     if (mismatch.statedOnly.length > 0) {
-      details.push(`stated only: ${mismatch.statedOnly.map(handle => named(model, handle)).join(', ')}`);
+      details.push(`stated or materialized only: ${mismatch.statedOnly.map(handle => named(model, handle)).join(', ')}`);
     }
     if (mismatch.derivedOnly.length > 0) {
       details.push(`operation-derived only: ${mismatch.derivedOnly.map(handle => named(model, handle)).join(', ')}`);

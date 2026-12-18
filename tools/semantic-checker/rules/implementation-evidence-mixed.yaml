@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: implementation-evidence-mixed
+    severity: warn
+    description: >-
+      Positive implementation references and references documenting an implementation gap make
+      different claims about the same element. Use wip to state partial implementation explicitly.
+    find:
+      all: true
+    check:
+      custom:
+        module: ./implementation-evidence-mixed.mjs
+        export: implementationEvidenceMixed
+    message: 'Element "{displayId}" has positive implementation evidence at {positive} and gap evidence at {gaps}. Clarify what is present and use wip when implementation is partial.'

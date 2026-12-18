@@ -11,17 +11,56 @@ const operationFields = {
 
 const recordOf = value => value && typeof value === 'object' && !Array.isArray(value);
 
+const uiFields = ['screens', 'actions', 'navigation'];
+/** Traceability owners and the reference fields whose links their maps may describe. */
+const traceabilityFields = {
+  UserStory: ['operations'],
+  'UseCase.step': ['operation'],
+  'UseCase.alternative_flow': ['operation'],
+  'TestCase.validates': ['rules', 'transitions', 'operations', 'concepts', 'models', 'processes', 'use_cases', 'questions', 'ownership', 'infrastructure'],
+  'TestCase.validates.ui': [...uiFields, 'components'],
+  Capability: ['operations', 'realized_in'],
+  StructuralRule: ['concepts'],
+  ClassificationRule: ['concepts'],
+  DerivationRule: ['concepts'],
+  EquivalenceRule: ['concepts'],
+  ValidationRule: ['concepts'],
+  'Decision.direct': ['concepts', 'rules', 'operations', 'tests', 'models', 'processes', 'bounded_contexts', 'services', 'packages', 'infrastructure', 'environments'],
+  'Decision.direct.ui': uiFields,
+};
+/** Records nested in a traceability owner that carry a map of their own, by the kind of the record holding them. */
+const traceabilityChildren = {
+  UseCase: { main_scenario: 'UseCase.step', alternative_flows: 'UseCase.alternative_flow', extensions: 'UseCase.alternative_flow' },
+  TestCase: { validates: 'TestCase.validates' },
+  'TestCase.validates': { ui: 'TestCase.validates.ui' },
+  Decision: { declared_impact: 'Decision.declared_impact' },
+  'Decision.declared_impact': { direct: 'Decision.direct' },
+  'Decision.direct': { ui: 'Decision.direct.ui' },
+};
+/** Document-root lists of traceability owners. Read at the root only, so a nested key of the same name is not taken for one. */
+const documentOwners = {
+  user_stories: 'UserStory', use_cases: 'UseCase',
+  happy_path: 'TestCase', edge_cases: 'TestCase', error_cases: 'TestCase',
+  capabilities: 'Capability', decisions: 'Decision',
+  structural: 'StructuralRule', classification: 'ClassificationRule', derivation: 'DerivationRule',
+  equivalence: 'EquivalenceRule', validation: 'ValidationRule',
+};
+const ownKey = (table, key) => (Object.hasOwn(table, key) ? table[key] : undefined);
+
 /** Visit an extracted entity's carriers once. Child entities are checked on their own turn. */
 export function visitLinkCarriers(data, visit, path = '', kind = '') {
   if (!recordOf(data)) return;
-  visit(data, path, kind || data._contractType || '');
-  for (const key of nestedCarriers) {
+  const ownKind = kind || data._contractType || '';
+  visit(data, path, ownKind);
+  const children = ownKey(traceabilityChildren, ownKind) ?? {};
+  for (const key of [...nestedCarriers, ...Object.keys(children)]) {
     const value = data[key];
     const childPath = path ? `${path}.${key}` : key;
+    const childKind = ownKey(children, key) ?? key;
     if (Array.isArray(value)) {
-      value.forEach((child, index) => visitLinkCarriers(child, visit, `${childPath}[${index}]`, key));
+      value.forEach((child, index) => visitLinkCarriers(child, visit, `${childPath}[${index}]`, childKind));
     } else {
-      visitLinkCarriers(value, visit, childPath, key);
+      visitLinkCarriers(value, visit, childPath, childKind);
     }
   }
 }
@@ -30,7 +69,7 @@ function fieldsOf(kind) {
   if (kind === 'Service') return ['imports', 'uses', 'routes_to', 'resource_refs'];
   if (kind === 'MessageChannel') return ['broker_ref'];
   if (['topic', 'queue', 'subscription'].includes(kind)) return ['channel_ref'];
-  return operationFields[kind] ?? [];
+  return ownKey(traceabilityFields, kind) ?? ownKey(operationFields, kind) ?? [];
 }
 
 /** Metadata does not create a link. Even another valid declaration ID is an orphan here. */
@@ -71,6 +110,10 @@ export function documentCompanionProblems(data) {
       if (key === 'services') childKind = 'Service';
       if (key === 'channels') childKind = 'MessageChannel';
       if (kind === 'contracts') childKind = key;
+      if (path === '' && ownKey(documentOwners, key)) childKind = documentOwners[key];
+      if (kind === 'Capability' && key === 'children') childKind = 'Capability';
+      const nested = ownKey(ownKey(traceabilityChildren, kind) ?? {}, key);
+      if (nested) childKind = nested;
       walk(child, childPath, childKind);
     }
   };

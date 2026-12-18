@@ -3,7 +3,7 @@ rules:
   - id: use-case-step-action-operation-disagrees
     severity: warn
     description: >-
-      A use-case main-scenario step that names both a UI action and a domain operation, when that
+      A standalone use-case step or branch that names both a UI action and a domain operation, when that
       action's `triggers_operations` does not include the step's operation. Extra operations on the
       action are not a defect. A step that names only one of the two fields is silent. A project
       that fills these fields may raise the rule in .blueprint-lint.yaml
@@ -34,7 +34,7 @@ rules:
   - id: use-case-step-action-screen-disagrees
     severity: warn
     description: >-
-      A use-case main-scenario step that names both a UI action and a screen, when that action's
+      A standalone use-case step or branch that names both a UI action and a screen, when that action's
       `screen` is not the step's screen. Silent when either field is absent. Override per-project
       via .blueprint-lint.yaml (e.g. `use-case-step-action-screen-disagrees: off`).
     find:
@@ -44,3 +44,16 @@ rules:
         module: ./use-case-step-action-consistency.mjs
         export: useCaseStepActionScreenDisagrees
     message: 'Use case "{displayId}" step {step} names UI action {action} on screen {action_screen}, but the step names {step_screen}.'
+
+  - id: activity-step-action-disagrees
+    severity: warn
+    description: >-
+      A process activity step names a UI action whose screen or triggered operations disagree
+      with the step's own screen or operation. A missing optional field alone is silent.
+    find:
+      entity_type: Process
+    check:
+      custom:
+        module: ./use-case-step-action-consistency.mjs
+        export: activityStepActionDisagrees
+    message: 'Process "{displayId}": {disagreements}'

@@ -38,6 +38,7 @@
  * the siblings are then the entities of that file rather than of the id's slice prefix.
  */
 import type { Entity } from '../../model/types.js';
+import { sourceScope } from '../../sourceScope.js';
 import { ENTITY_TYPE } from '../../model/entityTypes.js';
 import { OWNED_BY_DEFAULT } from '../../extraction/entities/ownershipDefaults.js';
 import { DOMAIN_REF_DEFAULT } from '../../extraction/entities/domainDefaults.js';
@@ -90,9 +91,7 @@ function scopePrefix(displayId: string): string | null {
 
 /** The slice folder a model-relative path sits in: its first segment, or null for a file at the model root. */
 function sliceFolderOf(path: string | undefined): string | null {
-  const normalized = (path ?? '').replace(/\\/g, '/');
-  const slash = normalized.indexOf('/');
-  return slash > 0 ? normalized.slice(0, slash) : null;
+  return sourceScope(path).folder ?? null;
 }
 
 function samePlacement(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
@@ -117,13 +116,14 @@ function splitPath(path: string): { folder: string; name: string } {
 }
 
 /** The context a service names, placed as the service is, when exactly one matches. */
-function contextOf(service: Entity, entities: Entity[]): Entity | undefined {
+function contextOf(service: Entity, entities: Entity[], file?: string): Entity | undefined {
   const data = dataOf(service);
   const matches = entities.filter(
     (other) =>
       other !== service &&
       other.type === ENTITY_TYPE.Context &&
       (other.term ?? other.displayId) === data._context &&
+      (file === undefined || writtenFileOf(other) === file) &&
       samePlacement(dataOf(other), data),
   );
   return matches.length === 1 ? matches[0] : undefined;
@@ -234,6 +234,13 @@ export function placeAsWritten(entity: Entity, entities: Entity[]): void {
     const [only] = values;
     if (only === undefined) continue;
     placed[key] = JSON.parse(only);
+  }
+  if (entity.type === ENTITY_TYPE.Service && !(SYSTEM_REF_DEFAULT in data)) {
+    const file = data[WRITTEN_IN] ?? placed[WRITTEN_IN];
+    const context = contextOf(entity, entities, typeof file === 'string' ? file : undefined);
+    if (context && SYSTEM_REF_DEFAULT in dataOf(context)) {
+      placed[SYSTEM_REF_DEFAULT] = dataOf(context)[SYSTEM_REF_DEFAULT];
+    }
   }
   if (entity.type === ENTITY_TYPE.Context) {
     const merged = { ...data, ...placed };

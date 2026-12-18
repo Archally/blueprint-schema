@@ -1,0 +1,15 @@
+engineVersion: "0.1"
+rules:
+  - id: parallelism-status-disagrees
+    severity: warn
+    description: >-
+      A parallelism opportunity's legacy implemented flag and its richer
+      implementation status should agree when both state whether it currently exists.
+      A missing or unclear status leaves that comparison open.
+    find:
+      entity_type: Dynamics
+    check:
+      custom:
+        module: ./parallelism-status-disagrees.mjs
+        export: parallelismStatusDisagrees
+    message: 'Parallelism opportunity "{displayId}" sets implemented to {implemented} and implementation to {implementation}. Use the richer status to state its current implementation.'

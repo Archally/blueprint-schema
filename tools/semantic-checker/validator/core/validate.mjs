@@ -18,9 +18,12 @@ import { archContextsOf, servicesOf } from "./arch-shape.mjs";
 import { FILENAME_TO_SCHEMA, detectSchemaType } from "./schema-types.mjs";
 import { classifyModelFiles } from "./file-membership.mjs";
 import { indexModelDeclarations, trackedRegisterFindings } from "./tracked-register.mjs";
+import { indexReferenceCatalogs } from "./reference-catalogs.mjs";
+import { migrationGovernanceFindings, migrationGovernanceMessage } from "./migration-governance.mjs";
 import { inquiryStatuses } from "./migration-inquiries.mjs";
 import { declaredGoals } from "./migration-goals.mjs";
 import { modelMigrationDependencyFindings } from "./migration-dependencies.mjs";
+import { appliedBodies } from "./migration-kinds.mjs";
 import { rootScopeFindings, rootScopeMessage } from "./root-scope.mjs";
 import { modelTextFindings, modelTextMessage } from "./model-text-paragraphs.mjs";
 import { isIdentityOrReferenceViolation } from "./references.mjs";
@@ -193,6 +196,84 @@ export function declaredContractOutputs(parsedFiles) {
     }
   }
   return outputs;
+}
+
+/**
+ * An AS-IS governance reference can resolve in the general reference walk through a migration's
+ * payload. Warn when the service is only being introduced by a draft or pending migration.
+ */
+function pendingServiceReferenceWarnings(parsedFiles) {
+  const availableServiceIds = new Set();
+  const pendingMigrationsByService = new Map();
+  for (const { relFile, schemaType, data } of parsedFiles) {
+    if (schemaType === "arch") {
+      for (const context of archContextsOf(data)) {
+        for (const [service] of servicesOf(context)) {
+          availableServiceIds.add(service.id);
+        }
+      }
+    }
+    if (schemaType !== "migration") {
+      continue;
+    }
+    const { id, status } = data.migration ?? {};
+    if (typeof id !== "string" || !["draft", "pending", "applied"].includes(status)) {
+      continue;
+    }
+    const changes = data.changes?.entities;
+    if (!Array.isArray(changes)) {
+      continue;
+    }
+    for (const change of changes) {
+      if (change?.entity_type !== "service" || !["add", "split", "merge"].includes(change.kind)) {
+        continue;
+      }
+      for (const { body } of appliedBodies(change.kind, change.after)) {
+        const serviceId = body?.id;
+        if (typeof serviceId !== "string") {
+          continue;
+        }
+        if (status === "applied") {
+          availableServiceIds.add(serviceId);
+          continue;
+        }
+        const migrations = pendingMigrationsByService.get(serviceId) ?? new Set();
+        migrations.add(`${id} (${relFile}, ${status})`);
+        pendingMigrationsByService.set(serviceId, migrations);
+      }
+    }
+  }
+
+  const warnings = [];
+  if (pendingMigrationsByService.size === 0) {
+    return warnings;
+  }
+  for (const { relFile, schemaType, data } of parsedFiles) {
+    const collections = schemaType === "motivation"
+      ? ["inquiries", "risks", "goals", "assumptions"]
+      : schemaType === "quality" ? ["findings"] : [];
+    for (const collection of collections) {
+      if (!Array.isArray(data[collection])) {
+        continue;
+      }
+      for (const entity of data[collection]) {
+        const serviceRefs = entity?.affects?.service_refs;
+        if (typeof entity?.id !== "string" || !Array.isArray(serviceRefs)) {
+          continue;
+        }
+        for (const serviceId of new Set(serviceRefs)) {
+          const migrations = pendingMigrationsByService.get(serviceId);
+          if (!migrations || availableServiceIds.has(serviceId)) {
+            continue;
+          }
+          warnings.push(
+            `[ref-declared-only-in-pending-migration] [${relFile}] ${entity.id} affects.service_refs names '${serviceId}', declared only by ${[...migrations].join(", ")}`,
+          );
+        }
+      }
+    }
+  }
+  return warnings;
 }
 
 /**
@@ -578,7 +659,10 @@ function checkTrackedRegister({ registerPath, modelDir, ajv, schemaErrors, cross
   // The entries name things the model declares; they resolve against it like any reference, and the
   // owner, dependency-reason and variant-stream statements get the warnings the semantic checks give
   // migrations inside the model. See tracked-register.mjs.
-  const findings = trackedRegisterFindings(data, indexModelDeclarations(modelDocuments), rel, inquiryStatuses(modelDocuments), declaredGoals(modelDocuments));
+  const findings = trackedRegisterFindings(
+    data, indexModelDeclarations(modelDocuments), rel, inquiryStatuses(modelDocuments),
+    declaredGoals(modelDocuments), indexReferenceCatalogs(modelDocuments),
+  );
   crossErrors.push(...findings.crossErrors);
   warnings.push(...findings.warnings);
   return { path: registerPath, entries: Array.isArray(data) ? data.length : null, checked: true };
@@ -760,9 +844,15 @@ export function validateModelTexts(args) {
   // The space each id is unique in is read off the same schema tree, so a line that scopes an
   // attribute to its bounded context is judged by that rule and no other.
   const references = resolveModelReferences(parsedFiles, refKeys, bandTable, declaredBands, deriveIdSpaces(registry));
+  warnings.push(...references.declarationWarnings.map((finding) => finding.message));
+  if (atLeast(version, 2, 8)) {
+    warnings.push(...pendingServiceReferenceWarnings(parsedFiles));
+  }
+  crossErrors.push(...references.occurrenceErrors);
   crossErrors.push(...references.goalRelations.errors.map(finding => finding.message));
   warnings.push(...references.goalRelations.warnings.map(finding => finding.message));
   warnings.push(...references.decisionSupersession.warnings.map(finding => finding.message));
+  crossErrors.push(...references.decisionRelatedErrors.map(finding => finding.message));
   crossErrors.push(...references.serviceRunsIn.errors.map(finding => finding.message));
   warnings.push(...references.serviceRunsIn.warnings.map(finding => finding.message));
   warnings.push(...references.conceptCardinality.map(finding => finding.message));
@@ -774,6 +864,7 @@ export function validateModelTexts(args) {
   const dependencyFindings = modelMigrationDependencyFindings(parsedFiles);
   crossErrors.push(...dependencyFindings.errors);
   warnings.push(...dependencyFindings.warnings);
+  warnings.push(...migrationGovernanceFindings(parsedFiles).map(migrationGovernanceMessage));
   // A duplicate id is an error: two declarations of one id leave every lookup by that id answering
   // one of them, so the other cannot be addressed at all.
   for (const { id, locations } of references.duplicates) {
@@ -821,6 +912,7 @@ export function validateModelTexts(args) {
   for (const edge of references.selfEdges) {
     crossErrors.push(`'${edge.id}' declares an edge to itself at ${edge.loc}`);
   }
+  crossErrors.push(...references.visualComponentGraphErrors.map(({ message }) => message));
   for (const conflict of references.envelopeConflicts) {
     crossErrors.push(
       `Service '${conflict.service}' names system '${conflict.declared}' but is declared under party '${conflict.envelope}' at ${conflict.loc}`,

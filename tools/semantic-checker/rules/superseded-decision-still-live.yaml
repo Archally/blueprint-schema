@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: superseded-decision-still-live
+    severity: warn
+    description: >-
+      A decision still has a live status after a resolved successor reached agreement.
+      Either replacement link form can establish the same pair.
+    find:
+      entity_type: Decision
+    check:
+      custom:
+        module: ./superseded-decision-still-live.mjs
+        export: supersededDecisionStillLive
+    message: 'Decision "{displayId}" still has status {status}, and {successors} effectively replaces it. Review status and the replacement links.'

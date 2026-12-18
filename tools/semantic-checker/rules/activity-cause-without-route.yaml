@@ -1,0 +1,15 @@
+engineVersion: "0.1"
+rules:
+  - id: activity-cause-without-route
+    severity: warn
+    description: >-
+      A declared causal link between operations in different process activities should have a
+      route through the activity graph. A direct, indirect or shared-activity occurrence can
+      carry the cause. The check reports absence only where all candidate source routes resolve.
+    find:
+      entity_type: Process
+    check:
+      custom:
+        module: ./activity-cause-without-route.mjs
+        export: activityCauseWithoutRoute
+    message: 'Process "{displayId}" has operation causes with no process route: {routes}.'

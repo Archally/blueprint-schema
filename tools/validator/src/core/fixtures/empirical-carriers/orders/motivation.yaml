@@ -1,0 +1,38 @@
+version: "1.0.0"
+scope: orders
+concerns:
+  - id: orders.CNC001
+    statement: I can tell when my order arrives.
+    persona_ref: orders.PER001
+    provenance:
+      basis: claimed
+      certainty: probable
+      evidence:
+        - kind: survey
+          source: Post-delivery survey
+          summary: Delivery date uncertainty is the most frequent complaint.
+risks:
+  - id: orders.RSK001
+    statement: Payment provider outages stop checkout.
+    likelihood: medium
+    impact: high
+    mitigation: Offer a second payment provider.
+    basis: measured
+    certainty: confirmed
+    evidence:
+      - kind: analytics
+        source: Incident log, last twelve months
+        summary: Three outages stopped checkout for more than an hour.
+  # Older shape: certainty only.
+  - id: orders.RSK002
+    statement: Couriers lose parcels in peak season.
+    likelihood: low
+    impact: medium
+    mitigation: Insure parcels above a set value.
+    certainty: speculative
+assumptions:
+  - id: orders.ASM001
+    statement: Customers accept a two-day delivery window.
+    consequence: Same-day delivery is not needed for the first release.
+    basis: assumed
+    certainty: speculative

@@ -15,7 +15,7 @@
  * SLA is guarded through its SLOs and is not a subject either.
  */
 
-import { NFR_ENTITY_TYPES, VERIFIES_ARM_BY_TYPE, verifiedBy } from './nfr-fields.mjs';
+import { NFR_ENTITY_TYPES, requirementVerification } from './nfr-fields.mjs';
 
 /** The requirement types a fitness function verifies, with the words a message names each by. */
 const SUBJECTS = new Map([
@@ -30,12 +30,13 @@ const SUBJECTS = new Map([
 export const requirementUnverified = (model, subject) => {
   const kind = SUBJECTS.get(subject?.type);
   if (kind === undefined) return { ok: true };
-  if (verifiedBy(subject, model).length > 0) return { ok: true };
+  const verification = requirementVerification(subject, model);
+  if (!verification || verification.guards.length > 0) return { ok: true };
   return {
     ok: false,
     context: {
       kind,
-      arm: VERIFIES_ARM_BY_TYPE[/** @type {keyof typeof VERIFIES_ARM_BY_TYPE} */ (subject.type)],
+      arm: verification.arm,
     },
   };
 };

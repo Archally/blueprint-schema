@@ -1,0 +1,12 @@
+version: "1.0.0"
+name: Orders domain
+scope: orders
+operations:
+  placeOrder:
+    id: orders.CMD001
+    kind: command
+    name: Place Order
+  cancelOrder:
+    id: orders.CMD002
+    kind: command
+    name: Cancel Order

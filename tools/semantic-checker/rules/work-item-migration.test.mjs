@@ -10,6 +10,7 @@ import { stringify } from 'yaml';
 import {
   workItemDeliversClosedMigration,
   workItemMigrationStateDisagrees,
+  migrationDeliveringTeamNotExecuting,
 } from './work-item-migration.mjs';
 import { loadSchemaRegistry, makeAjv, SCHEMA_BASE_URI } from '../validator/core/schema-registry.mjs';
 import { validateModelTexts } from '../validator/core/validate.mjs';
@@ -311,4 +312,46 @@ test('semantic checker end-to-end fires both rules on built models and stays sil
     { id: 'WI004', kind: 'subscope', name: 'Dropped', status: 'cancelled', delivers_migrations: ['MIG003', 'MIG004'] },
   ]);
   assert.deepEqual(aligned, []);
+});
+
+describe('migration-delivering-team-not-executing', () => {
+  const team = (id) => ({ id: `org-${id}`, displayId: id, type: 'Team', data: { id } });
+  const workItem = { id: 'roadmap-WI001', displayId: 'WI001', type: 'WorkItem', data: { id: 'WI001' } };
+  const migrationEntity = (data = {}) => ({ id: 'mig-MIG010', displayId: 'MIG010', type: 'Migration', data: { id: 'MIG010', ...data } });
+  const edge = (type, source, target) => ({ type, source, target });
+  const modelOf = (migration, relations) => ({
+    entities: [workItem, migration, team('TM001'), team('TM002'), team('TM003')],
+    relations: [edge('work_item_delivers_migration', 'roadmap-WI001', 'mig-MIG010'), ...relations],
+  });
+
+  test('fires when the work item team neither owns nor executes the migration', () => {
+    const migration = migrationEntity({ owned_by: { team: 'TM001' }, executed_by: [{ team: 'TM002' }] });
+    const result = migrationDeliveringTeamNotExecuting(modelOf(migration, [
+      edge('owned_by', 'roadmap-WI001', 'org-TM003'),
+      edge('owned_by', 'mig-MIG010', 'org-TM001'),
+      edge('migration_executed_by', 'mig-MIG010', 'org-TM002'),
+    ]), workItem);
+    assert.equal(result.ok, false);
+    assert.equal(result.context.team, 'TM003');
+    assert.equal(result.context.migrations, 'MIG010');
+  });
+
+  test('is clean when the work item team is the accountable team or an executing team', () => {
+    const migration = migrationEntity({ owned_by: { team: 'TM001' }, executed_by: [{ team: 'TM002' }] });
+    const base = [edge('owned_by', 'mig-MIG010', 'org-TM001'), edge('migration_executed_by', 'mig-MIG010', 'org-TM002')];
+    assert.deepEqual(migrationDeliveringTeamNotExecuting(modelOf(migration, [...base, edge('owned_by', 'roadmap-WI001', 'org-TM001')]), workItem), { ok: true });
+    assert.deepEqual(migrationDeliveringTeamNotExecuting(modelOf(migration, [...base, edge('owned_by', 'roadmap-WI001', 'org-TM002')]), workItem), { ok: true });
+  });
+
+  test('does not report where team membership cannot be determined', () => {
+    const named = migrationEntity({ owned_by: { name: 'The order team' } });
+    assert.deepEqual(migrationDeliveringTeamNotExecuting(modelOf(named, [edge('owned_by', 'roadmap-WI001', 'org-TM003')]), workItem), { ok: true });
+    const unresolved = migrationEntity({ owned_by: { team: 'TM001' }, executed_by: [{ team: 'TM009' }] });
+    assert.deepEqual(migrationDeliveringTeamNotExecuting(modelOf(unresolved, [
+      edge('owned_by', 'roadmap-WI001', 'org-TM003'),
+      edge('owned_by', 'mig-MIG010', 'org-TM001'),
+    ]), workItem), { ok: true });
+    const unowned = migrationEntity({ owned_by: { team: 'TM001' } });
+    assert.deepEqual(migrationDeliveringTeamNotExecuting(modelOf(unowned, [edge('owned_by', 'mig-MIG010', 'org-TM001')]), workItem), { ok: true });
+  });
 });

@@ -1,0 +1,13 @@
+engineVersion: "0.1"
+rules:
+  - id: roadmap-buffer-before-end
+    severity: warn
+    description: >-
+      The authored buffer ends before the work item's committed end. Equal bounds are allowed.
+    find:
+      entity_type: WorkItem
+    check:
+      custom:
+        module: ./roadmap-buffer-before-end.mjs
+        export: roadmapBufferBeforeEnd
+    message: 'Work item "{displayId}" has a buffer ending at {path}, before {end}.'

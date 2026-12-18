@@ -1,0 +1,15 @@
+version: "1.0.0"
+capabilities:
+  - id: CAP001
+    name: Order Taking
+    kind: capability
+    level: 1
+    operations: [orders.CMD001]
+    realized_in: [BC001]
+    link_provenance:
+      operations:
+        orders.CMD001:
+          certainty: confirmed
+      realized_in:
+        BC001:
+          certainty: probable

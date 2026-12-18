@@ -11,11 +11,8 @@ rules:
         - EquivalenceRule
         - ValidationRule
         - TransitionRule
-    # A rule is tested when a test `validates` it (adapter: validates → validated-by, test → rule),
-    # i.e. the rule has an incoming validated-by edge.
     check:
-      has_relation:
-        direction: in
-        type: validated-by
-        exists: true
+      custom:
+        module: ./coverage-evidence.mjs
+        export: ruleIsValidated
     message: 'Rule "{displayId}" ({name|''unnamed''}) has no test case validating it.'

@@ -1,23 +1,9 @@
+import { affectsOf, asRecord, strings } from './inquiry-pin-named-twice.mjs';
+
 /**
- * An inquiry that names its own id in `affects.element_refs`. A pin relates the inquiry to the
- * element it is about; its own id relates nothing, and the model builder draws no edge for it.
+ * A concern that names its own id in `affects.element_refs`. The model builder draws no edge
+ * for this pin.
  */
-
-/** @param {unknown} value @returns {Record<string, unknown> | null} */
-function asRecord(value) {
-  return value && typeof value === 'object' && !Array.isArray(value) ? /** @type {Record<string, unknown>} */ (value) : null;
-}
-
-/** @param {unknown} value @returns {string[]} */
-function strings(value) {
-  return Array.isArray(value) ? value.filter((item) => typeof item === 'string' && item !== '') : [];
-}
-
-/** @param {any} subject */
-function affectsOf(subject) {
-  if (subject?.type !== 'Inquiry') return null;
-  return asRecord(asRecord(subject.data)?.affects);
-}
 
 /** @param {any} subject @returns {Set<string>} */
 function ownIds(subject) {

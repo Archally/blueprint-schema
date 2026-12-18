@@ -206,4 +206,46 @@ describe('extractValueStreamRelations', () => {
     const relations = extractValueStreamRelations([valueStream], placeholders);
     expect(relations).toHaveLength(0);
   });
+
+  it('extracts StageProcess from stages[].processes[], naming the stage by index and name', () => {
+    const process = (displayId: string) => makeEntity({
+      id: `orders-story.yaml-${displayId}`,
+      displayId,
+      type: ENTITY_TYPE.Process,
+      layer: 'design.story',
+      fileOrigin: 'orders/story.yaml',
+    });
+    const take = process('orders.PRC001');
+    const ship = process('PRC002');
+    const valueStream = makeEntity({
+      id: 'default-value-stream.yaml-VS001',
+      displayId: 'VS001',
+      type: ENTITY_TYPE.ValueStream,
+      data: {
+        id: 'VS001',
+        name: 'Order to cash',
+        stages: [
+          { name: 'Order', capabilities: ['CAP001'], processes: ['orders.PRC001', 'PRC404', 'PRC001'] },
+          { name: 'Order', capabilities: ['CAP001'], processes: ['orders.PRC001', 'PRC002'] },
+          { name: 'Pay', capabilities: ['CAP002'] },
+        ],
+      },
+    });
+    const placeholders = new Map<string, Entity>();
+    const relations = extractValueStreamRelations([valueStream, CAP001, CAP002, take, ship], placeholders);
+
+    const stageRels = relations.filter((r) => r.type === RELATION_TYPE.StageProcess);
+    expect(stageRels.map((r) => [r.target_entity_id, r.data])).toEqual([
+      [take.id, { stage: 'Order', stage_index: 0, origin: 'stated' }],
+      [take.id, { stage: 'Order', stage_index: 1, origin: 'stated' }],
+      [ship.id, { stage: 'Order', stage_index: 1, origin: 'stated' }],
+    ]);
+    expect(new Set(stageRels.map((r) => r.id)).size).toBe(3);
+    expect(stageRels.every((r) => r.source_entity_id === valueStream.id)).toBe(true);
+    expect(stageRels[2]!.origin_ref?.path).toMatch(/stages\[1\]\.processes\[1\]$/);
+    // Unresolved and unscoped-against-scoped references draw nothing and mint no placeholder.
+    expect([...placeholders.keys()].some((key) => key.includes('PRC'))).toBe(false);
+    // The stage's capabilities keep their own edges.
+    expect(relations.filter((r) => r.type === RELATION_TYPE.ValueStreamCapability)).toHaveLength(3);
+  });
 });

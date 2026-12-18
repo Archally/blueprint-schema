@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { inquiryPinAmbiguous } from './inquiry-pin-ambiguous.mjs';
 
 const INQUIRY_ID = 'delivery-motivation.yaml-delivery.INQ002';
@@ -42,7 +43,43 @@ test('silent for a placeholder another inquiry draws', () => {
   assert.deepEqual(inquiryPinAmbiguous(model, inquiry({ element_refs: ['delivery.PA004'] })), { ok: true });
 });
 
-test('silent for an inquiry with no element_refs and for an entity that is not an inquiry', () => {
+test('silent for an inquiry with no element_refs and for an entity outside the five concern types', () => {
   assert.deepEqual(inquiryPinAmbiguous({ entities: [], relations: [] }, inquiry({ concept_refs: ['delivery.CN001'] })), { ok: true });
-  assert.deepEqual(inquiryPinAmbiguous({ entities: [], relations: [] }, { type: 'Risk', data: { affects: { element_refs: ['PA004'] } } }), { ok: true });
+  assert.deepEqual(inquiryPinAmbiguous({ entities: [], relations: [] }, { type: 'Concept', data: { affects: { element_refs: ['PA004'] } } }), { ok: true });
+});
+
+test('the built risk edge reports an activity id declared by two processes', async () => {
+  const producerSource = new URL('../model-builder/src/extraction/relations/affects.ts', import.meta.url);
+  const publicBuild = new URL('../../model-builder/dist/extraction/relations/affects.js', import.meta.url);
+  const inProducer = existsSync(producerSource);
+  const unregister = inProducer ? (await import('tsx/esm/api')).register() : undefined;
+  try {
+    const moduleUrl = inProducer ? producerSource : publicBuild;
+    const { extractAffectsRelations } = await import(moduleUrl.href);
+    const risk = {
+      id: 'motivation.yaml-RSK001',
+      displayId: 'RSK001',
+      type: 'Risk',
+      data: { id: 'RSK001', affects: { element_refs: ['delivery.PA004'] } },
+    };
+    const processes = PROCESSES.map(process => ({
+      ...process,
+      data: { activities: [{ id: 'delivery.PA004' }] },
+    }));
+    const currentEntities = [risk, ...processes];
+    const placeholders = new Map();
+    const relations = extractAffectsRelations(currentEntities, placeholders).map(edge => ({
+      type: edge.type,
+      source: edge.source_entity_id,
+      target: edge.target_entity_id,
+    }));
+    assert.equal(relations[0]?.type, 'risk_affects');
+    const model = { entities: [...currentEntities, ...placeholders.values()], relations };
+    assert.deepEqual(inquiryPinAmbiguous(model, risk), {
+      ok: false,
+      context: { ids: 'delivery.PA004', candidates: 'delivery.PRC001, delivery.PRC002' },
+    });
+  } finally {
+    unregister?.();
+  }
 });

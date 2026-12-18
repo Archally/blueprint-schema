@@ -1,35 +1,8 @@
+import { effectiveDecisionSuccessors } from './decision-replacement-effectiveness.mjs';
+
 /** A list states analysis only when it contains a nonblank string. */
 const hasAnalysis = (value) => Array.isArray(value)
   && value.some(item => typeof item === 'string' && item.trim().length > 0);
-
-const hasReplacement = (value) => typeof value === 'string'
-  ? value.trim().length > 0
-  : hasAnalysis(value);
-
-const SUPERSEDES = 'decision_supersedes';
-const replacedCache = new WeakMap();
-
-/**
- * The decisions a newer decision replaces, read from the built `decision_supersedes` edges: the
- * model builder draws one per resolved pair, whichever end states it.
- */
-function replacedDecisions(model) {
-  if (!model || typeof model !== 'object') {
-    return new Set();
-  }
-  const cached = replacedCache.get(model);
-  if (cached) {
-    return cached;
-  }
-  const replaced = new Set();
-  for (const relation of model.relations ?? []) {
-    if (relation.type === SUPERSEDES) {
-      replaced.add(relation.target);
-    }
-  }
-  replacedCache.set(model, replaced);
-  return replaced;
-}
 
 /** Option letters follow model order: A through Z, then AA, AB. */
 function optionLetter(position) {
@@ -46,7 +19,7 @@ function optionLetter(position) {
 /**
  * One warning per current decision with incomplete option analysis.
  * Retired decisions are skipped before their rationale is inspected: a deprecated or superseded
- * status, a written `links.superseded_by`, or a newer decision whose `links.supersedes` replaces it.
+ * status or an agreed successor from either replacement link form.
  * The rule file selects the Decision entities this function checks.
  */
 export function decisionOptionWithoutProsCons(model, subject) {
@@ -57,10 +30,7 @@ export function decisionOptionWithoutProsCons(model, subject) {
   if (decision.status === 'deprecated' || decision.status === 'superseded') {
     return { ok: true };
   }
-  if (hasReplacement(decision.links?.superseded_by)) {
-    return { ok: true };
-  }
-  if (replacedDecisions(model).has(subject.id)) {
+  if (effectiveDecisionSuccessors(model, subject.id)) {
     return { ok: true };
   }
   const options = decision.rationale?.options;

@@ -25,10 +25,8 @@ rules:
       (e.g. `unbound-operation: off`).
     find:
       entity_type: Operation
-    # handled_by edge points Operation → BoundedContext, so a bound op has an OUTGOING handled_by.
     check:
-      has_relation:
-        direction: out
-        type: handled_by
-        exists: true
+      custom:
+        module: ./coverage-evidence.mjs
+        export: operationIsBound
     message: 'Operation "{displayId}" ({name|''unnamed''}) is unbound - no bounded context provides it via expose/send/provide/write and no name/scope match. Expose or send it from the owning service''s contract when it has a transport; declare it under `contracts.inprocess.provide` when the call is in-process, or under a `shareddata` / `scheduledtransfer` `write:` when the service produces a document another one reads.'

@@ -1,0 +1,17 @@
+version: "1.0.0"
+name: Shop architecture
+parties:
+  - id: PRT001
+    name: Payment gateway
+    kind: system
+    provenance:
+      basis: claimed
+      certainty: confirmed
+      evidence:
+        - kind: documentation
+          source: Payment provider integration guide
+          summary: The checkout calls the provider's hosted payment page for every card payment.
+  # Older shape: a system party with no provenance.
+  - id: PRT002
+    name: Courier tracking
+    kind: system

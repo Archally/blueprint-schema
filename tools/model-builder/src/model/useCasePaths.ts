@@ -1,3 +1,4 @@
+import type { ActivityOccurrenceWitness, EffectiveStepFacts, ProjectedScenarioStep, ScenarioWitness } from '../activityOccurrences.js';
 import { normalizeUseCaseStepOrder } from './useCaseStepOrder.js';
 /**
  * Which use cases are drawn as story paths, and what each one contributes.
@@ -23,11 +24,10 @@ import { normalizeUseCaseStepOrder } from './useCaseStepOrder.js';
  * the translator's own: a UI action sits after the actor and before the command it triggers, and a
  * screen precedes its command.
  *
- * Every ref is resolved through the edges the model builder already drew from the use case's steps
- * (`use_case_screen`, `use_case_ui_action`, `use_case_operation`, a step's `use_case_actor`), so this
- * module resolves nothing itself and agrees with the graph by construction. A ref the builder could
- * not resolve is carried unresolved, under the ref as written, and a step naming nothing at all
- * under its action: a board draws a stand-in for either, as it does for a process step.
+ * New models carry effective operation and UI facts alongside the authored scenario.
+ * Actor targets and legacy model snapshots still read the existing step edges. An unresolved
+ * reference keeps its written label, and an invalid occurrence keeps its scenario label and
+ * diagnostic, so a board can draw a stand-in without inventing a target.
  *
  * Alternative flows are not on the path; `useCasePathOmissions` counts them so a renderer can say so.
  */
@@ -50,6 +50,11 @@ const STEP_RELATION = {
 } as const;
 
 type StepField = keyof typeof STEP_RELATION;
+const EFFECTIVE_FIELD = { screen: 'screen', ui_action: 'uiAction', operation: 'operation' } as const;
+
+export function scenarioStepsOf(useCase: Entity): readonly ProjectedScenarioStep[] {
+  return (useCase.data as { _scenarioSteps?: ProjectedScenarioStep[] } | undefined)?._scenarioSteps ?? [];
+}
 const STEP_FIELDS: readonly StepField[] = ['actor', 'screen', 'ui_action', 'operation'];
 
 /**
@@ -65,6 +70,9 @@ export interface UseCasePathStep {
   entryType?: 'read_model' | 'actor';
   /** `<use case id>/<step>`: the main-scenario step this entry belongs to, where the step is numbered. */
   stepKey?: string;
+  witness?: ScenarioWitness;
+  sourceOccurrence?: ActivityOccurrenceWitness;
+  diagnostic?: ProjectedScenarioStep['diagnostic'];
 }
 
 /** The leading directory of an entity's file: its slice, or `''` for a file at the model root. */
@@ -152,7 +160,20 @@ function resolveUseCasePathSteps(useCase: Entity, blueprint: PathGraph): UseCase
   const byId = new Map(blueprint.entities.map((entity) => [entity.id, entity]));
   const queues = stepTargets(useCase, blueprint);
   const steps: UseCasePathStep[] = [];
-  mainScenario(useCase).forEach((step, position) => {
+  const projections = new Map(
+    scenarioStepsOf(useCase).filter(({ witness }) => witness.field === 'main_scenario')
+      .map(projection => [projection.witness.index, projection]),
+  );
+  const rawScenario = useCase.data?.main_scenario;
+  const rows = Array.isArray(rawScenario) ? rawScenario : [];
+  rows.forEach((value, position) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+    const step: ScenarioStep = value;
+    const projection = projections.get(position);
+    const effective: EffectiveStepFacts = projection?.effective ?? {};
+    const evidence = projection?.sourceOccurrence
+      ? { witness: projection.witness, sourceOccurrence: projection.sourceOccurrence }
+      : projection?.diagnostic ? { witness: projection.witness, diagnostic: projection.diagnostic } : {};
     let named = false;
     // The step's own label, exactly as the model states it; a step with none gets no key rather
     // than one built from its place in the list, which would move whenever a step is inserted.
@@ -160,15 +181,17 @@ function resolveUseCasePathSteps(useCase: Entity, blueprint: PathGraph): UseCase
       ? String(step.step).trim()
       : '';
     const stepId = typeof (step as Record<string, unknown>).id === 'string' ? String((step as Record<string, unknown>).id) : label;
-    const keyed = stepId ? { stepKey: `${useCase.displayId}/${stepId}` } : {};
+    const keyed = { ...evidence, ...(stepId ? { stepKey: `${useCase.displayId}/${stepId}` } : {}) };
     for (const field of STEP_FIELDS) {
-      const ref = step[field];
+      const fact = field === 'actor' ? undefined : effective[EFFECTIVE_FIELD[field]];
+      const ref = fact?.ref ?? (projection?.diagnostic && field !== 'actor' ? undefined : step[field]);
       if (typeof ref !== 'string' || ref.length === 0) continue;
       // The schema's own rule, which the edge builder enforces too: a step's `actor` is read only
       // where the step names no operation, whose `initiated_by` already says who performs it.
-      if (field === 'actor' && typeof step.operation === 'string' && step.operation.length > 0) continue;
+      if (field === 'actor' && (effective.operation || (!projection?.diagnostic && typeof step.operation === 'string' && step.operation.length > 0))) continue;
       named = true;
-      const target = queues.get(`${STEP_RELATION[field]}|${String(step.step ?? '')}`)?.shift();
+      const target = projection && field !== 'actor' ? fact?.entityId
+        : queues.get(`${STEP_RELATION[field]}|${String(step.step ?? '')}`)?.shift();
       const entity = target ? byId.get(target) : undefined;
       const entryType = field === 'actor' ? 'actor' : field === 'operation' ? undefined : 'read_model';
       if (entity && entity.type !== MISSING_TYPE) {
@@ -189,11 +212,23 @@ function resolveUseCasePathSteps(useCase: Entity, blueprint: PathGraph): UseCase
  * A use case in the shape a story builder reads a process in: a title, an id, the actor that starts
  * it, its slice and its steps. The entity keeps its own id, type and file, so a pin to the use case
  * and a link to its document resolve exactly as they would for the use case itself.
+ *
+ * `implementation` is carried exactly as the use case states it, untrimmed and of whatever type it
+ * has: whether the path is practised yet. Only `undefined` and `null` mean "states none" and get no
+ * key, so an unstated path draws exactly as it did before the field existed. The value is not
+ * checked here: the consumer that reads it rejects one outside the vocabulary, and a value dropped
+ * or trimmed here would reach that check already looking valid.
  */
 export function useCaseAsStory(useCase: Entity, blueprint: PathGraph): Entity {
-  const data = (useCase.data ?? {}) as { name?: unknown; primary_actor?: unknown; tracker_ref?: unknown };
+  const data = (useCase.data ?? {}) as {
+    name?: unknown;
+    primary_actor?: unknown;
+    tracker_ref?: unknown;
+    implementation?: unknown;
+  };
   const title = typeof data.name === 'string' && data.name.trim() ? data.name.trim() : useCase.displayId;
   const primaryActor = typeof data.primary_actor === 'string' && data.primary_actor ? data.primary_actor : undefined;
+  const implementation = data.implementation;
   return {
     ...useCase,
     data: {
@@ -203,6 +238,7 @@ export function useCaseAsStory(useCase: Entity, blueprint: PathGraph): Entity {
       scope: sliceOf(useCase) || undefined,
       operationsDetail: useCasePathSteps(useCase, blueprint),
       ...(typeof data.tracker_ref === 'string' && data.tracker_ref.trim() ? { tracker_ref: data.tracker_ref.trim() } : {}),
+      ...(implementation !== undefined && implementation !== null ? { implementation } : {}),
     },
   };
 }

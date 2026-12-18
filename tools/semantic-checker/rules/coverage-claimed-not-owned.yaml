@@ -1,0 +1,15 @@
+engineVersion: "0.1"
+rules:
+  - id: coverage-claimed-not-owned
+    severity: warn
+    description: >-
+      A screen or operation example names a declared test case, but the test case has no
+      resolved validates link to the requirement. User stories are exempt because validates
+      has no user story field. Unresolved references are handled by validation.
+    find:
+      entity_type_in: [Screen, Operation]
+    check:
+      custom:
+        module: ./coverage-claimed-not-owned.mjs
+        export: coverageClaimedNotOwned
+    message: '{type} {displayId} ({name|''unnamed''}) claims coverage at {claims}, but those test cases do not name it in validates.'

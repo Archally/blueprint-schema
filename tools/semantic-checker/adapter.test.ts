@@ -1,8 +1,10 @@
+import { fileURLToPath } from 'node:url';
+import { loadExtensions, loadRules, runChecker } from '@archally/semantic-checker';
 import { describe, it, expect } from 'vitest';
 import type { BlueprintModel } from '@archally/blueprint-schema/model';
 import { toCheckableModel } from './adapter.js';
 
-// TST093 — the adapter maps BlueprintModel → CheckableModel: term→name, plane from layer prefix,
+// TST093 - the adapter maps BlueprintModel → CheckableModel: term→name, plane from layer prefix,
 // structure manifest, and the canonical relation renames.
 
 function model(): BlueprintModel {
@@ -54,5 +56,38 @@ describe('toCheckableModel (blueprint adapter)', () => {
     expect(checkable.structure.layers).toContainEqual({ id: 'design.domain', plane: 'design' });
     expect(checkable.structure.layers).toContainEqual({ id: 'governance.tests', plane: 'governance' });
     expect(checkable.structure.slices).toEqual([]);
+  });
+});
+
+describe('repository aliases in semantic checks', () => {
+  const repositories = { storefront: { url: 'https://example.test/storefront' } };
+
+  async function check(path: string) {
+    const ruleFile = fileURLToPath(new URL('./rules/code-ref-path-invalid.yaml', import.meta.url));
+    const rules = await loadRules(ruleFile);
+    const extensions = await loadExtensions(rules);
+    const built = model();
+    built.metadata.repositories = repositories;
+    built.entities[0].data = { code_refs: [{ path }] };
+    return runChecker(toCheckableModel(built), rules, {}, extensions);
+  }
+
+  it('accepts a portable path through a declared repository alias', async () => {
+    expect(await check('storefront#src/order.ts')).toEqual([]);
+  });
+
+  it('reports parent traversal even through a declared repository alias', async () => {
+    expect(await check('storefront#../src/order.ts')).toEqual([
+      expect.objectContaining({ ruleId: 'code-ref-path-invalid', severity: 'warn' }),
+    ]);
+  });
+
+  it('keeps the previous metadata shape when repositories are absent', () => {
+    expect(toCheckableModel(model()).metadata).toStrictEqual({
+      builtAt: '2026-05-31T00:00:00Z',
+      entityTypeCounts: undefined,
+      planeCounts: undefined,
+      relationTypeCounts: undefined,
+    });
   });
 });

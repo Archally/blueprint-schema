@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: process-operation-lane-conflict
+    severity: warn
+    description: >-
+      Explicit lane assignments for a resolved operation should agree. A process-level operation
+      assignment applies to its occurrences, and may conflict with an explicitly placed activity.
+    find:
+      entity_type: Process
+    check:
+      custom:
+        module: ./process-operation-lane-conflict.mjs
+        export: processOperationLaneConflict
+    message: 'Process "{displayId}" has conflicting operation lane assignments: {conflicts}.'

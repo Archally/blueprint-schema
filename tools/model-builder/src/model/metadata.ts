@@ -1,3 +1,4 @@
+import { sourceScope } from '../sourceScope.js';
 import type {
   DocumentsBySchemaType,
   ParsedBlueprintDocument,
@@ -18,14 +19,10 @@ import type {
  * Inside the unit they are hash-gated, so that class of divergence cannot recur.
  */
 
-/** First path segment as the domain name; `default`, `.`, `..` and rootless paths are Global. */
+/** The folder groups descriptions. Global is the display key for root and legacy default files. */
 function inferDomainFromPath(path: string | undefined): string {
-  if (!path) return 'Global';
-  const normalized = path.replace(/\\/g, '/');
-  const seg = normalized.split('/').filter(Boolean)[0];
-  if (!seg || seg === '.' || seg === '..') return 'Global';
-  if (seg === 'default') return 'Global';
-  return seg;
+  const { folder } = sourceScope(path);
+  return folder && folder !== 'default' ? folder : 'Global';
 }
 
 /**
@@ -58,11 +55,7 @@ export function extractDomainDescriptions(
     (grouped.get(row.domain) ?? grouped.set(row.domain, []).get(row.domain)!).push(row.description);
   }
 
-  const out: Record<string, string> = {};
-  for (const [domain, parts] of grouped) {
-    out[domain] = parts.join('\n\n');
-  }
-  return out;
+  return Object.fromEntries([...grouped].map(([domain, parts]) => [domain, parts.join('\n\n')]));
 }
 
 /**
@@ -94,18 +87,8 @@ export function extractDomainMessageTraits(
     if (traits.length === 0) {
       continue;
     }
-    const rawScope = document.scope ?? document.data?.scope;
-    let contextKey = '';
-    if (typeof rawScope === 'string' && rawScope.trim().length > 0) {
-      contextKey = rawScope.trim();
-    } else if (typeof document.filePath === 'string') {
-      const normalized = document.filePath.replace(/\\/g, '/');
-      const slashIndex = normalized.indexOf('/');
-      if (slashIndex > 0) {
-        contextKey = normalized.slice(0, slashIndex);
-      }
-    }
-    if (!out[contextKey]) {
+    const contextKey = sourceScope(document.filePath, document.data?.scope ?? document.scope).referenceScope ?? '';
+    if (!Object.hasOwn(out, contextKey)) {
       out[contextKey] = traits;
     }
   }

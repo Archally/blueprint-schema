@@ -6,6 +6,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   migrationWithoutTeamOwner,
+  migrationExecutedOnlyByOwner,
   migrationReachDisagrees,
   migrationDependencyReasonUnlisted,
 } from './migration-stream.mjs';
@@ -17,7 +18,7 @@ describe('migration-without-team-owner', () => {
   test('fires once for a migration with no owner', () => {
     const result = migrationWithoutTeamOwner({}, migration({}));
     assert.equal(result.ok, false);
-    assert.match(result.context.finding, /names no owner/);
+    assert.match(result.context.finding, /names no accountable team/);
   });
 
   test('fires for a department or a party as owner', () => {
@@ -33,6 +34,22 @@ describe('migration-without-team-owner', () => {
 
   test('ignores every other entity type', () => {
     assert.deepEqual(migrationWithoutTeamOwner({}, { type: 'Decision', data: {} }), { ok: true });
+  });
+});
+
+describe('migration-executed-only-by-owner', () => {
+  test('fires when the list names only the accountable team', () => {
+    const result = migrationExecutedOnlyByOwner({}, migration({ owned_by: { team: 'TM001' }, executed_by: [{ team: 'TM001' }] }));
+    assert.equal(result.ok, false);
+    assert.equal(result.context.team, 'TM001');
+  });
+
+  test('is clean for an absent list, another team, the owner beside another team, and a name-only owner', () => {
+    assert.deepEqual(migrationExecutedOnlyByOwner({}, migration({ owned_by: { team: 'TM001' } })), { ok: true });
+    assert.deepEqual(migrationExecutedOnlyByOwner({}, migration({ owned_by: { team: 'TM001' }, executed_by: [{ team: 'TM002' }] })), { ok: true });
+    assert.deepEqual(migrationExecutedOnlyByOwner({}, migration({ owned_by: { team: 'TM001' }, executed_by: [{ team: 'TM001' }, { team: 'TM002' }] })), { ok: true });
+    assert.deepEqual(migrationExecutedOnlyByOwner({}, migration({ owned_by: { name: 'The order team' }, executed_by: [{ team: 'TM001' }] })), { ok: true });
+    assert.deepEqual(migrationExecutedOnlyByOwner({}, migration({ owned_by: { department: 'DPT001' }, executed_by: [{ team: 'TM001' }] })), { ok: true });
   });
 });
 

@@ -12,7 +12,7 @@ rules:
     message: 'Story {story} is stated by multiple features: {features}.'
   - id: feature-user-stories-mismatch
     severity: warn
-    description: A present feature story list is complete and is compared independently with operation-derived membership; unresolved references are reported separately.
+    description: Explicit lists and resolved materialized feature story links are combined before comparison with complete operation-derived membership. Unresolved explicit references are reported separately.
     find:
       entity_type: Capability
     check:

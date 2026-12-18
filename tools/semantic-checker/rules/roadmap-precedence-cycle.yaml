@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: roadmap-precedence-cycle
+    severity: warn
+    description: >-
+      Resolved roadmap prerequisites contain a cycle, regardless of authored dates.
+      Report one finding per strongly connected component of finish-to-start edges.
+    find:
+      entity_type_in: [Milestone, WorkItem]
+    check:
+      custom:
+        module: ./roadmap-precedence-cycle.mjs
+        export: roadmapPrecedenceCycle
+    message: 'Roadmap item "{displayId}" participates through {path} in a prerequisite cycle involving {members}.'

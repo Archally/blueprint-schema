@@ -1,0 +1,24 @@
+engineVersion: "0.1"
+rules:
+  - id: activity-use-case-process-unlisted
+    severity: warn
+    description: >-
+      An activity places a use case whose `processes` does not name the activity's process. An
+      activity names the use cases whose path runs through it in `use_cases`; a use case placed there
+      is a path of the process that contains the activity, so its own `processes` names that
+      process, also when the activity calls a subprocess. Two statements that disagree are reported,
+      including a use case that lists no processes at all. References compare by the entity they
+      resolve to. A use case that names a
+      process without being placed on any of its activities is silent, and so is a process that
+      places use cases on some activities and not others. Read from the model builder's end
+      attachments, so it speaks only of a model on the v2.8 line. One finding per process, naming
+      each activity and use case pair. Fix it by naming the process in the use case's `processes`,
+      or by removing the use case from the activity. Override per-project via .blueprint-lint.yaml
+      (e.g. `activity-use-case-process-unlisted: off`).
+    find:
+      entity_type: Process
+    check:
+      custom:
+        module: ./activity-use-case-process-unlisted.mjs
+        export: activityUseCaseProcessUnlisted
+    message: 'Process "{displayId}" ({name|''unnamed''}): use cases placed on its activities do not name it in their `processes` ({count}): {placements}. Name this process in each use case''s `processes`, or remove the use case from the activity.'

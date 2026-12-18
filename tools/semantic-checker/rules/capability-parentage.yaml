@@ -1,0 +1,12 @@
+engineVersion: "0.1"
+rules:
+  - id: capability-parentage-conflict
+    severity: warn
+    description: A capability or feature declaration has one placement across the complete model.
+    find:
+      entity_type: Capability
+    check:
+      custom:
+        module: ./capability-parentage.mjs
+        export: capabilityParentage
+    message: 'Capability {capability} has conflicting placement: {reasons}.'

@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: retention-total-shorter
+    severity: warn
+    description: >-
+      A store's or stream's total retention includes its interactive period. Hours, days and weeks
+      can be compared with each other. Compare calendar years only with calendar years.
+    find:
+      entity_type_in: [InfraResource, TelemetryStream]
+    check:
+      custom:
+        module: ./retention-total-shorter.mjs
+        export: retentionTotalShorter
+    message: 'Element "{displayId}" sets {field} to {total}, shorter than its interactive period of {interactive}.'

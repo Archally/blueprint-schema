@@ -1,0 +1,17 @@
+version: "1.0.0"
+scope: orders
+structural:
+  - id: orders.SR001
+    name: An order has at least one line
+    concepts: [orders.CN001, orders.CN002]
+    provenance:
+      basis: unknown
+    link_provenance:
+      concepts:
+        orders.CN002:
+          basis: inferred
+          certainty: probable
+          evidence:
+            - kind: codebase-analysis
+              source: src/orders/order.ts
+              summary: The order constructor rejects an empty line list.

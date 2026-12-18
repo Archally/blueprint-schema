@@ -1,0 +1,12 @@
+version: "1.0.0"
+scope: orders
+capabilities:
+  - id: orders.CAP001
+    name: Order Taking
+    level: 1
+    basis: inferred
+    certainty: probable
+    evidence:
+      - kind: codebase-analysis
+        source: src/orders/
+        summary: The orders module accepts, prices and confirms orders.

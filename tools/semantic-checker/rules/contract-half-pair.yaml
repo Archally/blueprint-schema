@@ -90,41 +90,25 @@ rules:
   - id: shared-document-read-without-writer
     severity: warn
     description: >-
-      A document read out of a shared store or a scheduled transfer that no service writes. The
-      reader is bound to a schema the model does not say anyone produces, which is the coupling this
-      kind exists to make visible stated with its subject missing. Fix by declaring the producing
-      service's `write:`, or by removing the `read:` entry.
+      A shared-store or scheduled-transfer reader requires a different service to write the same
+      resolved document under the same coupling.
     find:
       entity_type: Operation
     check:
-      any_of:
-        - has_relation:
-            direction: in
-            type: contract_reads
-            exists: false
-        - has_relation:
-            direction: in
-            type: contract_writes
-            exists: true
-    message: 'Operation "{displayId}" ({name|''unnamed''}) is read from a shared store or a transfer that nobody writes. Declare the producing service''s `write:`, or drop the `read:` entry.'
+      custom:
+        module: ./document-counterpart.mjs
+        export: documentReadWithoutWriter
+    message: 'Operation "{displayId}" ({name|''unnamed''}) is read by {contracts} without a writer on another service using the same coupling. Declare the producing service''s `write:`, or drop the `read:` entry.'
 
   - id: shared-document-write-without-reader
     severity: warn
     description: >-
-      A document written into a shared store or a scheduled transfer that no service reads. A store
-      nobody reads is not an integration, and the contract kind claims one - so either the reader is
-      unmodelled, or what is really being described is this service's own persistence, which is not
-      a contract at all.
+      A shared-store or scheduled-transfer writer requires a different service to read the same
+      resolved document under the same coupling.
     find:
       entity_type: Operation
     check:
-      any_of:
-        - has_relation:
-            direction: in
-            type: contract_writes
-            exists: false
-        - has_relation:
-            direction: in
-            type: contract_reads
-            exists: true
-    message: 'Operation "{displayId}" ({name|''unnamed''}) is written into a shared store or a transfer that nobody reads. Model the reader, or drop the `write:` entry if the store is this service''s own.'
+      custom:
+        module: ./document-counterpart.mjs
+        export: documentWriteWithoutReader
+    message: 'Operation "{displayId}" ({name|''unnamed''}) is written by {contracts} without a reader on another service using the same coupling. Model the reading service, or drop the `write:` entry if the store is this service''s own.'

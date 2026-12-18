@@ -1,0 +1,552 @@
+{
+  "release": "2.8.128",
+  "affects": {
+    "goal": {
+      "type": "object",
+      "description": "Blueprint entities this goal touches: where it sticks on the domain model, so a story board or a wall can pin the opportunity beside the operation, concept, bounded context, service, package or story it is about.",
+      "additionalProperties": false,
+      "properties": {
+        "operation_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/operation_ref"
+          },
+          "description": "Operations affected."
+        },
+        "concept_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/concept_ref"
+          },
+          "description": "Concepts affected."
+        },
+        "context_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/scope_prefix"
+          },
+          "description": "Bounded contexts / slices affected, by scope name. A name, not a reference: it builds no edge. Name a bounded context by its arch id in `bounded_context_refs`."
+        },
+        "bounded_context_refs": {
+          "type": "array",
+          "title": "Bounded contexts",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/bounded_context_ref"
+          },
+          "description": "Bounded contexts (BC###) affected as a whole, by arch id. A typed reference: an id no arch file declares is a cross-reference error. A scope name belongs in `context_refs`.",
+          "examples": [
+            [
+              "BC001",
+              "shop.BC002"
+            ]
+          ]
+        },
+        "service_refs": {
+          "type": "array",
+          "title": "Services",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/service_ref"
+          },
+          "description": "Architecture services (SVC###) affected as a whole, by arch id. A typed reference: an id no arch file declares is a cross-reference error.",
+          "examples": [
+            [
+              "SVC001"
+            ]
+          ]
+        },
+        "package_refs": {
+          "type": "array",
+          "title": "Packages",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/package_ref"
+          },
+          "description": "Third-party packages (PKG###) affected as a whole, by the id their `packages:` declaration carries. A typed reference: an id no arch file declares is a cross-reference error.",
+          "examples": [
+            [
+              "PKG001"
+            ]
+          ]
+        },
+        "process_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/process_ref"
+          },
+          "description": "Business processes affected, for a goal about a flow as a whole rather than one of its operations."
+        }
+      }
+    },
+    "risk": {
+      "type": "object",
+      "description": "Blueprint entities this risk touches: where it sticks on the domain model, so a story board or a wall can pin it beside the operation, concept, bounded context, service, package, capability or story it is about.",
+      "additionalProperties": false,
+      "properties": {
+        "operation_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/operation_ref"
+          },
+          "description": "Operations affected."
+        },
+        "concept_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/concept_ref"
+          },
+          "description": "Concepts affected."
+        },
+        "context_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/scope_prefix"
+          },
+          "description": "Bounded contexts / slices affected, by scope name. A name, not a reference: it builds no edge. Name a bounded context by its arch id in `bounded_context_refs`."
+        },
+        "bounded_context_refs": {
+          "type": "array",
+          "title": "Bounded contexts",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/bounded_context_ref"
+          },
+          "description": "Bounded contexts (BC###) affected as a whole, by arch id. A typed reference: an id no arch file declares is a cross-reference error. A scope name belongs in `context_refs`.",
+          "examples": [
+            [
+              "BC001",
+              "shop.BC002"
+            ]
+          ]
+        },
+        "service_refs": {
+          "type": "array",
+          "title": "Services",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/service_ref"
+          },
+          "description": "Architecture services (SVC###) affected as a whole, by arch id. A typed reference: an id no arch file declares is a cross-reference error.",
+          "examples": [
+            [
+              "SVC001"
+            ]
+          ]
+        },
+        "package_refs": {
+          "type": "array",
+          "title": "Packages",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/package_ref"
+          },
+          "description": "Third-party packages (PKG###) affected as a whole, by the id their `packages:` declaration carries. A typed reference: an id no arch file declares is a cross-reference error.",
+          "examples": [
+            [
+              "PKG001"
+            ]
+          ]
+        },
+        "process_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/process_ref"
+          },
+          "description": "Business processes affected, for a concern about a flow as a whole rather than one of its operations."
+        },
+        "capability_refs": {
+          "type": "array",
+          "title": "Capabilities",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/capability_ref"
+          },
+          "description": "Capabilities and features (CAP###) this risk bears on, each named by its declared id. A typed reference: an id no capability file declares is a cross-reference error. The risk belongs to each capability named here and to no other: a named capability's children, its parent and the capabilities that share an operation with it are not implied, so name every capability or feature the risk is about.",
+          "examples": [
+            [
+              "CAP001",
+              "billing.CAP002"
+            ]
+          ]
+        }
+      }
+    },
+    "assumption": {
+      "type": "object",
+      "description": "Blueprint entities this assumption bears on: where it sticks on the domain model, so a story board or a wall can pin it beside the operation, concept, process, bounded context, service or package that depends on it holding.",
+      "additionalProperties": false,
+      "properties": {
+        "operation_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/operation_ref"
+          },
+          "description": "Operations that depend on this assumption holding."
+        },
+        "concept_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/concept_ref"
+          },
+          "description": "Concepts that depend on this assumption holding."
+        },
+        "context_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/scope_prefix"
+          },
+          "description": "Bounded contexts / slices this assumption bears on, by scope name. A name, not a reference: it builds no edge. Name a bounded context by its arch id in `bounded_context_refs`."
+        },
+        "bounded_context_refs": {
+          "type": "array",
+          "title": "Bounded contexts",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/bounded_context_ref"
+          },
+          "description": "Bounded contexts (BC###) this assumption bears on as a whole, by arch id. A typed reference: an id no arch file declares is a cross-reference error. A scope name belongs in `context_refs`.",
+          "examples": [
+            [
+              "BC001",
+              "shop.BC002"
+            ]
+          ]
+        },
+        "service_refs": {
+          "type": "array",
+          "title": "Services",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/service_ref"
+          },
+          "description": "Architecture services (SVC###) that depend on this assumption holding, by arch id. A typed reference: an id no arch file declares is a cross-reference error.",
+          "examples": [
+            [
+              "SVC001"
+            ]
+          ]
+        },
+        "package_refs": {
+          "type": "array",
+          "title": "Packages",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/package_ref"
+          },
+          "description": "Third-party packages (PKG###) that depend on this assumption holding, by the id their `packages:` declaration carries. A typed reference: an id no arch file declares is a cross-reference error.",
+          "examples": [
+            [
+              "PKG001"
+            ]
+          ]
+        },
+        "process_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/process_ref"
+          },
+          "description": "Business processes that depend on this assumption holding, for an assumption about a flow as a whole rather than one of its operations."
+        }
+      }
+    },
+    "inquiry": {
+      "type": "object",
+      "description": "Blueprint entities this inquiry touches: where it sticks on the domain model, so a story board, a wall or a map can pin it beside the entity, or the part of one, it is about. `element_refs` takes any typed id; each list beside it takes one kind, with the same meaning.",
+      "additionalProperties": false,
+      "properties": {
+        "element_refs": {
+          "type": "array",
+          "title": "Model elements",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/model_element_ref"
+          },
+          "description": "Model elements this inquiry is about, each by the typed id it is declared with: an infrastructure resource, an environment, a finding, a screen, a migration, a watch item or any other entity, or one part of an entity that carries its own id, such as a process activity or a concept attribute. A part names that part only, never its process or concept as a whole, and an entity names itself only: its children, parent and neighbours are not implied. Naming an id here means the same as naming it in the list for its kind, so name each id once. An id no file declares is a cross-reference error, and an inquiry cannot name itself.\n",
+          "examples": [
+            [
+              "IR003",
+              "ENV001",
+              "delivery.PA002",
+              "orders.CAT004"
+            ]
+          ]
+        },
+        "operation_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/operation_ref"
+          },
+          "description": "Operations affected."
+        },
+        "concept_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/concept_ref"
+          },
+          "description": "Concepts affected."
+        },
+        "context_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/scope_prefix"
+          },
+          "description": "Bounded contexts / slices affected, by scope name. A name, not a reference: it builds no edge. Name a bounded context by its arch id in `bounded_context_refs`."
+        },
+        "bounded_context_refs": {
+          "type": "array",
+          "title": "Bounded contexts",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/bounded_context_ref"
+          },
+          "description": "Bounded contexts (BC###) affected as a whole, by arch id. A typed reference: an id no arch file declares is a cross-reference error. A scope name belongs in `context_refs`.",
+          "examples": [
+            [
+              "BC001",
+              "shop.BC002"
+            ]
+          ]
+        },
+        "service_refs": {
+          "type": "array",
+          "title": "Services",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/service_ref"
+          },
+          "description": "Architecture services (SVC###) affected as a whole, by arch id. A typed reference: an id no arch file declares is a cross-reference error.",
+          "examples": [
+            [
+              "SVC001"
+            ]
+          ]
+        },
+        "package_refs": {
+          "type": "array",
+          "title": "Packages",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/package_ref"
+          },
+          "description": "Third-party packages (PKG###) affected as a whole, by the id their `packages:` declaration carries. A typed reference: an id no arch file declares is a cross-reference error.",
+          "examples": [
+            [
+              "PKG001"
+            ]
+          ]
+        },
+        "process_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/process_ref"
+          },
+          "description": "Business processes affected, for a concern about a flow as a whole rather than one of its operations."
+        },
+        "process_activity_refs": {
+          "type": "array",
+          "title": "Process activities",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/process_activity_ref"
+          },
+          "description": "Process activities (PA###) this inquiry is about, for an open question about one step of a flow: who does it, what it takes or produces, whether it happens at all. Each is the exact id its process declares, so it names one activity only where no other process declares the same id. An id no process declares is a cross-reference error.\n",
+          "examples": [
+            [
+              "PA004",
+              "delivery.PA002"
+            ]
+          ]
+        },
+        "capability_refs": {
+          "type": "array",
+          "title": "Capabilities",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/capability_ref"
+          },
+          "description": "Capabilities and features (CAP###) this inquiry bears on, each named by its declared id. A typed reference: an id no capability file declares is a cross-reference error. The inquiry belongs to each capability named here and to no other: a named capability's children, its parent and the capabilities that share an operation with it are not implied, so name every capability or feature the inquiry is about.",
+          "examples": [
+            [
+              "CAP001",
+              "billing.CAP002"
+            ]
+          ]
+        }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "description": "Blueprint entities this finding touches. Links the defect to the domain model and to the bounded contexts, services and third-party packages it sits in.",
+      "additionalProperties": false,
+      "properties": {
+        "operation_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/operation_ref"
+          },
+          "description": "Operations affected."
+        },
+        "concept_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/concept_ref"
+          },
+          "description": "Concepts affected."
+        },
+        "context_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/scope_prefix"
+          },
+          "description": "Bounded contexts / slices affected, by scope name. A name, not a reference: it builds no edge. Name a bounded context by its arch id in `bounded_context_refs`."
+        },
+        "bounded_context_refs": {
+          "type": "array",
+          "title": "Bounded contexts",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/bounded_context_ref"
+          },
+          "description": "Bounded contexts (BC###) affected as a whole, by arch id. A typed reference: an id no arch file declares is a cross-reference error. A scope name belongs in `context_refs`.",
+          "examples": [
+            [
+              "BC001",
+              "shop.BC002"
+            ]
+          ]
+        },
+        "service_refs": {
+          "type": "array",
+          "title": "Services",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/service_ref"
+          },
+          "description": "Architecture services (SVC###) affected as a whole, by arch id. A typed reference: an id no arch file declares is a cross-reference error.",
+          "examples": [
+            [
+              "SVC001"
+            ]
+          ]
+        },
+        "package_refs": {
+          "type": "array",
+          "title": "Packages",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/package_ref"
+          },
+          "description": "Third-party packages (PKG###) affected as a whole, by the id their `packages:` declaration carries. A typed reference: an id no arch file declares is a cross-reference error.",
+          "examples": [
+            [
+              "PKG001"
+            ]
+          ]
+        },
+        "process_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "../metamodel.schema.yaml#/$defs/process_ref"
+          },
+          "description": "Business processes affected, for a defect in a flow as a whole rather than one of its operations."
+        }
+      }
+    }
+  },
+  "decisionLinks": {
+    "type": "object",
+    "description": "External references and decision chain links.",
+    "additionalProperties": false,
+    "properties": {
+      "issues": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Issue tracker references (URLs or IDs)."
+      },
+      "prs": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Pull request references."
+      },
+      "docs": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Documentation references."
+      },
+      "related": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Related decisions or ADRs (URLs or IDs). Relevance without replacement - when one decision actually replaces another, the replacing decision lists it in `supersedes`."
+      },
+      "supersedes": {
+        "type": "array",
+        "items": {
+          "$ref": "../metamodel.schema.yaml#/$defs/decision_ref"
+        },
+        "description": "Decisions this one replaces, stated on the replacing decision so the replaced record is not edited. Several entries record a merge; several decisions naming the same replaced decision record a split. Readers take what replaced a decision from the `supersedes` lists of the other decisions.\n"
+      },
+      "superseded_by": {
+        "type": "array",
+        "deprecated": true,
+        "items": {
+          "$ref": "../metamodel.schema.yaml#/$defs/decision_ref"
+        },
+        "description": "Deprecated optional declaration of decisions that replace this decision. Model readers derive this relationship from the replacing decisions' `supersedes` declarations. Still accepted and read on this line. Where the replacing decision already lists this decision in `supersedes`, the entry here can be removed; otherwise add this decision to the replacing decision's `supersedes` before removing it here.\n"
+      }
+    }
+  },
+  "testUi": {
+    "type": "object",
+    "description": "UI elements this test validates.",
+    "additionalProperties": false,
+    "properties": {
+      "screens": {
+        "type": "array",
+        "items": {
+          "$ref": "../metamodel.schema.yaml#/$defs/screen_ref"
+        },
+        "description": "Screens this test validates."
+      },
+      "actions": {
+        "type": "array",
+        "items": {
+          "$ref": "../metamodel.schema.yaml#/$defs/ui_action_ref"
+        },
+        "description": "UI actions this test validates."
+      },
+      "navigation": {
+        "type": "array",
+        "items": {
+          "$ref": "../metamodel.schema.yaml#/$defs/ui_nav_ref"
+        },
+        "description": "Navigations this test validates."
+      },
+      "components": {
+        "type": "array",
+        "items": {
+          "$ref": "../metamodel.schema.yaml#/$defs/visual_component_ref"
+        },
+        "description": "Visual components this test validates in isolation, apart from any screen that places them."
+      },
+      "link_provenance": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Evidence for individual UI elements this test validates. Under the name of a list in `ui`, each key is a target exactly as written in that list, and its value is the shared provenance of that one link: how sure the model is that this test validates that element, and on what evidence. A link without an entry states no evidence of its own.\n",
+        "properties": {
+          "screens": {
+            "$ref": "../metamodel.schema.yaml#/$defs/link_provenance_entries",
+            "propertyNames": {
+              "$ref": "../metamodel.schema.yaml#/$defs/screen_ref"
+            },
+            "description": "Evidence for each entry in `screens`, keyed by its reference as written there."
+          },
+          "actions": {
+            "$ref": "../metamodel.schema.yaml#/$defs/link_provenance_entries",
+            "propertyNames": {
+              "$ref": "../metamodel.schema.yaml#/$defs/ui_action_ref"
+            },
+            "description": "Evidence for each entry in `actions`, keyed by its reference as written there."
+          },
+          "navigation": {
+            "$ref": "../metamodel.schema.yaml#/$defs/link_provenance_entries",
+            "propertyNames": {
+              "$ref": "../metamodel.schema.yaml#/$defs/ui_nav_ref"
+            },
+            "description": "Evidence for each entry in `navigation`, keyed by its reference as written there."
+          }
+        }
+      }
+    }
+  }
+}

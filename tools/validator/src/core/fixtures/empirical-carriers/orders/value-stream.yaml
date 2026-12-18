@@ -1,0 +1,10 @@
+version: "1.0.0"
+scope: orders
+value_streams:
+  - id: orders.VS001
+    name: Order to Delivery
+    basis: claimed
+    certainty: probable
+    stages:
+      - name: Take the order
+        capabilities: [orders.CAP001]

@@ -1,0 +1,15 @@
+engineVersion: "0.1"
+rules:
+  - id: process-activity-unreachable
+    severity: warn
+    description: >-
+      Every activity should be reachable by following process routes from at least one start.
+      The check follows resolved successors and valid list-order continuations around loops.
+      An unresolved start or reachable successor leaves reachability uncertain.
+    find:
+      entity_type: Process
+    check:
+      custom:
+        module: ./process-activity-unreachable.mjs
+        export: processActivityUnreachable
+    message: 'Process "{displayId}" has {count} activity declaration(s) unreachable from its starts: {activities}.'

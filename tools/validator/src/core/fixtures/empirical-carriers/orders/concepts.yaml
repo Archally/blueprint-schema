@@ -1,0 +1,22 @@
+version: "1.0.0"
+scope: orders
+actors:
+  - id: orders.ACT001
+    name: Customer
+    type: human
+concepts: []
+personas:
+  - id: orders.PER001
+    name: Returning Buyer
+    actor_ref: orders.ACT001
+    provenance:
+      basis: measured
+      certainty: probable
+      evidence:
+        - kind: analytics
+          source: Storefront analytics, last quarter
+          summary: Most orders come from customers with three or more earlier orders.
+  # Older shape: a persona with no provenance.
+  - id: orders.PER002
+    name: First-time Buyer
+    actor_ref: orders.ACT001

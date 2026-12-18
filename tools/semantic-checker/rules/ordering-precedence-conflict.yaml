@@ -1,0 +1,15 @@
+engineVersion: "0.1"
+rules:
+  - id: ordering-precedence-conflict
+    severity: warn
+    description: >-
+      Resolved requires and enables links impose execution precedence. A precedence cycle or
+      an explicit concurrency claim that contradicts precedence cannot hold under the same
+      execution conditions. Unconditional and identically guarded constraints can be combined.
+    find:
+      entity_type: Dynamics
+    check:
+      custom:
+        module: ./ordering-precedence-conflict.mjs
+        export: orderingPrecedenceConflict
+    message: 'Ordering constraint "{displayId}" has precedence conflicts: {conflicts}.'

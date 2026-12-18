@@ -1,6 +1,7 @@
 import type { Entity, ParsedBlueprintDocument } from '../../model/types.js';
 import { ENTITY_TYPE, SCHEMA_TYPE_TO_LAYER } from '../../model/entityTypes.js';
 import { makeInternalId } from './id.js';
+import { migrationDeclarations } from './decisionMigrationDeclarations.js';
 
 /**
  * Migrations, from both documents that describe them.
@@ -105,11 +106,13 @@ function collectRemovedOperations(data: Record<string, unknown>): Array<{ id: st
 function toEntity(
   doc: ParsedBlueprintDocument,
   item: Record<string, unknown>,
+  displayId: string,
   genre: MigrationGenre,
-): Entity | null {
-  if (item.id == null) return null;
-  const displayId = String(item.id);
+): Entity {
   const name = text(item.name);
+  const title = genre === 'change-program' && typeof item.title === 'string' && /^\S(?:.*\S)?$/.test(item.title)
+    ? item.title
+    : undefined;
   const impact = item.impact ?? item.semver_impact;
   const affects = collectAffects(doc.data ?? {}, item);
   const removedOperations = genre === 'change-program' ? collectRemovedOperations(doc.data ?? {}) : [];
@@ -120,7 +123,7 @@ function toEntity(
     type: ENTITY_TYPE.Migration,
     layer: LAYER,
     fileOrigin: doc.filePath,
-    summary: name,
+    summary: title ?? name,
     term: name,
     description: text(item.description),
     data: {
@@ -134,26 +137,5 @@ function toEntity(
 }
 
 export function extractMigrations(doc: ParsedBlueprintDocument): Entity[] {
-  const entities: Entity[] = [];
-  const data = doc.data ?? {};
-
-  // The register: an array under `migrations`, one node per entry.
-  const register = data.migrations as Record<string, unknown>[] | undefined;
-  if (Array.isArray(register)) {
-    for (const item of register) {
-      if (!item || typeof item !== 'object') continue;
-      const entity = toEntity(doc, item, 'register');
-      if (entity) entities.push(entity);
-    }
-  }
-
-  // The change program: a single `migration` object per document. Its `changes` sit beside it at
-  // the document root rather than inside it, which is why `collectAffects` is given the document.
-  const program = data.migration as Record<string, unknown> | undefined;
-  if (program && typeof program === 'object' && !Array.isArray(program)) {
-    const entity = toEntity(doc, program, 'change-program');
-    if (entity) entities.push(entity);
-  }
-
-  return entities;
+  return migrationDeclarations(doc.data ?? {}).map(({ item, id, genre }) => toEntity(doc, item, id, genre));
 }

@@ -1,0 +1,21 @@
+engineVersion: "0.1"
+rules:
+  - id: activity-join-single-predecessor
+    severity: warn
+    description: >-
+      A process activity states a `join.mode` and has fewer than two distinct predecessors.
+      A join says how incoming branches converge. An `and` join waits for every branch,
+      an `xor` join continues on exactly one, and an `or` join waits for the branches that
+      were taken. Each predecessor counts once, even if it names the joining activity more
+      than once. Only stated links count. Listing the activities in order supplies no link
+      for this check. Remove the join when the activity has a single route in, or state the
+      missing incoming links if several branches converge there. One finding per process
+      names every affected activity and its stated predecessors. Override per-project via
+      .blueprint-lint.yaml (e.g. `activity-join-single-predecessor: off`).
+    find:
+      entity_type: Process
+    check:
+      custom:
+        module: ./activity-join-single-predecessor.mjs
+        export: activityJoinSinglePredecessor
+    message: 'Process "{displayId}" ({name|''unnamed''}) has {count} activity(ies) with a stated join and fewer than two predecessors: {joins}. Remove the join or state the missing incoming links.'

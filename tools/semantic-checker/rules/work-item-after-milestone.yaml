@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: work-item-after-milestone
+    severity: warn
+    description: >-
+      The authored work item ends after the known target date of its resolved release milestone.
+      Work finishing on the target date is allowed.
+    find:
+      entity_type: WorkItem
+    check:
+      custom:
+        module: ./work-item-after-milestone.mjs
+        export: workItemAfterMilestone
+    message: 'Work item "{displayId}" ends at {path}, after the target date of {milestones} named at {releasePath}.'

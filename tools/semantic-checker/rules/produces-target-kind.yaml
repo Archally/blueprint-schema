@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: produces-target-kind
+    severity: warn
+    description: >-
+      A command's produces.operations list conventionally names events or documents.
+      Reference validation handles unresolved targets separately.
+    find:
+      entity_type: Operation
+    check:
+      custom:
+        module: ./produces-target-kind.mjs
+        export: producesTargetKind
+    message: 'Command "{displayId}" lists unexpected kinds in produces.operations: {targets}. Use events or documents for produced outcomes.'

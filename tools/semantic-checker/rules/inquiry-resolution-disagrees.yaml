@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: inquiry-resolution-disagrees
+    severity: warn
+    description: >-
+      When status and the legacy resolved boolean are both stated, resolved must agree with
+      the status. Boolean-only inquiries can still express legacy resolution.
+    find:
+      entity_type: Inquiry
+    check:
+      custom:
+        module: ./inquiry-resolution-disagrees.mjs
+        export: checkInquiryResolution
+    message: 'Inquiry "{displayId}" states status {status} and resolved: {resolved}. Align or remove the legacy resolved field.'

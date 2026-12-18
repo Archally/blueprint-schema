@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: inquiry-history-conflict
+    severity: warn
+    description: >-
+      The current recipient appears in the handoff history, or stated handoff dates are out of
+      order. Compare typed references first and use exact names for two name-only entries.
+    find:
+      entity_type: Inquiry
+    check:
+      custom:
+        module: ./inquiry-history-conflict.mjs
+        export: inquiryHistoryConflict
+    message: 'Inquiry "{displayId}" has a handoff conflict. {conflicts}.'

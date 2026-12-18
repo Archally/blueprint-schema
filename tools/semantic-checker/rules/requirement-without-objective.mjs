@@ -7,8 +7,8 @@
  * states no objective says what to measure and not what counts as meeting it, so no result could
  * ever be judged against it. A prose `target` is not a level a reader can compare a result with.
  *
- * The subject is read through the NFR accessor's `classifyRequirement`: an SLO or KPI is reported
- * exactly when its remedy is `objective`, so this check and the classification never disagree. That
+ * An SLO or KPI is reported when it has a metric and the shared objective reader finds no
+ * comparable level, which is also the `objective` remedy in `classifyRequirement`. That
  * leaves the other cases to the rules that name them, each reported once:
  *
  *   - no metric of the model, with or without an objective: `slo-without-metric` and
@@ -22,7 +22,7 @@
  * every SLO or KPI whose remedy is `objective` has a finding that names it.
  */
 
-import { NFR_ENTITY_TYPES, classifyRequirement, requirementMetric } from './nfr-fields.mjs';
+import { NFR_ENTITY_TYPES, objectiveEvidence, requirementMetric } from './nfr-fields.mjs';
 
 /** @param {any} entity */
 const labelOf = (entity) => entity?.displayId ?? entity?.data?.id ?? entity?.id ?? '?';
@@ -30,12 +30,12 @@ const labelOf = (entity) => entity?.displayId ?? entity?.data?.id ?? entity?.id 
 /** @param {any} model @param {any} subject */
 export const requirementWithoutObjective = (model, subject) => {
   if (subject?.type !== NFR_ENTITY_TYPES.slo && subject?.type !== NFR_ENTITY_TYPES.kpi) return { ok: true };
-  if (classifyRequirement(subject, model)?.remedy !== 'objective') return { ok: true };
+  const metric = requirementMetric(subject, model);
+  const evidence = objectiveEvidence(subject);
+  if (!metric || evidence.status === 'declared') return { ok: true };
 
-  const named = `metric "${labelOf(requirementMetric(subject, model))}"`;
-  const stated = subject?.data?.objective;
-  const statesObjective = stated !== undefined && stated !== null;
-  const finding = statesObjective
+  const named = `metric "${labelOf(metric)}"`;
+  const finding = evidence.status === 'invalid'
     ? `names ${named} and states an objective that is not a comparable level, so no result of the metric can be compared with it. Correct it: objective.comparator is one of lt, le, gt, ge or eq, and objective.value is a number in the unit of the metric.`
     : `names ${named} and states no objective, so no result of the metric can be compared with a level it requires. State one in objective: comparator (lt, le, gt, ge or eq), value (a number in the unit of the metric) and, optionally, statistic (for example p95).`;
   return {

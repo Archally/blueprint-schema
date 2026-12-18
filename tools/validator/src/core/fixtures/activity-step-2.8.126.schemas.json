@@ -1,0 +1,135 @@
+{
+  "source": "c245804eabe2a6d1a327f778218ccc25111acbdb:schemas/blueprint/v2.8/schema/design/story.schema.yaml",
+  "activityStep": {
+    "type": "object",
+    "required": [
+      "operation_ref"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "operation_ref": {
+        "$ref": "../metamodel.schema.yaml#/$defs/operation_ref"
+      },
+      "note": {
+        "type": "string"
+      }
+    }
+  },
+  "mainStep": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "step",
+      "action"
+    ],
+    "properties": {
+      "step": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "action": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "operation": {
+        "$ref": "../metamodel.schema.yaml#/$defs/operation_ref"
+      },
+      "actor": {
+        "$ref": "../metamodel.schema.yaml#/$defs/actor_ref"
+      },
+      "screen": {
+        "$ref": "../metamodel.schema.yaml#/$defs/screen_ref"
+      },
+      "ui_action": {
+        "$ref": "../metamodel.schema.yaml#/$defs/ui_action_ref"
+      },
+      "emotion": {
+        "type": "string",
+        "enum": [
+          "frustrated",
+          "confused",
+          "neutral",
+          "satisfied",
+          "delighted"
+        ]
+      },
+      "pain_point": {
+        "type": "string"
+      },
+      "id": {
+        "$ref": "#/$defs/use_case_step_id"
+      },
+      "after": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+          "$ref": "#/$defs/use_case_step_id"
+        }
+      },
+      "optional": {
+        "type": "boolean"
+      },
+      "repeat": {
+        "type": "boolean"
+      },
+      "rule": {
+        "$ref": "../metamodel.schema.yaml#/$defs/rule_ref"
+      },
+      "link_provenance": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "operation": {
+            "$ref": "../metamodel.schema.yaml#/$defs/link_provenance_entries",
+            "maxProperties": 1,
+            "propertyNames": {
+              "$ref": "../metamodel.schema.yaml#/$defs/operation_ref"
+            }
+          }
+        }
+      }
+    }
+  },
+  "branch": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "step",
+      "condition",
+      "action"
+    ],
+    "properties": {
+      "step": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "condition": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "action": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "operation": {
+        "$ref": "../metamodel.schema.yaml#/$defs/operation_ref"
+      },
+      "actor": {
+        "$ref": "../metamodel.schema.yaml#/$defs/actor_ref"
+      },
+      "link_provenance": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "operation": {
+            "$ref": "../metamodel.schema.yaml#/$defs/link_provenance_entries",
+            "maxProperties": 1,
+            "propertyNames": {
+              "$ref": "../metamodel.schema.yaml#/$defs/operation_ref"
+            }
+          }
+        }
+      }
+    }
+  }
+}

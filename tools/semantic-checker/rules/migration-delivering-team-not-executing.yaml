@@ -1,0 +1,20 @@
+engineVersion: "0.1"
+rules:
+  - id: migration-delivering-team-not-executing
+    severity: info
+    description: >-
+      A roadmap work item names a migration in `delivers_migrations` and is owned by a team that
+      neither is the migration's accountable team (`owned_by.team`) nor executes it
+      (`executed_by`). Either the team does part of the migration's work and belongs in its
+      `executed_by`, or the work item is owned by the wrong team. A migration with no
+      `executed_by` is executed by its accountable team. Nothing is reported where the work item
+      names no team owner, or where the migration names no accountable team and no executing
+      team. One finding per work item. Override per project via .blueprint-lint.yaml
+      (e.g. `migration-delivering-team-not-executing: off`).
+    find:
+      entity_type: WorkItem
+    check:
+      custom:
+        module: ./work-item-migration.mjs
+        export: migrationDeliveringTeamNotExecuting
+    message: 'Work item "{displayId}" ({name|''unnamed''}) is owned by {team}, which neither is accountable for nor executes {migrations}.'

@@ -8,6 +8,10 @@
  *   1. a migration is `applied` or `completed` while a work item naming it is `planned`;
  *   2. every active (non-cancelled) work item naming a migration is `achieved` while the
  *      migration is `draft`, `pending` or `planned`.
+ * - `migrationDeliveringTeamNotExecuting`: a work item delivering a migration is owned by a team
+ *   that is neither the migration's accountable team nor one of its executing teams. Teams are
+ *   compared as the graph resolves them (`owned_by` and `migration_executed_by` edges to a Team),
+ *   so `billing.TM001` and `TM001` compare as the entities they resolve to.
  */
 
 const CLOSED_MIGRATION_STATUSES = new Set(['cancelled', 'rolled-back']);
@@ -130,4 +134,117 @@ export function workItemMigrationStateDisagrees(model, subject) {
   }
 
   return { ok: true };
+}
+
+/**
+ * The teams a migration names, resolved: its accountable team and its executing teams. `null` when
+ * the comparison cannot be made: no team at all, or an executing team that did not resolve.
+ *
+ * @param {any} migration
+ * @param {Map<string, any>} byId
+ * @param {any[]} relations
+ * @returns {Set<string> | null}
+ */
+function migrationTeams(migration, byId, relations) {
+  const teams = new Set();
+  const executors = new Set();
+  for (const relation of relations) {
+    if (relation.source !== migration.id) {
+      continue;
+    }
+    const target = byId.get(relation.target);
+    if (!target) {
+      continue;
+    }
+    if (target.type !== 'Team') {
+      continue;
+    }
+    if (relation.type === 'owned_by') {
+      teams.add(target.id);
+    }
+    if (relation.type === 'migration_executed_by') {
+      teams.add(target.id);
+      executors.add(target.id);
+    }
+  }
+  const stated = Array.isArray(migration.data?.executed_by) ? migration.data.executed_by : [];
+  const statedTeams = new Set(stated.map((item) => item?.team).filter((team) => typeof team === 'string'));
+  if (executors.size < statedTeams.size) {
+    return null;
+  }
+  if (teams.size === 0) {
+    return null;
+  }
+  return teams;
+}
+
+/**
+ * @type {import('@archally/semantic-checker').CustomRuleFunction}
+ */
+export function migrationDeliveringTeamNotExecuting(model, subject) {
+  if (!subject) {
+    return { ok: true };
+  }
+  if (subject.type !== 'WorkItem') {
+    return { ok: true };
+  }
+  const byId = new Map(model.entities.map((entity) => [entity.id, entity]));
+  let owner = null;
+  for (const relation of model.relations) {
+    if (relation.type !== 'owned_by') {
+      continue;
+    }
+    if (relation.source !== subject.id) {
+      continue;
+    }
+    const target = byId.get(relation.target);
+    if (!target) {
+      continue;
+    }
+    if (target.type === 'Team') {
+      owner = target;
+    }
+  }
+  if (!owner) {
+    return { ok: true };
+  }
+  const outside = [];
+  const seen = new Set();
+  for (const relation of model.relations) {
+    if (relation.type !== 'work_item_delivers_migration') {
+      continue;
+    }
+    if (relation.source !== subject.id) {
+      continue;
+    }
+    if (seen.has(relation.target)) {
+      continue;
+    }
+    seen.add(relation.target);
+    const migration = byId.get(relation.target);
+    if (!migration) {
+      continue;
+    }
+    if (migration.type !== 'Migration') {
+      continue;
+    }
+    const teams = migrationTeams(migration, byId, model.relations);
+    if (!teams) {
+      continue;
+    }
+    if (teams.has(owner.id)) {
+      continue;
+    }
+    outside.push(entityLabel(migration));
+  }
+  if (outside.length === 0) {
+    return { ok: true };
+  }
+  return {
+    ok: false,
+    context: {
+      team: entityLabel(owner),
+      migrations: outside.join(', '),
+    },
+  };
 }

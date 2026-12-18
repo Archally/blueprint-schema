@@ -1,0 +1,13 @@
+engineVersion: "0.1"
+rules:
+  - id: stream-kpi-goal-disjoint
+    severity: warn
+    description: >-
+      A stream's KPI names a goal outside its resolved goal list. Indirect measures are allowed.
+    find:
+      entity_type: ValueStream
+    check:
+      custom:
+        module: ./goal-kpi-links.mjs
+        export: streamKpiGoalDisjoint
+    message: 'Value stream {stream} names metrics at {path} serving other goals ({metrics}). Its /goal_refs names {goals}.'

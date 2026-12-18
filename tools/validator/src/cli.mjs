@@ -243,7 +243,7 @@ function pickVersionDir(base, version) {
 }
 
 function parseArgs(argv) {
-  const args = { model: path.resolve(".blueprint/v2.8"), schemas: null, compat: false, schemaVersion: null, trackedRegister: null };
+  const args = { model: path.resolve(".blueprint/v2.8"), schemas: null, compat: false, schemaVersion: null, trackedRegister: null, structuredReport: false };
   let schemasExplicit = false;
   let versionOverride = null;
 
@@ -273,6 +273,8 @@ function parseArgs(argv) {
       i += 1;
     } else if (token === "--compat" || token === "-c") {
       args.compat = true;
+    } else if (token === "--structured-report") {
+      args.structuredReport = true;
     } else if (!token.startsWith("-")) {
       args.model = path.resolve(token);
     }
@@ -347,6 +349,26 @@ function main() {
     process.exit(2);
   }
 
+  const errorCount = result.schemaErrors.length + result.crossErrors.length;
+  const noFiles = result.filesValidated === 0;
+  const verdict = noFiles ? null : errorCount > 0
+    ? `FAILED with ${errorCount} error(s), ${result.warnings.length} warning(s).`
+    : `PASSED with ${result.warnings.length} warning(s).`;
+  const status = noFiles ? 2 : errorCount > 0 ? 1 : 0;
+
+  // The opt-in report pipe carries the original finding boundaries. The usual stdout and stderr
+  // still carry the validator's diagnostics, including when a run cannot establish a verdict.
+  if (args.structuredReport) {
+    fs.writeFileSync(3, JSON.stringify({
+      schemaErrors: result.schemaErrors,
+      crossRefErrors: result.crossErrors,
+      referenceSuggestions: result.referenceSuggestions ?? [],
+      gapWarnings: result.warnings,
+      errorCount,
+      verdict,
+    }));
+  }
+
   console.log(`${cyan("Model:")}     ${result.modelPath}`);
   console.log(`${cyan("Schemas:")}   ${args.schemas}`);
   if (args.schemaNote) console.log(args.schemaNote);
@@ -403,7 +425,7 @@ function main() {
   // wrong thing to tell its caller: the two outcomes are indistinguishable from the exit code, and
   // the silent one is the dangerous one. Measured 2026-09-02 on `.blueprint/v1` models: 0 validated,
   // 7 skipped, PASSED, exit 0.
-  if (result.filesValidated === 0) {
+  if (verdict === null) {
     console.log(
       redBold(
         result.filesSkipped > 0
@@ -413,15 +435,10 @@ function main() {
             `This is not a pass - nothing was checked.`,
       ),
     );
-    process.exit(2);
+  } else {
+    console.log(errorCount > 0 ? redBold(verdict) : greenBold(verdict));
   }
-
-  const errorCount = result.schemaErrors.length + result.crossErrors.length;
-  if (errorCount > 0) {
-    console.log(redBold(`FAILED with ${errorCount} error(s), ${result.warnings.length} warning(s).`));
-    process.exit(1);
-  }
-  console.log(greenBold(`PASSED with ${result.warnings.length} warning(s).`));
+  process.exitCode = status;
 }
 
 main();

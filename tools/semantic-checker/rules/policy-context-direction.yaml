@@ -1,0 +1,15 @@
+engineVersion: "0.1"
+rules:
+  - id: policy-context-direction
+    severity: warn
+    description: >-
+      A policy binding across two resolved contexts needs a compatible relationship. The reacting
+      context can be downstream or the pair can be unranked. Declared relationships take precedence
+      over relationships inferred from traffic or service imports.
+    find:
+      entity_type: Operation
+    check:
+      custom:
+        module: ./policy-context-direction.mjs
+        export: policyContextDirection
+    message: 'Operation "{displayId}" has a policy without a compatible context relationship (reacts_to): {claims}.'

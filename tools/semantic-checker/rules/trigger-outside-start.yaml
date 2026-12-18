@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: trigger-outside-start
+    severity: warn
+    description: >-
+      The first-listed fallback starts a process before the activity that holds its legacy trigger
+      operation. Check every resolved entry and report the authored places that hold the trigger.
+    find:
+      entity_type: Process
+    check:
+      custom:
+        module: ./trigger-outside-start.mjs
+        export: triggerOutsideStart
+    message: 'Process "{displayId}" has a triggering operation outside its fallback start: {triggers}.'

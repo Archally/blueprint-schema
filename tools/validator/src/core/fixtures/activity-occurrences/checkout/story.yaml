@@ -1,0 +1,48 @@
+version: "1.0.0"
+name: Checkout scenarios
+scope: checkout
+processes: []
+use_cases:
+  - id: checkout.UC001
+    name: Submit order
+    primary_actor: checkout.ACT001
+    processes: [orders.PRC001, orders.PRC002]
+    main_scenario:
+      - step: 1
+        id: UCS001
+        action: Submit the cart from the order editor
+        activity_step_ref: { process: orders.PRC001, activity: orders.PA001, step: PAS001 }
+      - step: 2
+        action: Review the submitted order
+        activity_step_ref: { process: orders.PRC001, activity: PA001, step: PAS002 }
+      - step: 3
+        id: UCS003
+        action: Repeat submission during a review
+        operation: orders:submit
+        link_provenance:
+          operation:
+            orders:submit: { certainty: confirmed }
+      - step: 4
+        action: Consider cancellation
+        operation: orders.CMD003
+      - step: 5
+        action: Return to the cart
+        ui_action: UAC001
+    alternative_flows:
+      - step: 2
+        condition: The order changed
+        action: Amend the order from the review screen
+        activity_step_ref: { process: orders.PRC002, activity: PA003, step: PAS001 }
+      - step: 4
+        condition: The customer wants to keep the order
+        action: Amend the order
+        operation: orders.CMD002
+  - id: checkout.UC002
+    name: Confirm the cart
+    primary_actor: checkout.ACT001
+    main_scenario:
+      - step: 1
+        action: Confirm the cart
+        operation: CMD001
+        screen: SCR001
+        ui_action: UAC001

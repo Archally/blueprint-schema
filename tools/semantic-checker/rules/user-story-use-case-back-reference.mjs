@@ -19,33 +19,53 @@
 const BACK_POINTER = 'user_story_use_case';
 const CANONICAL = 'use_case_user_story';
 
-/**
- * A user story that names its use case through the deprecated back-pointer, with the remedy each
- * named use case needs.
- *
- * @type {import('@archally/semantic-checker').CustomRuleFunction}
- */
+const indexes = new WeakMap();
+
+function index(model) {
+  let built = indexes.get(model);
+  if (built) return built;
+
+  const canonicalByStory = new Map();
+  const backlinksByStory = new Map();
+  for (const relation of model.relations ?? []) {
+    const source = relation.source ?? relation.source_entity_id;
+    const target = relation.target ?? relation.target_entity_id;
+    if (relation.type === CANONICAL) {
+      const current = canonicalByStory.get(target) ?? new Set();
+      current.add(source);
+      canonicalByStory.set(target, current);
+    }
+    if (relation.type === BACK_POINTER) {
+      const current = backlinksByStory.get(source) ?? [];
+      current.push(target);
+      backlinksByStory.set(source, current);
+    }
+  }
+  built = { canonicalByStory, backlinksByStory, byId: new Map(model.entities.map((entity) => [entity.id, entity])) };
+  indexes.set(model, built);
+  return built;
+}
+
+/** Directional link evidence keyed by resolved entity id. */
+export function userStoryUseCaseBacklinks(model, story) {
+  const { canonicalByStory, backlinksByStory } = index(model);
+  const canonical = canonicalByStory.get(story.id);
+  return (backlinksByStory.get(story.id) ?? []).map((useCase) => ({
+    useCase, carried: canonical?.has(useCase) ?? false,
+  }));
+}
+
+/** @type {import('@archally/semantic-checker').CustomRuleFunction} */
 export function userStoryUseCaseBackReference(model, subject) {
-  const storyId = subject && typeof subject === 'object' ? /** @type {any} */ (subject).id : undefined;
-  if (typeof storyId !== 'string') return { ok: true };
-
-  const carried = new Set();
-  for (const relation of model.relations) {
-    if (relation.type === CANONICAL && relation.target === storyId) carried.add(relation.source);
-  }
-
-  const byId = new Map(model.entities.map((entity) => [entity.id, entity]));
-  const cases = [];
-  for (const relation of model.relations) {
-    if (relation.type !== BACK_POINTER || relation.source !== storyId) continue;
-    const useCase = byId.get(relation.target);
-    const label = useCase?.displayId ?? relation.target;
-    cases.push(
-      carried.has(relation.target)
-        ? `${label} - already lists this story, so the back-pointer can go`
-        : `${label} - does NOT list this story, so add it to \`user_stories[]\` first`
-    );
-  }
-  if (cases.length === 0) return { ok: true };
+  if (!subject || typeof subject.id !== 'string') return { ok: true };
+  const links = userStoryUseCaseBacklinks(model, subject);
+  if (links.length === 0) return { ok: true };
+  const { byId } = index(model);
+  const cases = links.map(({ useCase, carried }) => {
+    const label = byId.get(useCase)?.displayId ?? useCase;
+    return carried
+      ? `${label} - already lists this story, so the back-pointer can go`
+      : `${label} - does NOT list this story, so add it to \`user_stories[]\` first`;
+  });
   return { ok: false, context: { count: String(cases.length), cases } };
 }

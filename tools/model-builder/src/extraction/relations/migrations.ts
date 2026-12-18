@@ -13,6 +13,7 @@ import { migrationDependencies } from '../../migration/migrationDependencies.js'
  *   Migration --migration_in_change_stream--> ChangeStream (`change_stream_ref`, both documents)
  *   Migration --migration_waits_on_inquiry--> Inquiry (`inquiry_refs[]`, both documents)
  *   Migration --motivation_refs (goal)-->     Goal    (`motivation_refs.goals[]`, both documents)
+ *   Migration --migration_executed_by-->      Team    (`executed_by[].team`, both documents)
  *
  * The goals a migration's author says it supports draw the type and predicate a decision's
  * `motivation_refs.goals` draws, so every reader of a goal's `motivation_refs` edges finds the
@@ -25,8 +26,10 @@ import { migrationDependencies } from '../../migration/migrationDependencies.js'
  * reason rides on the edge as `data.reason`: the item's own, or for an id only `depends_on` names,
  * the first entry of `depends_on_reasons` naming it. A dependency without a reason carries none; an
  * entry of `depends_on_reasons` naming a migration absent from `depends_on` draws no edge of its own
- * (semantic validation reports it). The team that carries a migration out (`owned_by`) is drawn
- * by the organizational ownership extractor, as for every other owned entity.
+ * (semantic validation reports it). The team accountable for a migration (`owned_by`) is drawn
+ * by the organizational ownership extractor, as for every other owned entity. The teams that carry
+ * it out (`executed_by`) are drawn here, only where the migration lists them: an absent list means
+ * the accountable team carries it out alone, and no edge is invented for that reading.
  *
  * ONLY DECLARED FIELDS. Two models in this corpus put `motivation_shift.goals_promoted`,
  * `organization_impact.ownership_after` and `scenario_refs` inside `migration.properties`, which is
@@ -99,6 +102,10 @@ export function extractMigrationRelations(entities: Entity[]): Relation[] {
     }
     if (typeof data.change_stream_ref === 'string') {
       push(RELATION_TYPE.MigrationInChangeStream, [data.change_stream_ref], seen);
+    }
+    if (Array.isArray(data.executed_by)) {
+      const teams = data.executed_by.map((item: unknown) => (item && typeof item === 'object' ? (item as Record<string, unknown>).team : undefined));
+      push(RELATION_TYPE.MigrationExecutedBy, teams, seen);
     }
   }
 

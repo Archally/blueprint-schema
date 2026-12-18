@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: context-owner-ambiguous
+    severity: warn
+    description: >-
+      A context has more than one distinct resolved accountable owner at the same precedence.
+      Several contexts can have the same owner. An explicit owner overrides the inherited default.
+    find:
+      entity_type: Context
+    check:
+      custom:
+        module: ./context-owner-ambiguous.mjs
+        export: contextOwnerAmbiguous
+    message: 'Context "{displayId}" has competing owned_by references ({basis}): {owners}.'

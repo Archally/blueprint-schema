@@ -52,7 +52,7 @@ test('empty and complete nonempty lists warn in both set-difference directions',
     assert.equal(issues.length, 1);
     assert.equal(issues[0].severity, 'warn');
     assert.match(issues[0].message, /operation-derived only: shop.US101 \(Capture an order\)/);
-    if (references.length > 0) assert.match(issues[0].message, /stated only: shop.US102 \(Amend an order\)/);
+    if (references.length > 0) assert.match(issues[0].message, /stated or materialized only: shop.US102 \(Amend an order\)/);
   }
 });
 
@@ -82,7 +82,7 @@ test('unresolved and ambiguous references remain explicit rather than disappeari
   assert.equal(issues[0].severity, 'warn');
   assert.match(issues[0].message, /ambiguous story reference shop.US101/);
   assert.match(issues[0].message, /unresolved story reference shop.US404/);
-  assert.doesNotMatch(issues[0].message, /stated only:/);
+  assert.doesNotMatch(issues[0].message, /stated or materialized only:/);
 });
 
 test('wrong-type story-shaped targets produce reference evidence but no ownership error', () => {

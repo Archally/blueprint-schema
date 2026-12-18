@@ -1,0 +1,12 @@
+engineVersion: "0.1"
+rules:
+  - id: roadmap-sprint-without-cadence
+    severity: warn
+    description: Sprint endpoints need a roadmap cadence unless overridden by explicit dates.
+    find:
+      entity_type: WorkItem
+    check:
+      custom:
+        module: ./roadmap-sprint-without-cadence.mjs
+        export: roadmapSprintWithoutCadence
+    message: 'Work item "{displayId}" uses sprint bounds at {paths} without an authored roadmap cadence.'

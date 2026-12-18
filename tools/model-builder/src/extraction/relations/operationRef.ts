@@ -1,6 +1,9 @@
 import type { Entity } from '../../model/types.js';
 import { ENTITY_TYPE } from '../../model/entityTypes.js';
-import { entityDomain, resolveOrPlaceholder } from './resolver.js';
+import { indexOperationKeys, isDomainKeyRef } from '../../../../validator/src/core/operation-keys.mjs';
+import { createPlaceholder, resolveOrPlaceholder } from './resolver.js';
+
+export { isDomainKeyRef };
 
 /**
  * Resolution for `operation_ref`, which is the ONE ref type in the schema with two legal shapes.
@@ -36,42 +39,22 @@ import { entityDomain, resolveOrPlaceholder } from './resolver.js';
  * parsed value cannot drift from itself.
  */
 
-/** `<domain>:<camelCaseKey>` - the schema's format 2, anchored so a stray colon cannot match. */
-const DOMAIN_KEY_REF = /^[a-z][a-z0-9-]*:[a-z][a-zA-Z0-9]*$/;
-
-/** Whether a ref string is written in the `domain:key` form. */
-export function isDomainKeyRef(ref: string): boolean {
-  return DOMAIN_KEY_REF.test(ref);
-}
-
 /**
  * Index Operation entities by every `<domain>:<key>` that may legally address them.
  *
- * A domain is taken from BOTH the entity's declared `_scope` and its file-origin directory, because
- * either can be what an author means by `domainRef` and in practice they agree. An entry that two
- * different operations could claim maps to `null`: an ambiguous ref is left unresolved so it surfaces
- * as a placeholder, rather than being silently bound to whichever entity was extracted first.
+ * The declared scope wins over the folder. The historical folder alias remains available where it
+ * does not collide with a canonical key. Ambiguous keys within either tier map to `null`.
  */
 export function buildOperationKeyIndex(entities: Entity[]): Map<string, string | null> {
+  const { effective } = indexOperationKeys(entities.flatMap(entity => {
+    const key = entity.data?._operation_key;
+    if (entity.type !== ENTITY_TYPE.Operation || typeof key !== 'string') return [];
+    return [{ file: entity.fileOrigin, scope: entity.data?._scope, key, declaration: entity.id }];
+  }));
   const index = new Map<string, string | null>();
-
-  for (const entity of entities) {
-    if (entity.type !== ENTITY_TYPE.Operation) continue;
-    const data = entity.data as Record<string, unknown> | undefined;
-    const key = data?._operation_key;
-    if (typeof key !== 'string' || !key) continue;
-
-    const scope = typeof data?._scope === 'string' ? data._scope : undefined;
-    const domains = new Set([entityDomain(entity), scope].filter((d): d is string => !!d));
-
-    for (const domain of domains) {
-      const refKey = `${domain}:${key}`;
-      const existing = index.get(refKey);
-      if (existing === undefined) index.set(refKey, entity.id);
-      else if (existing !== entity.id) index.set(refKey, null); // ambiguous: decline, do not guess
-    }
+  for (const [alias, declarations] of effective) {
+    index.set(alias, declarations.length === 1 ? declarations[0]! : null);
   }
-
   return index;
 }
 
@@ -91,6 +74,9 @@ export function resolveOperationRefOrPlaceholder(
   if (isDomainKeyRef(ref)) {
     const resolved = keyIndex.get(ref);
     if (resolved) return resolved;
+    const placeholder = createPlaceholder(ref);
+    if (!placeholders.has(placeholder.id)) placeholders.set(placeholder.id, placeholder);
+    return placeholder.id;
   }
   return resolveOrPlaceholder(ref, sourceDomain, allEntities, placeholders);
 }

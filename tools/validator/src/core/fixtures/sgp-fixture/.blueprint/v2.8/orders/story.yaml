@@ -1,0 +1,9 @@
+version: 1.0.0
+name: Orders
+scope: orders
+processes:
+  - id: orders.PRC001
+    title: Resume checkout
+    activities:
+      - id: orders.PA001
+        name: Retry checkout

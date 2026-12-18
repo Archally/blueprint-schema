@@ -46,14 +46,15 @@ describe('extractRoadmap', () => {
     expect(entities[0]!.id).toBe('default-roadmap.yaml-MS001');
   });
 
-  it('stores raw data on entity for relation resolvers', () => {
+  it('preserves milestone fields for relation resolvers and adds the authored location', () => {
     const milestone = { id: 'MS001', name: 'MVP', target_date: '2026-06-01', dependencies: ['MS002'] };
     const doc: ParsedBlueprintDocument = {
       data: { version: '1.0.0', milestones: [milestone] },
       filePath: 'roadmap.yaml',
     };
     const entities = extractRoadmap(doc);
-    expect(entities[0]!.data).toBe(milestone);
+    expect(entities[0]!.data).toEqual({ ...milestone, _roadmap: { path: '/milestones/0' } });
+    expect(milestone).not.toHaveProperty('_roadmap');
   });
 
   it('skips items without id', () => {
@@ -72,9 +73,11 @@ describe('extractRoadmap', () => {
   });
 
   it('extracts WorkItem entities recursively (epic → nested children, v2.7.2)', () => {
+    const cadence = { anchor_sprint: 10, anchor_start: '2026-03-01', sprint_length_days: 14 };
     const doc: ParsedBlueprintDocument = {
       data: {
         version: '1.0.0',
+        cadence,
         work_items: [
           {
             id: 'WI001', kind: 'epic', name: 'Survey Setup', description: 'MVP epic',
@@ -94,6 +97,12 @@ describe('extractRoadmap', () => {
     expect(workItems[0]!.id).toBe('orders-roadmap.yaml-WI001');
     expect(workItems[0]!.summary).toBe('Survey Setup');
     expect(workItems[0]!.description).toBe('MVP epic');
+    expect(workItems.map((item) => item.data?._roadmap)).toEqual([
+      { cadence, path: '/work_items/0' },
+      { cadence, path: '/work_items/0/children/0' },
+      { cadence, path: '/work_items/0/children/1' },
+      { cadence, path: '/work_items/0/children/1/children/0' },
+    ]);
   });
 
   it('extracts milestones and work_items together and skips work items without id', () => {
@@ -108,5 +117,6 @@ describe('extractRoadmap', () => {
     const entities = extractRoadmap(doc);
     expect(entities.filter((e) => e.type === ENTITY_TYPE.Milestone)).toHaveLength(1);
     expect(entities.filter((e) => e.type === ENTITY_TYPE.WorkItem)).toHaveLength(1);
+    expect(entities[1]!.data?._roadmap).toEqual({ path: '/work_items/1' });
   });
 });

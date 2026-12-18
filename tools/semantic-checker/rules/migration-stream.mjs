@@ -1,10 +1,12 @@
 /**
- * Three statements a migration makes about how it is carried out, checked where the schema cannot.
+ * Four statements a migration makes about how it is carried out, checked where the schema cannot.
  *
- * - `migrationWithoutTeamOwner`: a migration is carried out by one team, named in `owned_by.team`.
+ * - `migrationWithoutTeamOwner`: a migration has one accountable team, named in `owned_by.team`.
  *   One that names no owner, or names a department or party instead, cannot be placed with the team
- *   that does the work. A name alone is a complete owner statement for a unit the model does not
+ *   that answers for it. A name alone is a complete owner statement for a unit the model does not
  *   declare yet, and is not reported.
+ * - `migrationExecutedOnlyByOwner`: `executed_by` names only the accountable team, which is what an
+ *   absent list already says.
  * - `migrationReachDisagrees`: a migration may state its reach (`reach`) where its changes cannot show
  *   it. A context or domain its changes reach that the statement leaves out is reported. A stated one
  *   the changes never reach is reported only when every change was traced: while some change could
@@ -33,15 +35,38 @@ export const migrationWithoutTeamOwner = (_model, subject) => {
   if (subject?.type !== 'Migration') return { ok: true };
   const owner = asRecord(subject.data?.owned_by);
   if (!owner) {
-    return { ok: false, context: { finding: 'names no owner. State the team that carries it out in `owned_by.team`.' } };
+    return { ok: false, context: { finding: 'names no accountable team. State it in `owned_by.team`.' } };
   }
   if (stated(owner.team)) return { ok: true };
   const arm = ['department', 'party'].find((name) => stated(owner[name]));
   if (!arm) return { ok: true };
   return {
     ok: false,
-    context: { finding: `names a ${arm} (${owner[arm]}) as its owner. A migration is carried out by one team: name it in \`owned_by.team\`.` },
+    context: { finding: `names a ${arm} (${owner[arm]}) as its accountable owner. Name the one team accountable for it in \`owned_by.team\`.` },
   };
+};
+
+/** @param {any} _model @param {any} subject */
+export const migrationExecutedOnlyByOwner = (_model, subject) => {
+  if (subject?.type !== 'Migration') {
+    return { ok: true };
+  }
+  const executors = subject.data?.executed_by;
+  if (!Array.isArray(executors)) {
+    return { ok: true };
+  }
+  if (executors.length !== 1) {
+    return { ok: true };
+  }
+  const owner = asRecord(subject.data?.owned_by);
+  const ownerTeam = owner?.team;
+  if (!stated(ownerTeam)) {
+    return { ok: true };
+  }
+  if (asRecord(executors[0])?.team !== ownerTeam) {
+    return { ok: true };
+  }
+  return { ok: false, context: { team: String(ownerTeam) } };
 };
 
 /** @param {Array<{ id: string, provenance: string }>} items @param {string} provenance */

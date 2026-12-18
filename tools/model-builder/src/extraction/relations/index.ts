@@ -1,4 +1,6 @@
+import { graphOccurrences } from '../../activityOccurrences.js';
 import type { Entity, Relation, DocumentsBySchemaType } from '../../model/types.js';
+import { RELATION_TYPE } from '../../model/relationTypes.js';
 import { extractProductRelations } from './products.js';
 import { extractConceptRelations } from './concepts.js';
 import { extractRuleRelations } from './rules.js';
@@ -57,6 +59,29 @@ import { extractMigrationRelations } from './migrations.js';
 import { extractMigrationReachRelations } from './migrationReach.js';
 import { extractContractTrafficRelations } from './contractTraffic.js';
 
+function authoredEdgeValue(relation: Relation): string | undefined {
+  if (relation.type === RELATION_TYPE.Interaction) return JSON.stringify([relation.predicate]);
+  if (relation.type === RELATION_TYPE.ReactsTo) return JSON.stringify([relation.data?.policy]);
+  return undefined;
+}
+
+/** Qualify IDs only when the endpoints are shared by distinct authored verbs or policies. */
+function qualifyParallelEdges(relations: Relation[]): void {
+  const firstValueById = new Map<string, string>();
+  const parallelIds = new Set<string>();
+  for (const relation of relations) {
+    const value = authoredEdgeValue(relation);
+    if (value === undefined) continue;
+    const firstValue = firstValueById.get(relation.id);
+    if (firstValue === undefined) firstValueById.set(relation.id, value);
+    else if (firstValue !== value) parallelIds.add(relation.id);
+  }
+  for (const relation of relations) {
+    if (!parallelIds.has(relation.id)) continue;
+    relation.id = `${relation.id}--${encodeURIComponent(authoredEdgeValue(relation)!)}`;
+  }
+}
+
 /**
  * Build all relations from the entity list.
  *
@@ -75,6 +100,7 @@ export function buildRelations(
 ): { relations: Relation[]; addedEntities: Entity[] } {
   // Shared placeholder registry: same unresolvable ref → same Missing entity
   const placeholders = new Map<string, Entity>();
+  const occurrences = graphOccurrences(entities);
 
   // code_ref extraction produces both relations and synthetic CodeFile entities
   const { relations: codeRefRelations, codeFileEntities } = extractCodeRefRelations(entities);
@@ -97,7 +123,7 @@ export function buildRelations(
     ...extractArchContractRelations(entities, placeholders),
     ...extractArchDependencyRelations(entities, placeholders),
     ...extractSystemRelations(entities, placeholders),
-    ...buildStoryRelations(entities, placeholders),
+    ...buildStoryRelations(entities, placeholders, occurrences),
     ...extractOrgRelations(entities),
     ...extractOrgOwnershipRelations(entities, placeholders),
     ...extractStaffingRelations(entities, placeholders),
@@ -108,7 +134,7 @@ export function buildRelations(
     ...extractQuestionRelations(entities, placeholders),
     ...extractExampleValidatesRelations(entities, placeholders),
     ...extractUserStoryRelations(entities, placeholders),
-    ...extractUseCaseRelations(entities, placeholders),
+    ...extractUseCaseRelations(entities, placeholders, occurrences),
     ...extractRoadmapRelations(entities, placeholders),
     ...extractMotivationRelations(entities, placeholders, _documentsByType.motivation ?? []),
     ...extractInquiryRelations(entities, placeholders),
@@ -129,6 +155,7 @@ export function buildRelations(
     ...codeRefRelations,
   ];
 
+  qualifyParallelEdges(allRelations);
   // Deduplicate by relation id (guards against identical refs in same collection)
   const seen = new Set<string>();
   const direct = allRelations.filter((r) => {

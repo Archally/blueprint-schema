@@ -39,3 +39,13 @@ for (const [what, affects] of [
     assert.deepEqual(check(affects), { ok: true });
   });
 }
+
+for (const type of ['Goal', 'Risk', 'Assumption', 'Finding']) {
+  test(`${type} reports a pin named in the typed and kind lists`, () => {
+    const subject = { ...inquiry({ element_refs: ['CAP001'], capability_refs: ['CAP001'] }), type };
+    assert.deepEqual(inquiryPinNamedTwice({}, subject), {
+      ok: false,
+      context: { ids: 'CAP001', lists: '`capability_refs`' },
+    });
+  });
+}

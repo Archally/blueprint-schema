@@ -10,6 +10,7 @@ const LAYER = SCHEMA_TYPE_TO_LAYER['ui']!;
  * Extract UI entities from one ui document.
  *
  * Schema shape (flat arrays):
+ *   visual_components: [{ id, name, kind, ... }]
  *   screens: [{ id, name, ... }]
  *   actions: [{ id, screen, name, ... }]
  *   navigation: [{ id, from, to, ... }]
@@ -18,9 +19,13 @@ export function extractUI(doc: ParsedBlueprintDocument): Entity[] {
   const entities: Entity[] = [];
   const data = doc.data ?? {};
 
-  const screens = data.screens as Array<Record<string, unknown>> | undefined;
-  if (Array.isArray(screens)) {
-    for (const item of screens) {
+  const namedGroups = [
+    { items: data.screens, type: ENTITY_TYPE.Screen },
+    { items: data.visual_components, type: ENTITY_TYPE.VisualComponent },
+  ];
+  for (const { items, type } of namedGroups) {
+    if (!Array.isArray(items)) continue;
+    for (const item of items) {
       if (!item || typeof item !== 'object' || item.id == null) continue;
       const displayId = String(item.id);
       const id = makeInternalId(doc.scope, doc.filePath, displayId);
@@ -29,7 +34,7 @@ export function extractUI(doc: ParsedBlueprintDocument): Entity[] {
       entities.push({
         id,
         displayId,
-        type: ENTITY_TYPE.Screen,
+        type,
         layer: LAYER,
         fileOrigin: doc.filePath,
         summary: summary ?? name,

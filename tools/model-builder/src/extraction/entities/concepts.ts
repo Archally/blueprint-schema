@@ -2,6 +2,7 @@ import type { Entity } from '../../model/types.js';
 import { ENTITY_TYPE, SCHEMA_TYPE_TO_LAYER } from '../../model/entityTypes.js';
 import type { ParsedBlueprintDocument } from '../../model/types.js';
 import { makeInternalId } from './id.js';
+import { sourceScope } from '../../sourceScope.js';
 
 const LAYER = SCHEMA_TYPE_TO_LAYER['concepts']!;
 
@@ -24,8 +25,9 @@ function makeContextLink(doc: ParsedBlueprintDocument): {
   if (typeof contextName === 'string' && contextName.length > 0) {
     link._context_name = contextName;
   }
-  if (typeof doc.scope === 'string' && doc.scope.length > 0) {
-    link._scope = doc.scope;
+  const { declaredScope } = sourceScope(doc.filePath, data.scope ?? doc.scope);
+  if (declaredScope) {
+    link._scope = declaredScope;
   }
   return link;
 }
@@ -38,7 +40,7 @@ function toEntity(
   contextLink: ReturnType<typeof makeContextLink>,
 ): Entity {
   const displayId = String(item[idKey] ?? '');
-  const id = makeInternalId(doc.scope, doc.filePath, displayId);
+  const id = makeInternalId(contextLink._scope, doc.filePath, displayId);
   const summary = item.summary != null ? String(item.summary) : undefined;
   const term = item.name != null ? String(item.name) : item.term != null ? String(item.term) : undefined;
   const description = item.description != null ? String(item.description) : item.definition != null ? String(item.definition) : undefined;

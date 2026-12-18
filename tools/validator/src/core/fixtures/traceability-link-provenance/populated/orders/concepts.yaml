@@ -1,0 +1,13 @@
+version: "1.0.0"
+scope: orders
+actors:
+  - id: orders.ACT001
+    name: Customer
+    type: human
+concepts:
+  - id: orders.CN001
+    name: Order
+    definition: A customer's request to buy one or more products.
+  - id: orders.CN002
+    name: Order Line
+    definition: One product and quantity within an order.

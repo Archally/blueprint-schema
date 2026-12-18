@@ -38,8 +38,13 @@ function violationsByEntity(model) {
     const reasons = [];
     if (data.kind === 'feature') {
       if (candidates.length > 1) reasons.push('ambiguous declaration: cannot establish unique feature nesting');
-      if (!parent) reasons.push('requires an immediate capability parent; declared at root');
-      else if ((parent.kind ?? 'capability') !== 'capability') {
+      if (!parent && path !== null) {
+        reasons.push("requires an immediate capability parent; found in the top-level capabilities list; move it into a capability's children");
+      }
+      if (!parent && path === null) {
+        reasons.push('cannot establish a declaration path from the top-level capabilities list');
+      }
+      if (parent && (parent.kind ?? 'capability') !== 'capability') {
         reasons.push(`requires an immediate capability parent; parent ${parent.id} has kind ${parent.kind}`);
       }
       if (Array.isArray(data.children) && data.children.length > 0) reasons.push('must be a leaf; children is nonempty');
@@ -48,12 +53,17 @@ function violationsByEntity(model) {
       visitedEntities.add(entity);
       if (reasons.length === 0) continue;
       const entries = violations.get(entity.id) ?? new Set();
-      entries.add(`${file}:${path} (${data.id}): ${reasons.join('; ')}${candidates.length > 1 ? '; ambiguous declaration matches multiple entities' : ''}`);
+      const location = path === null ? file : `${file}:${path}`;
+      entries.add(`${location} (${data.id}): ${reasons.join('; ')}${candidates.length > 1 ? '; ambiguous declaration matches multiple entities' : ''}`);
       violations.set(entity.id, entries);
     }
     const next = new Set(ancestors).add(data);
-    if (Array.isArray(data.children)) data.children.forEach((child, index) =>
-      walk(child, data, file, `${path}.children[${index}]`, next, depth + 1));
+    if (Array.isArray(data.children)) {
+      data.children.forEach((child, index) => {
+        const childPath = path === null ? null : `${path}.children[${index}]`;
+        walk(child, data, file, childPath, next, depth + 1);
+      });
+    }
   }
   const rootCounts = new Map();
   function visitRoot(entity) {
@@ -63,8 +73,11 @@ function violationsByEntity(model) {
     walk(entity.data, null, file, `capabilities[${position}]`, new Set(), 0);
   }
   for (const entity of capabilities) if (!nested.has(entity)) visitRoot(entity);
-  // A malformed cycle can have no root. Inspect its declarations once, still bounded by ancestry.
-  for (const entity of capabilities) if (!visitedEntities.has(entity)) visitRoot(entity);
+  // A malformed cycle can have no root. Inspect it without assigning a top-level declaration path.
+  for (const entity of capabilities) {
+    if (visitedEntities.has(entity)) continue;
+    walk(entity.data, null, entity.fileOrigin ?? '', null, new Set(), 0);
+  }
   const result = new Map([...violations].map(([id, entries]) => [id, [...entries].sort()]));
   cache.set(model, result);
   return result;

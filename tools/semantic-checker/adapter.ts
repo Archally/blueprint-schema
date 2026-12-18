@@ -9,7 +9,7 @@ import type { BlueprintModel } from '@archally/blueprint-schema/model';
 
 /**
  * Blueprint relation types → the engine's canonical epistemic vocabulary (checker-IR contract §3).
- * Rename only — the edge direction already matches what the rules expect:
+ * Rename only - the edge direction already matches what the rules expect:
  *   `validates`            : test → rule          ⇒ rule has an INCOMING `validated-by`
  *   `question_answered_by` : question → operation ⇒ question has an OUTGOING `answered-by`
  * `produces` and all other types pass through unchanged (orphan-entities counts any edge).
@@ -68,13 +68,15 @@ export function toCheckableModel(model: BlueprintModel): CheckableModel {
     .filter((entry): entry is [string, string] => entry[1] !== undefined)
     .map(([id, plane]) => ({ id, plane }));
 
+  const { last_loaded, repositories } = model.metadata;
   return {
     schema: 'blueprint',
     structure: { planes, layers, slices: [] },
     entities,
     relations,
     metadata: {
-      builtAt: model.metadata.last_loaded ?? undefined,
+      builtAt: last_loaded ?? undefined,
+      ...(repositories !== undefined && { repositories }),
       entityTypeCounts: undefined,
       planeCounts: undefined,
       relationTypeCounts: undefined,

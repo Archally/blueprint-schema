@@ -1,4 +1,5 @@
 import { getSchemaForFile } from '../../schemaTypes.js';
+import { sourceScope } from '../../sourceScope.js';
 
 /**
  * Deterministic internal id: {domain}-{file}-{displayId}
@@ -9,15 +10,8 @@ export function makeInternalId(
   filePath: string | undefined,
   displayId: string
 ): string {
-  const domain = scope ?? domainFromPath(filePath);
-  const fileKey = filePath ? filePath.replace(/\\/g, '/').split('/').pop() ?? 'file' : 'file';
-  return `${domain}-${fileKey}-${displayId}`;
-}
-
-function domainFromPath(filePath: string | undefined): string {
-  if (!filePath) return 'default';
-  const segments = filePath.replace(/\\/g, '/').split('/').filter(Boolean);
-  return segments.length > 1 ? segments[0]! : 'default';
+  const { file, referenceScope } = sourceScope(filePath, scope);
+  return `${referenceScope ?? 'default'}-${file ?? 'file'}-${displayId}`;
 }
 
 /**

@@ -8,11 +8,13 @@
  * `deferred` went ahead without the answer it said it needed; that is reported as a warning, since a
  * model may record what happened. The inquiry's status is read from the model file that declares it.
  * An inquiry no model file declares has the status the applied migration documents give it, read in
- * the order of their ids and, within one, entity changes before property changes, as a replay applies
+ * dependency order and, within one, entity changes before property changes, as a replay applies
  * them; one only a migration not yet applied adds has no status yet and is not read.
  */
 
 import { detectSchemaType } from "./schema-types.mjs";
+import { migrationWaits } from "./migration-governance.mjs";
+import { orderMigrations } from "./migration-order.mjs";
 
 /** The inquiry statuses that leave the question unsettled. */
 const UNSETTLED = new Set(["open", "investigating", "deferred"]);
@@ -41,13 +43,26 @@ function appliedInquiryStatuses(documents) {
   const statuses = new Map();
   const applied = [];
   for (const { relFile, data } of documents) {
-    if (detectSchemaType(relFile) !== "migration") continue;
-    const migration = isRecord(data) ? data.migration : undefined;
-    if (!isRecord(migration)) continue;
-    if (migration.status !== "applied") continue;
-    applied.push({ id: typeof migration.id === "string" ? migration.id : "", changes: /** @type {Record<string, any>} */ (data).changes ?? {} });
+    if (!isRecord(data)) continue;
+    const type = detectSchemaType(relFile);
+    const programs = type === "migration" ? [data] :
+      type === "blueprint" && Array.isArray(data.migrations) ? data.migrations : [];
+    for (const program of programs) {
+      if (!isRecord(program)) continue;
+      const { migration, changes } = program;
+      if (!isRecord(migration) || migration.status !== "applied" || typeof migration.id !== "string") continue;
+      applied.push({ id: migration.id, changes: isRecord(changes) ? changes : {}, dependsOn: [...migrationWaits(migration).keys()] });
+    }
   }
-  applied.sort((left, right) => left.id.localeCompare(right.id, "en", { numeric: true }));
+  const occurrences = new Map();
+  for (const { id } of applied) occurrences.set(id, (occurrences.get(id) ?? 0) + 1);
+  const unique = applied.filter(({ id }) => occurrences.get(id) === 1);
+  const { ordered, blocked } = orderMigrations(unique);
+  const ambiguous = applied.filter(({ id }) => occurrences.get(id) > 1);
+  const byOrder = (/** @type {unknown} */ value) =>
+    (Array.isArray(value) ? value.filter(isRecord) : []).sort((left, right) =>
+      (typeof left.order === "number" ? left.order : Infinity) -
+      (typeof right.order === "number" ? right.order : Infinity));
   const record = (/** @type {unknown} */ body, /** @type {unknown} */ fallback) => {
     if (!isRecord(body)) return;
     const inquiry = typeof body.id === "string" ? body.id : fallback;
@@ -55,9 +70,8 @@ function appliedInquiryStatuses(documents) {
     if (typeof body.status !== "string") return;
     statuses.set(inquiry, body.status);
   };
-  for (const { changes } of applied) {
-    for (const change of Array.isArray(changes.entities) ? changes.entities : []) {
-      if (!isRecord(change)) continue;
+  for (const { changes } of ordered) {
+    for (const change of byOrder(changes.entities)) {
       if (change.entity_type !== "inquiry") continue;
       if (change.kind === "remove") {
         statuses.delete(change.target);
@@ -69,8 +83,7 @@ function appliedInquiryStatuses(documents) {
       }
       record(change.after, change.target);
     }
-    for (const change of Array.isArray(changes.properties) ? changes.properties : []) {
-      if (!isRecord(change)) continue;
+    for (const change of byOrder(changes.properties)) {
       if (change.kind !== "set") continue;
       if (change.property !== "status") continue;
       if (typeof change.target !== "string") continue;
@@ -79,6 +92,22 @@ function appliedInquiryStatuses(documents) {
       const knownInquiry = change.entity_type === "inquiry" || statuses.has(change.target);
       if (!knownInquiry) continue;
       statuses.set(change.target, change.value);
+    }
+  }
+  // An unapplied edit cannot establish a value. Even an earlier known value becomes uncertain
+  // if incomplete applied history could have changed it.
+  for (const { changes } of [...blocked, ...ambiguous]) {
+    for (const change of byOrder(changes.entities)) {
+      if (change.entity_type !== "inquiry") continue;
+      if (typeof change.target === "string") {
+        for (const target of change.target.split(",")) statuses.delete(target.trim());
+      }
+      for (const part of Array.isArray(change.after) ? change.after : [change.after]) {
+        if (isRecord(part) && typeof part.id === "string") statuses.delete(part.id);
+      }
+    }
+    for (const change of byOrder(changes.properties)) {
+      if (change.property === "status" && typeof change.target === "string") statuses.delete(change.target);
     }
   }
   return statuses;
@@ -100,7 +129,9 @@ export function inquiryStatuses(documents) {
     for (const inquiry of inquiries) {
       if (!inquiry || typeof inquiry !== "object") continue;
       const { id, status } = /** @type {Record<string, unknown>} */ (inquiry);
-      if (typeof id === "string" && typeof status === "string") statuses.set(id, status);
+      if (typeof id !== "string") continue;
+      if (typeof status === "string") statuses.set(id, status);
+      else statuses.delete(id);
     }
   }
   return statuses;

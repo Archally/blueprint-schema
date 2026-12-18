@@ -5,7 +5,6 @@ import { decisionOptionWithoutProsCons } from './decision-option-without-pros-co
 for (const retirement of [
   { status: 'deprecated' },
   { status: 'superseded' },
-  { links: { superseded_by: ['example.DC002'] } },
 ]) {
   test(`does not read rationale for ${JSON.stringify(retirement)}`, () => {
     const decision = {
@@ -31,16 +30,33 @@ test('reports malformed option values without crashing or inventing names', () =
   assert.equal(result.context.incomplete_options, 'A (unnamed option), B (unnamed option), C (unnamed option)');
 });
 
-test('does not read rationale for a decision a newer one replaces, with no reverse key written', () => {
-  const decision = {
-    id: 'example.DC001',
-    get rationale() {
-      throw new Error('Retired rationale must not be examined');
-    },
-  };
-  const model = { relations: [{ type: 'decision_supersedes', source: 'newer', target: 'older' }] };
-  assert.deepEqual(decisionOptionWithoutProsCons(model, { id: 'older', data: decision }), { ok: true });
-});
+for (const form of ['supersedes', 'superseded_by']) {
+  test(`only an accepted successor takes effect for links.${form}`, () => {
+    const older = {
+      id: 'older', type: 'Decision',
+      data: { id: 'DC001', status: 'landed', rationale: { options: ['Legacy'] },
+        ...(form === 'superseded_by' ? { links: { superseded_by: ['DC002'] } } : {}) },
+    };
+    const newer = {
+      id: 'newer', type: 'Decision',
+      data: { id: 'DC002', status: 'accepted',
+        ...(form === 'supersedes' ? { links: { supersedes: ['DC001'] } } : {}) },
+    };
+    // The builder normalizes either spelling into exactly this edge.
+    const build = (successor) => ({
+      entities: [older, successor],
+      relations: [{ type: 'decision_supersedes', source: 'newer', target: 'older' }],
+    });
+    assert.equal(decisionOptionWithoutProsCons(build(newer), older).ok, true);
+    for (const status of ['rejected', 'proposed', 'deprecated', undefined]) {
+      const inactive = { ...newer, data: { ...newer.data, status } };
+      assert.equal(decisionOptionWithoutProsCons(build(inactive), older).ok, false, status);
+    }
+    const landed = { ...newer, data: { ...newer.data, status: 'landed' } };
+    assert.equal(decisionOptionWithoutProsCons(build(landed), older).ok, true);
+    assert.equal(decisionOptionWithoutProsCons({ entities: [older], relations: [] }, older).ok, false);
+  });
+}
 
 test('a decision that replaces another is still examined', () => {
   const model = { relations: [{ type: 'decision_supersedes', source: 'newer', target: 'older' }] };

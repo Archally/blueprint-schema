@@ -18,6 +18,12 @@
  *   none     - no declared edge joins them: a person acted next, or a read ran, and the causal
  *              graph has nothing to say about that by design.
  *
+ * Two distinct targets one operation `produces` with mode `one_of` or `any` (the schema's default when no
+ * mode is stated) are alternative outcomes of that operation. Written next to each other in
+ * `steps`, they list what may happen, not a sequence the domain should join, so a pair of them no
+ * edge joins is not eligible: it is left out of both the count and the number of pairs it is
+ * counted against. A pair of them that a declared edge does join is classified as any other pair.
+ *
  * Two rules read this once. `activityStepsReverseCausalEdge` reports the reverse pairs; a pair
  * that is both forward and reverse (a cycle the model declares) is not a contradiction of the
  * order and is left alone. `activityStepsWithoutCausalEdge` counts the pairs no edge joins, so a
@@ -29,6 +35,9 @@
  * step naming an operation nothing declares is skipped here: that is a cross-reference finding,
  * not a statement about order.
  */
+
+/** Production modes whose targets are alternatives; `any` is the schema's default. */
+const ALTERNATIVE_MODES = new Set(['one_of', 'any']);
 
 /** @param {unknown} value @returns {Record<string, unknown>} */
 function recordOf(value) {
@@ -74,12 +83,15 @@ function resolvedActivities(subject) {
  * The declared causal edges as two maps: `produces` (source -> targets) and `reactsTo`
  * (reactor -> the events it reacts to, and integration event -> the domain events it translates). Both relation spellings are read, `source` / `target` and
  * `source_entity_id` / `target_entity_id`, so the rule holds whichever model hands it relations.
+ * A third map, `alternativeProducers` (target -> the operations that produce it with mode `one_of`
+ * or `any`), answers whether two targets are alternative outcomes of one operation.
  *
  * @param {{ relations?: unknown[] }} model
  */
-function causalEdges(model) {
+export function causalEdges(model) {
   const produces = new Map();
   const reactsTo = new Map();
+  const alternativeProducers = new Map();
   const add = (map, from, to) => {
     if (typeof from !== 'string' || typeof to !== 'string') return;
     if (!map.has(from)) map.set(from, new Set());
@@ -88,8 +100,10 @@ function causalEdges(model) {
   for (const relation of recordsOf(model.relations)) {
     const from = relation.source ?? relation.source_entity_id;
     const to = relation.target ?? relation.target_entity_id;
-    if (relation.type === 'produces') add(produces, from, to);
-    else if (relation.type === 'reacts_to' || relation.type === 'translates') add(reactsTo, from, to);
+    if (relation.type === 'produces') {
+      add(produces, from, to);
+      if (ALTERNATIVE_MODES.has(recordOf(relation.data).mode ?? 'any')) add(alternativeProducers, to, from);
+    } else if (relation.type === 'reacts_to' || relation.type === 'translates') add(reactsTo, from, to);
   }
   const has = (map, from, to) => map.get(from)?.has(to) === true;
   /** `a` leads to `b`: directly, through an event `b` reacts to, or because `b` reacts to `a`. */
@@ -98,7 +112,15 @@ function causalEdges(model) {
     for (const event of produces.get(a) ?? []) if (has(reactsTo, b, event)) return true;
     return false;
   };
-  return { forward };
+  /** `a` and `b` are distinct outcomes one operation produces as alternatives. */
+  const alternatives = (a, b) => {
+    if (a === b) return false;
+    const producersOfB = alternativeProducers.get(b);
+    if (!producersOfB) return false;
+    for (const producer of alternativeProducers.get(a) ?? []) if (producersOfB.has(producer)) return true;
+    return false;
+  };
+  return { forward, alternatives };
 }
 
 /**
@@ -106,7 +128,7 @@ function causalEdges(model) {
  * @param {unknown} subject
  */
 function classifyPairs(model, subject) {
-  const { forward } = causalEdges(model);
+  const { forward, alternatives } = causalEdges(model);
   const reversed = [];
   let edgeless = 0;
   let pairs = 0;
@@ -115,9 +137,11 @@ function classifyPairs(model, subject) {
       const first = activity.steps[index - 1];
       const second = activity.steps[index];
       if (!first || !second || first.id === second.id) continue;
-      pairs++;
       const ahead = forward(first.id, second.id);
       const behind = forward(second.id, first.id);
+      // Two alternative outcomes no edge joins are not a pair the domain should join.
+      if (!ahead && !behind && alternatives(first.id, second.id)) continue;
+      pairs++;
       if (behind && !ahead) reversed.push(`${activity.activityId}: ${first.ref} then ${second.ref}`);
       else if (!ahead && !behind) edgeless++;
     }
@@ -137,8 +161,9 @@ export function activityStepsReverseCausalEdge(model, subject) {
 }
 
 /**
- * How many adjacent steps no declared causal edge joins. Advisory: on a real model this is half of
- * all pairs, and nearly all of them are a person acting next or a read running.
+ * How many adjacent steps no declared causal edge joins, out of the eligible pairs: every adjacent
+ * pair of resolved, distinct steps except two alternative outcomes of one operation that no edge
+ * joins. Advisory: a counted pair is usually a person acting next or a read running.
  *
  * @type {import('@archally/semantic-checker').CustomRuleFunction}
  */

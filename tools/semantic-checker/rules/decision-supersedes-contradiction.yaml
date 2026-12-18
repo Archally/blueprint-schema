@@ -3,12 +3,11 @@ rules:
   - id: decision-supersedes-contradiction
     severity: info
     description: >-
-      A decision names itself in `links.supersedes` or `links.superseded_by`, or two decisions each
-      replace the other. A replacement runs from the newer decision to the older one, so neither
-      statement can be read as a replacement. The finding is reported once per decision naming itself
-      and once per pair, on the decision with the lower id. A project that wants these statements to
-      fail an authoring check raises the rule in .blueprint-lint.yaml
-      (e.g. `decision-supersedes-contradiction: error`).
+      A decision names itself in `links.supersedes` or `links.superseded_by`, two decisions
+      replace each other, or a larger group has circular replacement links. Both link forms
+      contribute to the graph. Circular groups and reciprocal pairs are reported on the
+      decision with the lowest id. Acyclic splits and merges are allowed. Override per project
+      through .blueprint-lint.yaml (e.g. `decision-supersedes-contradiction: error`).
     find:
       entity_type: Decision
     check:

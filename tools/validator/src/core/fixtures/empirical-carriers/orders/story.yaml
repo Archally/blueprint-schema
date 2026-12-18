@@ -1,0 +1,30 @@
+name: Orders story
+version: "1.0.0"
+scope: orders
+processes: []
+user_stories:
+  - id: orders.US001
+    actor: orders.ACT001
+    goal: reorder a past order in one step
+    provenance:
+      basis: claimed
+      certainty: probable
+      evidence:
+        - kind: interview
+          source: Customer interview round 2
+          summary: Four of six customers asked to repeat an earlier order.
+  # Older shape: a story with no provenance.
+  - id: orders.US002
+    actor: orders.ACT001
+    goal: see the delivery date before paying
+use_cases:
+  - id: orders.UC001
+    name: Reorder
+    primary_actor: orders.ACT001
+    provenance:
+      basis: inferred
+      evidence:
+        - kind: codebase-analysis
+          source: src/orders/reorder-controller.ts
+          summary: The controller copies the lines of an earlier order into a new basket.
+          certainty: probable

@@ -1,3 +1,5 @@
+import { orderMigrations } from '../../../validator/src/core/migration-order.mjs';
+
 /** Pure model replay primitives shared between Blueprint and Realm adapters. No loaders or domain DTOs. */
 export interface ReplayEntry {
   id: string;
@@ -36,7 +38,7 @@ export function getNestedProperty(object: Record<string, unknown>, path: string)
   const parts = path.split('.');
   let current: unknown = object;
   for (const part of parts) {
-    if (current == null || typeof current !== 'object') return undefined;
+    if (current == null || typeof current !== 'object' || !Object.hasOwn(current, part)) return undefined;
     current = (current as Record<string, unknown>)[part];
   }
   return current;
@@ -47,12 +49,17 @@ export function setNestedProperty(object: Record<string, unknown>, path: string,
   let current: Record<string, unknown> = object;
   for (let i = 0; i < parts.length - 1; i++) {
     const part = parts[i]!;
-    if (current[part] == null || typeof current[part] !== 'object') {
-      current[part] = {};
+    if (!Object.hasOwn(current, part) || current[part] == null || typeof current[part] !== 'object') {
+      Object.defineProperty(current, part, { value: {}, writable: true, enumerable: true, configurable: true });
     }
     current = current[part] as Record<string, unknown>;
   }
-  current[parts[parts.length - 1]!] = value;
+  const key = parts[parts.length - 1]!;
+  if (key === '__proto__') {
+    Object.defineProperty(current, key, { value, writable: true, enumerable: true, configurable: true });
+  } else {
+    current[key] = value;
+  }
 }
 
 export function deleteNestedProperty(object: Record<string, unknown>, path: string): void {
@@ -60,57 +67,28 @@ export function deleteNestedProperty(object: Record<string, unknown>, path: stri
   let current: Record<string, unknown> = object;
   for (let i = 0; i < parts.length - 1; i++) {
     const part = parts[i]!;
-    if (current[part] == null || typeof current[part] !== 'object') return;
+    if (!Object.hasOwn(current, part) || current[part] == null || typeof current[part] !== 'object') return;
     current = current[part] as Record<string, unknown>;
   }
   delete current[parts[parts.length - 1]!];
 }
 
-/** Blueprint-compatible topology: only the initial ready queue is sorted; external deps are skipped. */
-export function orderReplay<Entry extends ReplayEntry>(migrations: Entry[]): Entry[] {
-  if (migrations.length <= 1) return [...migrations];
-
-  const byId = new Map<string, Entry>();
-  for (const migration of migrations) byId.set(migration.id, migration);
-
-  const inDegree = new Map<string, number>();
-  const dependents = new Map<string, string[]>();
-  for (const migration of migrations) {
-    inDegree.set(migration.id, 0);
-    dependents.set(migration.id, []);
+/** Order replay in source order, with an optional explicit source-path ordering. */
+export function orderReplay<Entry extends ReplayEntry>(
+  migrations: Entry[],
+  comparePaths?: (left: string, right: string) => number,
+): Entry[] {
+  const source = comparePaths
+    ? [...migrations].sort((left, right) => comparePaths(left.filePath ?? '', right.filePath ?? ''))
+    : migrations;
+  if (new Set(source.map(({ id }) => id)).size !== source.length) {
+    throw new MigrationError('Duplicate executable migration ID');
   }
-
-  for (const migration of migrations) {
-    for (const dependencyId of migration.dependsOn) {
-      if (!byId.has(dependencyId)) continue; // external prerequisite - adapter decides whether it is satisfied
-      inDegree.set(migration.id, (inDegree.get(migration.id) ?? 0) + 1);
-      dependents.get(dependencyId)!.push(migration.id);
-    }
+  const { ordered, cycles } = orderMigrations(source, { allowExternal: true });
+  if (cycles.length > 0) {
+    throw new MigrationError(`Circular dependency: ${cycles[0].join(' -> ')}`);
   }
-
-  const queue = migrations
-    .filter((migration) => (inDegree.get(migration.id) ?? 0) === 0)
-    .sort((left, right) => (left.filePath ?? left.id).localeCompare(right.filePath ?? right.id))
-    .map((migration) => migration.id);
-
-  const result: Entry[] = [];
-  while (queue.length > 0) {
-    const id = queue.shift()!;
-    result.push(byId.get(id)!);
-    for (const dependentId of dependents.get(id) ?? []) {
-      const degree = (inDegree.get(dependentId) ?? 1) - 1;
-      inDegree.set(dependentId, degree);
-      if (degree === 0) queue.push(dependentId);
-    }
-  }
-
-  if (result.length !== migrations.length) {
-    const stuck = migrations
-      .filter((migration) => !result.some((orderedMigration) => orderedMigration.id === migration.id))
-      .map((migration) => migration.id);
-    throw new MigrationError(`Circular dependency: ${stuck.join(', ')}`);
-  }
-  return result;
+  return ordered;
 }
 
 export function sortByOrder(changes: Record<string, unknown>[]): Record<string, unknown>[] {
@@ -296,15 +274,17 @@ export function applyPropertyChange(
 }
 
 export interface ReplayAdapter<Model, Entry extends ReplayEntry, Derived> {
+  beginTransaction?(model: Model): { working: Model; commit(): Model };
   initialize(model: Model): Derived;
   validate(model: Model, migration: Entry): { errors: Diagnostic[]; warnings: Diagnostic[] };
   expandErrors(migration: Entry, errors: Diagnostic[]): Diagnostic[];
-  apply(model: Model, migration: Entry): void;
+  apply(model: Model, migration: Entry, warnings: Diagnostic[]): void;
+  applyErrors?(error: unknown): Diagnostic[] | undefined;
   rebuild(model: Model, derived: Derived): Derived;
   validateAfter?(model: Model, migration: Entry): Diagnostic[];
 }
 
-/** Clone, validate, apply and rebuild through domain hooks. A refused batch returns no model. */
+/** Validate, apply and rebuild in an isolated working model. Commit only after the whole batch passes. */
 export function replayValidated<Model, Entry extends ReplayEntry, Derived>(
   baseModel: Model,
   ordered: Entry[],
@@ -312,7 +292,8 @@ export function replayValidated<Model, Entry extends ReplayEntry, Derived>(
 ): { validation: ReplayValidation; model: Model | null } {
   const errors: Diagnostic[] = [];
   const warnings: Diagnostic[] = [];
-  const workingModel = structuredClone(baseModel);
+  const transaction = adapter.beginTransaction?.(baseModel);
+  const workingModel = transaction ? transaction.working : structuredClone(baseModel);
   let derived = adapter.initialize(workingModel);
   for (const migration of ordered) {
     const validation = adapter.validate(workingModel, migration);
@@ -322,9 +303,14 @@ export function replayValidated<Model, Entry extends ReplayEntry, Derived>(
       return { validation: { valid: false, errors, warnings }, model: null };
     }
     try {
-      adapter.apply(workingModel, migration);
+      adapter.apply(workingModel, migration, warnings);
       derived = adapter.rebuild(workingModel, derived);
     } catch (error) {
+      const diagnostics = adapter.applyErrors?.(error);
+      if (diagnostics) {
+        errors.push(...adapter.expandErrors(migration, diagnostics));
+        return { validation: { valid: false, errors, warnings }, model: null };
+      }
       const message = error instanceof MigrationError ? error.message : String(error);
       errors.push({ path: migration.id, message: `Apply failed: ${message}` });
       return { validation: { valid: false, errors, warnings }, model: null };
@@ -337,7 +323,7 @@ export function replayValidated<Model, Entry extends ReplayEntry, Derived>(
       }
     }
   }
-  return { validation: { valid: true, errors, warnings }, model: workingModel };
+  return { validation: { valid: true, errors, warnings }, model: transaction ? transaction.commit() : workingModel };
 }
 
 export type ChangePhase = 'entities' | 'properties' | 'relationships' | 'meta';

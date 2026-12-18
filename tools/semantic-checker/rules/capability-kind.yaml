@@ -3,9 +3,10 @@ rules:
   - id: capability-kind
     severity: error
     description: >-
-      A feature is a leaf capability nested immediately under a capability. Omitted kind means
-      capability at every depth. Declaration paths determine parents, independently of level,
-      tags and realization ancestry. Each finding retains file, scoped id and nesting paths.
+      A feature is a leaf nested in a capability's children. Its parent can be at any supported
+      declaration depth. Omitted kind means capability at every depth. Declaration paths determine
+      parents, independently of level, tags and realization ancestry. Findings include the file,
+      scoped id and declaration path when that path can be established.
     find:
       entity_type: Capability
     check:

@@ -1,0 +1,30 @@
+{
+  "schema_release": "2.8.123",
+  "provenance": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "Epistemic provenance for a design-plane entity discovered or authored with varying confidence (e.g. brownfield reverse-engineering). Complements code_refs: code_refs say WHERE the entity is implemented; provenance says HOW SURE the modeling judgement is and on WHAT evidence, and modeling_choice says WHY the model represents the entity this way.\n",
+    "properties": {
+      "discovery_stage": {
+        "$ref": "#/$defs/discovery_stage",
+        "description": "Epistemic maturity of this design entity."
+      },
+      "certainty": {
+        "$ref": "#/$defs/certainty",
+        "description": "Confidence in this design entity or its modeling judgement."
+      },
+      "evidence": {
+        "$ref": "#/$defs/evidence",
+        "description": "Evidence chain justifying discovery_stage and certainty."
+      },
+      "modeling_choice": {
+        "type": "string",
+        "pattern": "\\S",
+        "description": "Why the model represents this element or link the way it does, where a reader or a later modeller could reasonably expect another representation: one concept rather than several, an attribute rather than a concept, a boundary drawn here rather than there. Not why the element exists in the business (a rule's `rationale`), not what it is (`description`), and not what changed in the model or when (the model's version history). One to three sentences.\n",
+        "examples": [
+          "One concept with attribute values rather than one concept per attribute group: every group is stored in one table and behaves the same, so a size and a colour differ only in data."
+        ]
+      }
+    }
+  }
+}

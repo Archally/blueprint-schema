@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: code-ref-path-invalid
+    severity: warn
+    description: >-
+      A code reference should name a repository-relative path. This check compares only the written
+      text. Existence and containment beneath a repository root are checked when a reader opens a file.
+    find:
+      all: true
+    check:
+      custom:
+        module: ./code-ref-path-invalid.mjs
+        export: codeRefPathInvalid
+    message: 'Element "{displayId}" has a non-portable path at {fields}. Use a repository-relative path or org/repo#path.'

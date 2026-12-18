@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: leverage-dependency-cycle
+    severity: warn
+    description: >-
+      A leverage point is its own prerequisite, directly or through other leverage points.
+      Report one warning per component using resolved dependent-to-prerequisite edges.
+    find:
+      entity_type: LeveragePoint
+    check:
+      custom:
+        module: ./leverage-dependency-cycle.mjs
+        export: leverageDependencyCycle
+    message: 'Leverage prerequisites at {path} cycle among {members}. Witness: {witness}.'

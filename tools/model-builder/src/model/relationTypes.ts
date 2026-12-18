@@ -182,6 +182,14 @@ export const RELATION_TYPE = {
   // story.schema: a gate's evaluated_by, rule and evidence concept, from its process; the edge data
   // names the activity, the gate's key and the field (`role`).
   ActivityGate: 'activity_gate',
+  // story.schema: a capability an activity states it uses (activities[].capabilities[]), from its
+  // process; the edge data names the activity and `origin: stated`. The capabilities an activity's
+  // operations reach stay on `process_supports_capability`, which is derived.
+  ActivityCapability: 'activity_capability',
+  // story.schema: a use case an activity places on itself (activities[].use_cases[]), from its
+  // process; the edge data names the activity and `origin: stated`. It says where in the process the
+  // use case occurs; the use case's own `processes` list stays on `use_case_process`.
+  ActivityUseCase: 'activity_use_case',
   // org.schema: party structurally contains department
   OrgContainsDept: 'org_contains_dept',
   // org.schema: department has team
@@ -190,6 +198,11 @@ export const RELATION_TYPE = {
   OrgContainsTeam: 'org_contains_team',
   // ui.schema: screen uses/displays model
   ScreenUsesModel: 'screen_uses_model',
+  ScreenUsesComponent: 'screen_uses_component',
+  VisualComponentContains: 'visual_component_contains',
+  VisualComponentDependsOn: 'visual_component_depends_on',
+  VisualComponentSupersedes: 'visual_component_supersedes',
+  VisualComponentUsesModel: 'visual_component_uses_model',
   // ui.schema: screen motivated by goal
   ScreenMotivatedBy: 'screen_motivated_by',
   // ui.schema: screen shaped by decision
@@ -200,6 +213,7 @@ export const RELATION_TYPE = {
   ScreenProcess: 'screen_process',
   // ui.schema: action belongs to screen
   ActionOnScreen: 'action_on_screen',
+  ActionInComponent: 'action_in_component',
   // ui.schema: action triggers operation
   ActionTriggersOperation: 'action_triggers_operation',
   // ui.schema: navigation source screen
@@ -353,6 +367,9 @@ export const RELATION_TYPE = {
   AssumptionRisk: 'assumption_risk',
   // value-stream.schema (v2.6): value stream stage references capability (stages[].capabilities[])
   ValueStreamCapability: 'value_stream_capability',
+  // value-stream.schema: an operating process a stage names (stages[].processes[]), from its value
+  // stream; the edge data names the stage by index and name, since two stages may share a name.
+  StageProcess: 'stage_process',
   // value-stream.schema (v2.6): value stream references goal (goal_refs[])
   ValueStreamGoal: 'value_stream_goal',
   // value-stream.schema (v2.6): value stream references KPI (metrics[])
@@ -574,6 +591,10 @@ export const RELATION_TYPE = {
   WorkItemBlockedBy: 'work_item_blocked_by',
   // roadmap.schema (v2.8.109): work item delivers migration (work_item.delivers_migrations[])
   WorkItemDeliversMigration: 'work_item_delivers_migration',
+  // migration.schema (v2.8.121): Migration -> Team, one edge per resolved item of `executed_by[].team`:
+  // a team that carries the migration out. Distinct from `owned_by`, the one team accountable for
+  // it. PREFIXED with the source type, as every other edge a migration draws is.
+  MigrationExecutedBy: 'migration_executed_by',
   // roadmap.schema (v2.7.2): roadmap item (milestone|work_item) advances goal (advances_goals[])
   RoadmapAdvancesGoal: 'roadmap_advances_goal',
   // roadmap.schema (v2.7.2): roadmap item mitigates risk (mitigates_risks[])

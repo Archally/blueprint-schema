@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: process-end-source-unresolved
+    severity: warn
+    description: >-
+      Each explicitly attached end source should name one activity in the same process.
+      Unresolved sources can occur alongside valid sources, even on an attached end.
+    find:
+      entity_type: Process
+    check:
+      custom:
+        module: ./process-end-source-unresolved.mjs
+        export: processEndSourceUnresolved
+    message: 'Process "{displayId}" has unresolved end sources: {sources}.'

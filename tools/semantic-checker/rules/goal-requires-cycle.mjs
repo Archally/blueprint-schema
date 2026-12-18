@@ -19,7 +19,7 @@ const byCodeUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
  * @param {Map<string, string[]>} adjacency
  * @returns {string[][]}
  */
-function stronglyConnectedComponents(nodes, adjacency) {
+export function stronglyConnectedComponents(nodes, adjacency) {
   const indexOf = new Map();
   const lowLink = new Map();
   const onStack = new Set();

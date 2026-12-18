@@ -3,6 +3,7 @@ import { ENTITY_TYPE } from '../../model/entityTypes.js';
 import { SCHEMA_TYPE_TO_LAYER } from '../../model/entityTypes.js';
 import type { ParsedBlueprintDocument } from '../../model/types.js';
 import { makeInternalId } from './id.js';
+import { sourceScope } from '../../sourceScope.js';
 
 const LAYER = SCHEMA_TYPE_TO_LAYER['domain']!;
 const QUESTION_TYPE = ENTITY_TYPE.Question;
@@ -18,17 +19,7 @@ function readMessageTraitList(rawValue: unknown): string[] {
 }
 
 function contextKeyOfDocument(filePath: string | undefined, scope: unknown): string {
-  if (typeof scope === 'string' && scope.trim().length > 0) {
-    return scope.trim();
-  }
-  if (typeof filePath === 'string') {
-    const normalized = filePath.replace(/\\/g, '/');
-    const slashIndex = normalized.indexOf('/');
-    if (slashIndex > 0) {
-      return normalized.slice(0, slashIndex);
-    }
-  }
-  return '';
+  return sourceScope(filePath, scope).referenceScope ?? '';
 }
 
 /**
@@ -85,8 +76,9 @@ function makeContextLink(doc: ParsedBlueprintDocument): {
   if (typeof contextName === 'string' && contextName.length > 0) {
     link._context_name = contextName;
   }
-  if (typeof doc.scope === 'string' && doc.scope.length > 0) {
-    link._scope = doc.scope;
+  const { declaredScope } = sourceScope(doc.filePath, data.scope ?? doc.scope);
+  if (declaredScope) {
+    link._scope = declaredScope;
   }
   return link;
 }
@@ -104,7 +96,7 @@ export function extractDomain(doc: ParsedBlueprintDocument): Entity[] {
     if (!op || typeof op !== 'object') {
       continue;
     }
-    const id = makeInternalId(doc.scope, doc.filePath, displayId);
+    const id = makeInternalId(contextLink._scope, doc.filePath, displayId);
     const name = op.name != null ? String(op.name) : displayId;
     const summary = op.summary != null ? String(op.summary) : undefined;
     const description = op.description != null ? String(op.description) : undefined;
@@ -135,7 +127,7 @@ export function extractDomain(doc: ParsedBlueprintDocument): Entity[] {
   const errorEntries = iterateOperations(errors);
   for (const { op: errorItem, displayId: errorDisplayId } of errorEntries) {
     if (!errorItem || typeof errorItem !== 'object') continue;
-    const errorId = makeInternalId(doc.scope, doc.filePath, errorDisplayId);
+    const errorId = makeInternalId(contextLink._scope, doc.filePath, errorDisplayId);
     const errorName = errorItem.name != null ? String(errorItem.name) : errorDisplayId;
     const errorSummary = errorItem.summary != null ? String(errorItem.summary) : undefined;
     const errorDescription = errorItem.description != null ? String(errorItem.description) : undefined;
@@ -158,7 +150,7 @@ export function extractDomain(doc: ParsedBlueprintDocument): Entity[] {
     for (const q of questions) {
       if (!q || typeof q !== 'object' || q.id == null) continue;
       const qDisplayId = String(q.id);
-      const qId = makeInternalId(doc.scope, doc.filePath, qDisplayId);
+      const qId = makeInternalId(contextLink._scope, doc.filePath, qDisplayId);
       const statement = q.statement != null ? String(q.statement) : undefined;
       const qName = q.name != null ? String(q.name) : undefined;
       const qSummary = q.summary != null ? String(q.summary) : undefined;
@@ -204,7 +196,7 @@ export function inheritContextMessageTraits(
     if (traits.length === 0) {
       continue;
     }
-    const contextKey = contextKeyOfDocument(document.filePath, document.scope ?? document.data?.scope);
+    const contextKey = contextKeyOfDocument(document.filePath, document.data?.scope ?? document.scope);
     if (!traitsByContext.has(contextKey)) {
       traitsByContext.set(contextKey, traits);
     }

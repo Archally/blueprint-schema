@@ -1,0 +1,7 @@
+version: "1.0.0"
+schemaVersion: "2.8.0"
+name: Traceability Evidence Shop
+description: >-
+  A small shop whose traceability links state evidence of their own: the operations a story and a
+  use case name, what a test validates, how a capability is realized, the concepts a rule
+  constrains and what a decision affects.

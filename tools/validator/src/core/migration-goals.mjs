@@ -14,11 +14,7 @@
 
 import { detectSchemaType } from "./schema-types.mjs";
 import { migrationKindOf } from "./migration-kinds.mjs";
-
-/** @param {unknown} value @returns {value is Record<string, unknown>} */
-function isRecord(value) {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
+import { isRecord } from "./record.mjs";
 
 /** @param {Set<string>} goals @param {unknown} body */
 function addBodyId(goals, body) {

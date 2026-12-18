@@ -1,0 +1,6 @@
+version: "1.0.0"
+schemaVersion: "2.8.0"
+name: Assertion Basis Shop
+description: >-
+  A small shop whose elements and one traceability link state how each assertion was
+  established, beside how confident the model is and what evidence it rests on.

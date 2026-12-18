@@ -1,0 +1,89 @@
+engineVersion: "0.1"
+rules:
+  - id: lifecycle-unknown-initial-state
+    severity: warn
+    description: The initial state must belong to this concept’s lifecycle vocabulary.
+    find:
+      entity_type: Concept
+    check:
+      custom:
+        module: ./concept-lifecycle.mjs
+        export: lifecycleUnknownInitialState
+    message: '{problems}'
+
+  - id: lifecycle-unknown-terminal-state
+    severity: warn
+    description: Each terminal state must belong to this concept’s lifecycle vocabulary.
+    find:
+      entity_type: Concept
+    check:
+      custom:
+        module: ./concept-lifecycle.mjs
+        export: lifecycleUnknownTerminalState
+    message: '{problems}'
+
+  - id: lifecycle-unknown-transition-from
+    severity: warn
+    description: The source state must belong to the transition owner’s lifecycle vocabulary.
+    find:
+      entity_type: TransitionRule
+    check:
+      custom:
+        module: ./concept-lifecycle.mjs
+        export: lifecycleUnknownTransitionFrom
+    message: '{problems}'
+
+  - id: lifecycle-unknown-transition-to
+    severity: warn
+    description: The destination state must belong to the transition owner’s lifecycle vocabulary.
+    find:
+      entity_type: TransitionRule
+    check:
+      custom:
+        module: ./concept-lifecycle.mjs
+        export: lifecycleUnknownTransitionTo
+    message: '{problems}'
+
+  - id: lifecycle-unreachable-state
+    severity: warn
+    description: A state cannot be reached from the valid initial state along valid owned transitions.
+    find:
+      entity_type: Concept
+    check:
+      custom:
+        module: ./concept-lifecycle.mjs
+        export: lifecycleUnreachableState
+    message: '{problems}'
+
+  - id: lifecycle-isolated-state
+    severity: warn
+    description: A lifecycle state has no valid incoming or outgoing owned transition.
+    find:
+      entity_type: Concept
+    check:
+      custom:
+        module: ./concept-lifecycle.mjs
+        export: lifecycleIsolatedState
+    message: '{problems}'
+
+  - id: lifecycle-outgoing-terminal
+    severity: warn
+    description: An owned transition leaves a state the concept declares terminal.
+    find:
+      entity_type: TransitionRule
+    check:
+      custom:
+        module: ./concept-lifecycle.mjs
+        export: lifecycleOutgoingTerminal
+    message: '{problems}'
+
+  - id: lifecycle-transition-wrong-owner
+    severity: warn
+    description: A listed transition declares a different concept as its owner.
+    find:
+      entity_type: Concept
+    check:
+      custom:
+        module: ./concept-lifecycle.mjs
+        export: lifecycleTransitionWrongOwner
+    message: '{problems}'

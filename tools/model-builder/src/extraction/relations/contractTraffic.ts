@@ -113,10 +113,11 @@ interface TrafficAccumulator {
   brokerIds: Set<string>;
 }
 
-function protocolOf(contract: Entity): string | null {
-  const type = (contract.data as { _contractType?: unknown } | undefined)?._contractType;
-  if (typeof type !== 'string') return null;
-  return PROTOCOL_BY_CONTRACT_TYPE[type] ?? null;
+export function contractTransportOf(contract: Entity): { protocol: string; surface: string } | null {
+  const kind = contract.data?._contractType;
+  if (typeof kind !== 'string' || !Object.hasOwn(PROTOCOL_BY_CONTRACT_TYPE, kind)) return null;
+  const protocol = PROTOCOL_BY_CONTRACT_TYPE[kind];
+  return { protocol, surface: SURFACE_BY_CONTRACT_TYPE[kind] ?? protocol };
 }
 
 /**
@@ -172,11 +173,9 @@ export function extractContractTrafficRelations(
     if (!serviceId) return null;
     const contextId = contextByService.get(serviceId);
     if (!contextId) return null;
-    const protocol = protocolOf(contract);
-    if (!protocol) return null;
-    const type = (contract.data as { _contractType?: unknown } | undefined)?._contractType as string;
-    const surface = SURFACE_BY_CONTRACT_TYPE[type] ?? protocol;
-    return { contextId, protocol, surface, brokerId: brokerOf(contract), witnesses: [contractWitness(contract, 'declaration', {})] };
+    const transport = contractTransportOf(contract);
+    if (!transport) return null;
+    return { contextId, ...transport, brokerId: brokerOf(contract), witnesses: [contractWitness(contract, 'declaration', {})] };
   }
 
   // operation -> who provides it and who consumes it, per protocol.

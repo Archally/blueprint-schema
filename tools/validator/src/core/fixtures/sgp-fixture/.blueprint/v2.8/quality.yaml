@@ -1,0 +1,5 @@
+version: 1.0.0
+resilience:
+  - id: RES001
+    name: Resume checkout after a queue interruption
+    type: failover

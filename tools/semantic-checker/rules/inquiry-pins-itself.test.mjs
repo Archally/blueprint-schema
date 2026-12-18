@@ -21,6 +21,13 @@ for (const [what, id, affects] of [
   });
 }
 
-test('silent for an entity that is not an inquiry', () => {
-  assert.deepEqual(inquiryPinsItself({}, { type: 'Risk', displayId: 'RSK001', data: { affects: { element_refs: ['RSK001'] } } }), { ok: true });
+test('silent for an entity outside the five concern types', () => {
+  assert.deepEqual(inquiryPinsItself({}, { type: 'Concept', displayId: 'RSK001', data: { affects: { element_refs: ['RSK001'] } } }), { ok: true });
 });
+
+for (const [type, id] of [['Goal', 'GL001'], ['Risk', 'RSK001'], ['Assumption', 'ASM001'], ['Finding', 'FN001']]) {
+  test(`${type} reports its own id in element_refs`, () => {
+    const subject = { ...inquiry(id, { element_refs: [id] }), type };
+    assert.deepEqual(inquiryPinsItself({}, subject), { ok: false });
+  });
+}

@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: visual-component-supersedes-cycle
+    severity: warn
+    description: >-
+      A component cannot be its own successor through a chain of replacements. Each resolved
+      replacement cycle is reported once. The validator handles direct self-references.
+    find:
+      entity_type: VisualComponent
+    check:
+      custom:
+        module: ./visual-component-supersedes-cycle.mjs
+        export: visualComponentSupersedesCycle
+    message: 'Component "{displayId}" participates in a supersedes cycle with members {members}.'

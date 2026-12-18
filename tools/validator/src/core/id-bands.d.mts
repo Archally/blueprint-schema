@@ -16,6 +16,9 @@ export interface RetiredBandTable {
   bands: RetiredBand[];
 }
 
+export function idBandsInPattern(pattern: string): string[];
+export function schemaIdBands(registry: Iterable<[string, unknown]>): Map<string, { pattern: string; where: string }>;
+
 /** Read the retired-band table out of a loaded schema registry; a line declaring none retires none. */
 export function retiredBandTable(registry: Map<string, unknown>): RetiredBandTable;
 

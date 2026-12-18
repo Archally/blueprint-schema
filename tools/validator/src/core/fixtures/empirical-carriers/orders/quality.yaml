@@ -1,0 +1,23 @@
+version: "1.0.0"
+scope: orders
+findings:
+  - id: orders.FN001
+    title: Two order totals computed in two places
+    kind: duplication
+    severity: medium
+    statement: The basket and the invoice each compute the order total with their own rounding.
+    certainty: confirmed
+    discovery_stage: validated
+    basis: measured
+    evidence:
+      - kind: codebase-analysis
+        source: Duplicate-code report
+        summary: The report pairs the two total functions with 92 percent similarity.
+  # Older shape: certainty and stage, no basis and no evidence.
+  - id: orders.FN002
+    title: Unused discount module
+    kind: dead-code
+    severity: low
+    statement: No caller imports the discount module.
+    certainty: probable
+    discovery_stage: exploring

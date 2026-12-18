@@ -1,0 +1,19 @@
+engineVersion: "0.1"
+rules:
+  - id: subfunction-not-included
+    severity: info
+    description: >-
+      A use case is marked `goal_level: subfunction` and no use case includes it. A subfunction
+      supports a user goal and is usually reached through another use case's `includes`. Only an
+      `includes` that resolves to this use case from a declared use case counts; an `extends` does
+      not, because extending adds behaviour under a condition. Silent where `goal_level` is absent or
+      names another level. This is information, not a defect: name the use case in the `includes` of
+      the use case it supports, or state the level it has. Override per-project via
+      .blueprint-lint.yaml (e.g. `subfunction-not-included: off`).
+    find:
+      entity_type: UseCase
+    check:
+      custom:
+        module: ./subfunction-not-included.mjs
+        export: subfunctionNotIncluded
+    message: 'Use case "{displayId}" ({name|''unnamed''}) is marked `goal_level: subfunction`, and no use case includes it. Name it in the `includes` of the use case it supports, or state the level it has.'

@@ -1,0 +1,18 @@
+version: "1.0.0"
+scope: orders
+happy_path:
+  - id: orders.TC001
+    name: Place an order with one line
+    validates:
+      operations: [orders.CMD001, payments.CMD001]
+      rules: [orders.SR001]
+      link_provenance:
+        operations:
+          orders.CMD001:
+            certainty: confirmed
+            evidence:
+              - kind: codebase-analysis
+                source: tests/orders/place-order.test.ts
+                summary: The test invokes the place-order handler directly.
+        rules:
+          orders.SR001: {}

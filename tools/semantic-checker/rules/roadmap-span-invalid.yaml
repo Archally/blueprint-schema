@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: roadmap-span-invalid
+    severity: warn
+    description: >-
+      The authored work item ends before it starts. Only comparable calendar or same-roadmap
+      sprint bounds are checked. Explicit dates override sprint values independently.
+    find:
+      entity_type: WorkItem
+    check:
+      custom:
+        module: ./roadmap-span-invalid.mjs
+        export: roadmapSpanInvalid
+    message: 'Work item "{displayId}" ends at {path}, before {start}.'

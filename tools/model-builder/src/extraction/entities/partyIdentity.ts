@@ -11,8 +11,8 @@ import { getSchemaForFile } from '../../schemaTypes.js';
  *
  * Two properties are deliberate:
  *
- * 1. **Id-first, name only as a fallback.** A declared `PRT###` is authoritative and merges
- *    silently. A name-keyed merge is a *guess*, so it is reported — never silent.
+ * 1. **Id-first, name only as a fallback.** A declared `PRT###` establishes identity without a
+ *    name-fallback warning. A name-keyed merge always reports that inference.
  * 2. **The name fallback is scoped.** `scope` is the slice folder, and the schema requires
  *    `parties` at arch document root, so a context map split across slices re-declares the party by
  *    design. Those rows stay separate until they carry a shared id, because merging them would be
@@ -61,11 +61,10 @@ export function partySourceFiles(entity: Entity): string[] {
 }
 
 /**
- * The party's human name — stable across the fold, unlike `displayId`.
+ * The party's human name.
  *
- * `name` is an identity key, so it is never overwritten by a union, and both parts of one party
- * carry the same value by definition. This is what `Context.data._party` holds, so it is also the
- * correct key for joining contexts to their owning party.
+ * The authored name of the surviving declaration supplies the display name. Different names
+ * on fragments sharing a declared ID are reported as a conflict.
  */
 export function partyDisplayName(entity: Entity): string {
   const declared = (entity.data as Record<string, unknown> | undefined)?.name;
@@ -107,7 +106,7 @@ export interface PartyMemberConflict {
   party: string;
   /** The member key the parts disagree on. */
   key: string;
-  /** Files declaring a part, in declaration order. */
+  /** Files declaring this member, in declaration order. */
   sources: string[];
 }
 
@@ -147,11 +146,10 @@ export interface MergePartiesResult {
  * Callers must therefore run `remapRelationEndpoints` over their relations with `idRemap`.
  */
 export function mergeParties(entities: Entity[]): MergePartiesResult {
-  const byKey = new Map<string, Entity>();
-  const contributors = new Map<string, string[]>();
+  const byKey = new Map<string, { survivor: Entity; parts: Entity[] }>();
   const idRemap = new Map<string, string>();
+  const warnings: PartyMergeWarning[] = [];
   const conflicts: PartyMemberConflict[] = [];
-  const survivorOf = new Map<PartyMemberConflict, Entity>();
   const result: Entity[] = [];
 
   for (const entity of entities) {
@@ -161,53 +159,41 @@ export function mergeParties(entities: Entity[]): MergePartiesResult {
     }
 
     const key = partyIdentityKey(entity);
-    const origin = entity.fileOrigin ?? '';
-    const existing = byKey.get(key);
-
-    if (!existing) {
-      byKey.set(key, entity);
-      contributors.set(key, origin ? [origin] : []);
-      const data = (entity.data ??= {}) as Record<string, unknown>;
-      if (origin) data._sources = [origin];
-      result.push(entity);
+    const group = byKey.get(key);
+    if (group) {
+      const { survivor, parts } = group;
+      parts.push(entity);
+      if (entity.id !== survivor.id) idRemap.set(entity.id, survivor.id);
       continue;
     }
 
-    if (origin) {
-      const seen = contributors.get(key)!;
-      if (!seen.includes(origin)) seen.push(origin);
-      (existing.data as Record<string, unknown>)._sources = [...seen];
+    const survivor = { ...entity, data: { ...entity.data } };
+    byKey.set(key, { survivor, parts: [entity] });
+    result.push(survivor);
+  }
+
+  for (const [key, { survivor, parts }] of byKey) {
+    const data = survivor.data!;
+    const files = [...new Set(parts.flatMap((part) => part.fileOrigin ? [part.fileOrigin] : []))];
+    if (files.length > 0) data._sources = files;
+    const party = survivor.displayId ?? '';
+    if (key.startsWith('name:') && files.length > 1) warnings.push({ party, files });
+
+    const conflictingKeys = new Set<string>();
+    for (const part of parts.slice(1)) {
+      unionMembers(data, part.data ?? {}, conflictingKeys);
     }
-    if (entity.id !== existing.id) idRemap.set(entity.id, existing.id);
-    const before = conflicts.length;
-    unionMembers(existing, entity, conflicts, contributors.get(key)!);
-    for (const conflict of conflicts.slice(before)) survivorOf.set(conflict, existing);
+    const memberConflicts = [...conflictingKeys].map((key) => ({
+      key,
+      sources: [...new Set(parts.flatMap((part) => (
+        part.fileOrigin && part.data?.[key] !== undefined ? [part.fileOrigin] : []
+      )))],
+    }));
+    if (memberConflicts.length > 0) data._conflicts = memberConflicts;
+    for (const member of memberConflicts) conflicts.push({ party, ...member });
   }
 
-  const warnings: PartyMergeWarning[] = [];
-  for (const [key, files] of contributors) {
-    if (!key.startsWith('name:') || files.length < 2) continue;
-    warnings.push({ party: key.slice(key.indexOf('::') + 2), files });
-  }
-
-  // `sources` is the live contributor array while parts accumulate; snapshot it so a conflict
-  // reports every contributing file and nothing aliases the map's internals.
-  const settledConflicts = conflicts.map((conflict) => ({ ...conflict, sources: [...conflict.sources] }));
-
-  // The surviving node carries its own conflicts under `_conflicts`, beside `_sources`: a consumer
-  // holding the entity - a semantic rule, a report - can see that its parts disagree without the
-  // call site that ran the fold having to hand the list over. Written only where there is one, so a
-  // party whose parts agree looks exactly as it did.
-  settledConflicts.forEach((conflict, index) => {
-    const survivor = survivorOf.get(conflicts[index]!);
-    if (!survivor) return;
-    const data = (survivor.data ??= {}) as Record<string, unknown>;
-    const carried = Array.isArray(data._conflicts) ? (data._conflicts as unknown[]) : [];
-    carried.push({ key: conflict.key, sources: conflict.sources });
-    data._conflicts = carried;
-  });
-
-  return { entities: result, warnings, conflicts: settledConflicts, idRemap };
+  return { entities: result, warnings, conflicts, idRemap };
 }
 
 /**
@@ -248,7 +234,7 @@ export function remapRelationEndpoints(
  * keys on `id:<PRT###>`, so two parts that disagree about having an id can never share a key and
  * never reach this function.
  */
-const IDENTITY_KEYS = new Set(['id', 'name', '_scope', '_sources']);
+const IDENTITY_KEYS = new Set(['id', '_scope', '_sources', '_conflicts']);
 
 /** A member's identity within its array — `id`, else `name`, else the value itself. */
 function memberKey(member: unknown): string {
@@ -262,14 +248,15 @@ function memberKey(member: unknown): string {
 
 /** Append members of `additions` whose key is not already present. First declaration wins. */
 function unionArray(existing: unknown[], additions: unknown[]): unknown[] {
+  const merged = [...existing];
   const seen = new Set(existing.map(memberKey));
   for (const member of additions) {
     const key = memberKey(member);
     if (seen.has(key)) continue;
-    existing.push(member);
+    merged.push(member);
     seen.add(key);
   }
-  return existing;
+  return merged;
 }
 
 /**
@@ -282,14 +269,10 @@ function unionArray(existing: unknown[], additions: unknown[]): unknown[] {
  * reported.
  */
 function unionMembers(
-  target: Entity,
-  incoming: Entity,
-  conflicts: PartyMemberConflict[],
-  sources: string[],
+  targetData: Record<string, unknown>,
+  incomingData: Record<string, unknown>,
+  conflictingKeys: Set<string>,
 ): void {
-  const targetData = (target.data ??= {}) as Record<string, unknown>;
-  const incomingData = (incoming.data ?? {}) as Record<string, unknown>;
-
   for (const [key, value] of Object.entries(incomingData)) {
     if (IDENTITY_KEYS.has(key) || value === undefined) continue;
 
@@ -299,14 +282,9 @@ function unionMembers(
       continue;
     }
     if (Array.isArray(current) && Array.isArray(value)) {
-      targetData[key] = unionArray(current, value);
+      targetData[key] = key === 'tags' ? [...new Set([...current, ...value])] : unionArray(current, value);
       continue;
     }
-    if (JSON.stringify(current) !== JSON.stringify(value)) {
-      const party = String(target.displayId ?? '');
-      if (!conflicts.some((conflict) => conflict.party === party && conflict.key === key)) {
-        conflicts.push({ party, key, sources });
-      }
-    }
+    if (JSON.stringify(current) !== JSON.stringify(value)) conflictingKeys.add(key);
   }
 }

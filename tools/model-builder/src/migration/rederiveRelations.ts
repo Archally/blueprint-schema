@@ -53,7 +53,9 @@ import type { BlueprintModel, Entity, Relation } from '../model/types.js';
 import { ENTITY_TYPE } from '../model/entityTypes.js';
 import { buildRelations } from '../extraction/relations/index.js';
 import { annotateEventReach } from '../extraction/entities/eventReach.js';
-import { activitiesAsWritten, deriveProcess } from '../extraction/entities/story.js';
+import { annotateBindingAmbiguities } from '../extraction/entities/bindingAmbiguities.js';
+import { annotateResponseOutcomes } from '../extraction/relations/responseModel.js';
+import { activitiesAsWritten, deriveProcess, type ProcessSource } from '../extraction/entities/story.js';
 import { extractDomains } from '../extraction/entities/domains.js';
 import { resolveSchemaLine, type ServedSchemaLine } from '../extraction/entities/ownershipDefaults.js';
 import { WRITTEN_IN, writtenFileOf } from './changes/placeAsWritten.js';
@@ -221,10 +223,14 @@ function processSourceOf(process: Entity) {
   };
 }
 
+function processState(process: Entity, source: ProcessSource): string {
+  return JSON.stringify([process.displayId, writtenFileOf(process), source]);
+}
+
 function processesOf(model: BlueprintModel): Map<string, string> {
   const processes = new Map<string, string>();
   for (const entity of model.entities) {
-    if (entity.type === ENTITY_TYPE.Process) processes.set(entity.id, JSON.stringify(processSourceOf(entity)));
+    if (entity.type === ENTITY_TYPE.Process) processes.set(entity.id, processState(entity, processSourceOf(entity)));
   }
   return processes;
 }
@@ -249,9 +255,9 @@ function syncProcesses(model: BlueprintModel, before: DerivedState): void {
   for (const entity of model.entities) {
     if (entity.type !== ENTITY_TYPE.Process) continue;
     const source = processSourceOf(entity);
-    if (before.processes.get(entity.id) === JSON.stringify(source)) continue;
+    if (before.processes.get(entity.id) === processState(entity, source)) continue;
     const data = dataOf(entity);
-    const { operationsDetail, order } = deriveProcess(source, before.line);
+    const { operationsDetail, order } = deriveProcess(source, before.line, { ...entity, fileOrigin: writtenFileOf(entity) });
     data.operationsDetail = operationsDetail;
     delete data._start;
     delete data._starts;
@@ -295,7 +301,11 @@ export function deriveFrom(model: BlueprintModel, line: ServedSchemaLine = proce
  * changed, as the arch extractor shapes them. A contract type the service still declares keeps its
  * entity id and place; one it no longer declares is removed; a new one is appended.
  */
-function syncContracts(model: BlueprintModel, before: Map<string, { key: string; state: string }>): void {
+function syncContracts(
+  model: BlueprintModel,
+  before: Map<string, { key: string; state: string }>,
+  copy: typeof structuredClone,
+): void {
   const now = servicesOf(model);
   const changedKeys = new Set<string>();
   for (const [id, previous] of before) {
@@ -328,7 +338,7 @@ function syncContracts(model: BlueprintModel, before: Map<string, { key: string;
         layer: service.layer,
         fileOrigin: service.fileOrigin,
         data: {
-          ...structuredClone(contract as Record<string, unknown>),
+          ...copy(contract as Record<string, unknown>),
           _contractType: contractType,
           _service: serviceName,
           _context: data._context,
@@ -372,9 +382,13 @@ function sameRelation(a: Relation, b: Relation): boolean {
  * Bring the model's derived relations and entities from what `before` derived to what its entities
  * derive now. Returns the new derivation, to be passed as `before` for the next migration.
  */
-export function rederiveRelations(model: BlueprintModel, before: DerivedState): DerivedState {
+export function rederiveRelations(
+  model: BlueprintModel,
+  before: DerivedState,
+  copy: typeof structuredClone = structuredClone,
+): DerivedState {
   syncProcesses(model, before);
-  syncContracts(model, before.services);
+  syncContracts(model, before.services, copy);
   syncSubdomains(model, before.domains);
   const after = deriveFrom(model, before.line);
 
@@ -387,6 +401,15 @@ export function rederiveRelations(model: BlueprintModel, before: DerivedState): 
       if (!now) continue;
       if (!sameRelation(was, now)) {
         relations.push(now);
+        present.add(relation.id);
+        continue;
+      }
+      // Older graphs can retain a derived edge without the transport both fresh passes have.
+      const transport = now.data?.transport;
+      if (relation.type.startsWith('contract_') && relation.type === now.type
+          && relation.source_entity_id === now.source_entity_id && relation.target_entity_id === now.target_entity_id
+          && relation.data?.transport === undefined && typeof transport === 'string') {
+        relations.push({ ...relation, data: { ...relation.data, transport } });
         present.add(relation.id);
         continue;
       }
@@ -415,5 +438,7 @@ export function rederiveRelations(model: BlueprintModel, before: DerivedState): 
   }
 
   annotateEventReach(asWritten(model.entities), model.relations);
+  annotateBindingAmbiguities(model.entities);
+  annotateResponseOutcomes(model.entities);
   return after;
 }

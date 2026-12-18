@@ -93,6 +93,9 @@ export const ENTITY_TYPE = {
   Department: 'Department',
   Team: 'Team',
   Screen: 'Screen',
+  // v2.8.128 reusable visual components (interactions.yaml `visual_components:`, VCP###), placed on
+  // screens through `uses_components` and inside other components through `contains`.
+  VisualComponent: 'VisualComponent',
   UIAction: 'UIAction',
   UINavigation: 'UINavigation',
   Question: 'Question',

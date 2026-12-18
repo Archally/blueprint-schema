@@ -3,6 +3,7 @@ import { ENTITY_TYPE } from '../../model/entityTypes.js';
 import { RELATION_TYPE } from '../../model/relationTypes.js';
 import { compareInverseBounds, containmentIsQualified, interpretConceptMultiplicity } from '../../conceptMultiplicity.js';
 import { entityDomain, resolveOrPlaceholder } from './resolver.js';
+import { buildOperationKeyIndex, resolveOperationRefOrPlaceholder } from './operationRef.js';
 
 function occurrenceOf(entity: Entity, path: string, declaration: Record<string, unknown>) {
   const { predicate, cardinality, subject_cardinality } = declaration;
@@ -97,6 +98,7 @@ export function extractConceptRelations(
   const occurrencesById = new Map<string, ConceptOccurrence[]>();
   const containment = new Map<string, ContainmentCandidate[]>();
   const conceptIds = new Set(entities.filter(entity => entity.type === ENTITY_TYPE.Concept).map(entity => entity.id));
+  const operationKeyIndex = buildOperationKeyIndex(entities);
 
   for (const entity of entities) {
     const domain = entityDomain(entity);
@@ -176,7 +178,7 @@ export function extractConceptRelations(
           if (!targetRef) {
             continue;
           }
-          const targetId = resolveOrPlaceholder(targetRef, domain, entities, placeholders);
+          const targetId = resolveOperationRefOrPlaceholder(targetRef, domain, entities, placeholders, operationKeyIndex);
           relations.push({
             id: `${entity.id}--${RELATION_TYPE.Interaction}--${targetId}`,
             source_entity_id: entity.id,

@@ -1,0 +1,9 @@
+version: "1.0.0"
+scope: checkout
+screens:
+  - { id: checkout.SCR001, name: Cart }
+actions:
+  - id: checkout.UAC001
+    name: Confirm cart
+    screen: SCR001
+    triggers_operations: [CMD001]

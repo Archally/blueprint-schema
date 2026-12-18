@@ -1,0 +1,16 @@
+engineVersion: "0.1"
+rules:
+  - id: process-operation-unplaced
+    severity: warn
+    description: >-
+      A process can place its local produced operations in an activity. Where the
+      process declares lanes, it can assign a held operation directly or through
+      its activity. Published events and documents with a declared transfer may
+      legitimately leave the process without a local activity.
+    find:
+      entity_type: Process
+    check:
+      custom:
+        module: ./process-operation-unplaced.mjs
+        export: processOperationUnplaced
+    message: 'Process "{displayId}" has operation placement gaps: {unplaced}.'

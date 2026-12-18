@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: operation-effect-conflict
+    severity: warn
+    description: >-
+      Queries are read-only with respect to business data. A pure operation promises
+      no side effects, including explicitly declared writes.
+    find:
+      entity_type: Operation
+    check:
+      custom:
+        module: ./operation-effect-conflict.mjs
+        export: operationEffectConflict
+    message: 'Operation "{displayId}" is declared as {intent} but states mutations in {fields}. Align the declaration with the effects.'

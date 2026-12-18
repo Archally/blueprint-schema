@@ -3,6 +3,7 @@ import { ENTITY_TYPE } from '../../model/entityTypes.js';
 import { companionEvidence, contractWitness } from './linkEvidence.js';
 import { messagingCommandReceiver, messagingServiceIdentity } from './messagingCommandReceiver.js';
 import { RELATION_TYPE } from '../../model/relationTypes.js';
+import { buildOperationKeyIndex } from './operationRef.js';
 
 /**
  * v2.7.6 (D15/D17) — materialize op→BC and question→BC membership as first-class
@@ -39,23 +40,6 @@ function contextNameOf(entity: Entity): string | null {
 function typedIdOf(entity: Entity): string | null {
   const id = getData(entity).id;
   return typeof id === 'string' && id.length > 0 ? id : null;
-}
-
-/**
- * The ref forms an operation can be matched by: the canonical `domainName:operationName` pair
- * and the declared id (`CMD001`). Ids are not qualified by scope here; this matches the backend's
- * `buildContractIndexes` exact-id lookup.
- *
- * A contract ref names an operation by one of these, exactly and in exact case. There is no
- * second, wider tier: a ref that does not match is unbound, and the report says so.
- */
-function operationRefForms(entity: Entity): string[] {
-  const forms: string[] = [];
-  const domainName = contextNameOf(entity);
-  const opName = entity.term ?? entity.displayId;
-  if (opName && domainName) forms.push(`${domainName}:${opName}`);
-  if (entity.displayId) forms.push(entity.displayId);
-  return forms;
 }
 
 /** Contract send/receive/expose/call entries: plain strings or {domainName, operationName}. */
@@ -101,6 +85,19 @@ export function extractMembershipRelations(entities: Entity[]): Relation[] {
   }
 
   const contracts = entities.filter(entity => entity.type === ENTITY_TYPE.Contract);
+  const keyIndex = buildOperationKeyIndex(operations);
+  const formsByOperation = new Map(operations.map((operation) => {
+    const forms = new Set<string>();
+    const domainName = contextNameOf(operation);
+    const name = operation.term ?? operation.displayId;
+    const legacy = `${domainName}:${name}`;
+    if (domainName && name && !keyIndex.has(legacy)) forms.add(legacy);
+    if (operation.displayId) forms.add(operation.displayId);
+    return [operation.id, forms] as const;
+  }));
+  for (const [reference, operationId] of keyIndex) {
+    if (operationId) formsByOperation.get(operationId)?.add(reference);
+  }
   const messagingServices = contracts.map(contract => ({
     serviceId: messagingServiceIdentity(contract),
     send: asStringArray(getData(contract).send),
@@ -108,7 +105,7 @@ export function extractMembershipRelations(entities: Entity[]): Relation[] {
   }));
   const receiverByOperation = new Map(operations.map(operation => [
     operation.id,
-    messagingCommandReceiver(getData(operation).kind, operationRefForms(operation), messagingServices),
+    messagingCommandReceiver(getData(operation).kind, [...formsByOperation.get(operation.id)!], messagingServices),
   ]));
 
   // Candidate membership declarations, including receive for sent commands with one receiver.
@@ -171,7 +168,7 @@ export function extractMembershipRelations(entities: Entity[]): Relation[] {
 
   // ── Operation --handled_by--> Context (m:n) ──────────────────────────────
   for (const op of operations) {
-    const forms = operationRefForms(op);
+    const forms = [...formsByOperation.get(op.id)!];
     const receiver = receiverByOperation.get(op.id);
     for (const ctx of contexts) {
       const exactHere = providedExactByContextId.get(ctx.id);

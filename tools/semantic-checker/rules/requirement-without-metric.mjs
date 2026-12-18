@@ -24,29 +24,27 @@
  * here, whole, because its remedy depends on the case.
  */
 
-import { NFR_ENTITY_TYPES, requirementMetric, requirementMetricCandidates } from './nfr-fields.mjs';
+import { NFR_ENTITY_TYPES, requirementMetricEvidence } from './nfr-fields.mjs';
 
 /** @param {any} model @param {any} subject */
 export const requirementWithoutMetric = (model, subject) => {
   if (subject?.type !== NFR_ENTITY_TYPES.slo && subject?.type !== NFR_ENTITY_TYPES.kpi) return { ok: true };
-  if (requirementMetric(subject, model) !== null) return { ok: true };
+  const evidence = requirementMetricEvidence(subject, model);
+  if (evidence.status === 'resolved') return { ok: true };
 
   const kind = subject.type === NFR_ENTITY_TYPES.slo ? 'SLO' : 'KPI';
   const consequence = 'so the model does not say what is measured to judge it';
   const remedy = `Name its metric in \`metric\`; with an \`objective\` beside it the ${kind} is measurable.`;
-  const raw = subject?.data?.metric;
-  const stated = typeof raw === 'string' ? raw.trim() : '';
 
   /** @type {string} */
   let finding;
-  if (stated.length === 0) {
+  if (evidence.status === 'absent') {
     finding = `names no metric, ${consequence}. ${remedy}`;
   } else {
-    const candidates = requirementMetricCandidates(subject, model);
     finding =
-      candidates.length > 1
-        ? `names metric "${stated}", which ${candidates.length} entities of the model declare, so it names none of them and the model does not say what is measured to judge it. Give the metric it means an id no other entity declares, for example with its slice as a scope prefix, then name that id in \`metric\`.`
-        : `names metric "${stated}", which is not a metric of the model, ${consequence}. ${remedy}`;
+      evidence.status === 'ambiguous'
+        ? `names metric "${evidence.reference}", which ${evidence.candidates.length} entities of the model declare, so it names none of them and the model does not say what is measured to judge it. Give the metric it means an id no other entity declares, for example with its slice as a scope prefix, then name that id in \`metric\`.`
+        : `names metric "${evidence.reference}", which is not a metric of the model, ${consequence}. ${remedy}`;
   }
   return { ok: false, context: { finding } };
 };

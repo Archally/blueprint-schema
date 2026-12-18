@@ -4,6 +4,7 @@ import { RELATION_TYPE } from '../../model/relationTypes.js';
 import { companionEvidence, contractWitness, declarationOrigin, declarationRelationId } from './linkEvidence.js';
 import { entityDomain } from './resolver.js';
 import { buildOperationKeyIndex, resolveOperationRefOrPlaceholder } from './operationRef.js';
+import { contractTransportOf } from './contractTraffic.js';
 
 /**
  * Extract contract → operation relations from arch Contract entities.
@@ -66,6 +67,7 @@ export function extractArchContractRelations(
     const domain = entityDomain(entity);
     const data = entity.data as Record<string, unknown> | undefined;
     if (!data) continue;
+    const transport = contractTransportOf(entity)?.surface;
 
     for (const { field, type } of CONTRACT_VERBS) {
       const refs = data[field];
@@ -81,6 +83,7 @@ export function extractArchContractRelations(
           origin_ref: declarationOrigin(entity, `${field}[target=${encodeURIComponent(ref)}]`),
           data: {
             ...companionEvidence(data, field, ref),
+            ...(transport ? { transport } : {}),
             declaration_sources: refs.flatMap((target, occurrence) => target === ref
               ? [contractWitness(entity, `${field}[target=${encodeURIComponent(ref)}][occurrence=${occurrence}]`, companionEvidence(data, field, ref))]
               : []),

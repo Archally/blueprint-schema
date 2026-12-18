@@ -1,0 +1,19 @@
+version: "1.0.0"
+name: Orders
+scope: orders
+operations:
+  submit:
+    id: orders.CMD001
+    name: Submit order
+    kind: command
+    dispatch: inprocess
+  amend:
+    id: orders.CMD002
+    name: Amend order
+    kind: command
+    dispatch: inprocess
+  cancel:
+    id: orders.CMD003
+    name: Cancel order
+    kind: command
+    dispatch: inprocess

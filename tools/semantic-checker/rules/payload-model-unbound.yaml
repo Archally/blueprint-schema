@@ -44,10 +44,9 @@ rules:
       field_in:
         data.purpose: [command-payload, event-payload]
     check:
-      has_relation:
-        direction: in
-        type: payload_model
-        exists: true
+      custom:
+        module: ./coverage-evidence.mjs
+        export: payloadModelIsBound
     message: 'Payload model "{displayId}" ({name|''unnamed''}) is referenced by no operation - bind it via the operation''s `payload:` so the contract it describes reaches a reader.'
 
   - id: read-model-unbound
@@ -66,8 +65,7 @@ rules:
       field_eq:
         data.purpose: read-model
     check:
-      has_relation:
-        direction: in
-        type: [payload_model, response_model]
-        exists: true
+      custom:
+        module: ./coverage-evidence.mjs
+        export: payloadModelIsBound
     message: 'Read model "{displayId}" ({name|''unnamed''}) is referenced by no operation - bind it via an operation''s `responses[].schema` (or `payload:`) so the contract it describes reaches a reader.'

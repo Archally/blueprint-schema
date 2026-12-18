@@ -1,0 +1,9 @@
+version: "1.0.0"
+name: Checkout
+scope: checkout
+operations:
+  confirm:
+    id: checkout.CMD001
+    name: Confirm checkout
+    kind: command
+    dispatch: inprocess

@@ -32,6 +32,32 @@ function emptyTable() {
   return { deprecatedSince: "", removedIn: "", bands: [] };
 }
 
+const BAND_IN_PATTERN = /\(?([A-Z][A-Z0-9]*(?:\|[A-Z][A-Z0-9]*)*)\)?\\d\{\d/g;
+
+/** @param {string} pattern */
+export function idBandsInPattern(pattern) {
+  return [...pattern.matchAll(BAND_IN_PATTERN)].flatMap((match) => match[1].split("|"));
+}
+
+/** @param {Iterable<[string, any]>} registry */
+export function schemaIdBands(registry) {
+  /** @type {Map<string, { pattern: string, where: string }>} */
+  const bands = new Map();
+  const visit = (node, file, trail) => {
+    if (!node || typeof node !== "object") return;
+    if (typeof node.pattern === "string") {
+      for (const band of idBandsInPattern(node.pattern)) {
+        if (!bands.has(band)) bands.set(band, { pattern: node.pattern, where: `${file}#${trail}` });
+      }
+    }
+    for (const [key, value] of Object.entries(node)) {
+      visit(value, file, trail ? `${trail}.${key}` : key);
+    }
+  };
+  for (const [file, schema] of registry) visit(schema, file, "");
+  return bands;
+}
+
 /**
  * Read the retired-band table out of a loaded schema registry.
  *

@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: production-mode-targets
+    severity: warn
+    description: >-
+      An explicit one_of production choice needs at least two distinct resolved
+      operation targets. Aliases that resolve to the same operation count once.
+    find:
+      entity_type: Operation
+    check:
+      custom:
+        module: ./production-mode-targets.mjs
+        export: productionModeTargets
+    message: 'Operation "{displayId}" sets produces.mode to one_of but produces.operations has {count} distinct resolved targets. Add the alternative or revise the mode.'

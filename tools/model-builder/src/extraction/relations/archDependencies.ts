@@ -3,10 +3,10 @@ import { ENTITY_TYPE } from '../../model/entityTypes.js';
 import { RELATION_TYPE } from '../../model/relationTypes.js';
 import { createPlaceholder } from './resolver.js';
 
-import { indexDeclarations, resolveReference } from './refResolution.js';
+import { indexContextTargets, resolveContextTarget } from './refResolution.js';
 import { declarationOrigin, declarationRelationId, localEvidence } from './linkEvidence.js';
 
-/** Typed references are authoritative; name fallback is for declarations without a typed ref. */
+/** Resolve context dependencies with the validator and module page’s exact ID and legacy rules. */
 export function extractArchDependencyRelations(
   entities: Entity[],
   placeholders: Map<string, Entity>,
@@ -14,9 +14,9 @@ export function extractArchDependencyRelations(
   const relations: Relation[] = [];
 
   const contexts = entities.filter(entity => entity.type === ENTITY_TYPE.Context);
-  const typed = indexDeclarations(contexts.flatMap(entity =>
-    typeof entity.data?.id === 'string' ? [{ id: entity.data.id, handle: entity.id }] : []));
-  const named = indexDeclarations(contexts.map(entity => ({ id: entity.displayId, handle: entity.id })));
+  const targets = indexContextTargets(contexts.map(entity => ({
+    handle: entity.id, ids: [entity.data?.id], name: entity.displayId,
+  })));
 
   for (const entity of entities) {
     if (entity.type !== ENTITY_TYPE.Context) continue;
@@ -27,7 +27,7 @@ export function extractArchDependencyRelations(
       const name = dependency?.name;
       if (typeof name !== 'string' || !name) continue;
       const reference = typeof dependency.bounded_context_ref === 'string' ? dependency.bounded_context_ref : name;
-      const resolution = resolveReference(typeof dependency.bounded_context_ref === 'string' ? typed : named, reference);
+      const resolution = resolveContextTarget(targets, dependency.bounded_context_ref, name);
       let targetId: string;
       if (resolution.status === 'resolved') {
         targetId = resolution.handle;

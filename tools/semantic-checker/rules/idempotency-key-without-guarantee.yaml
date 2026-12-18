@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: idempotency-key-without-guarantee
+    severity: warn
+    description: >-
+      A request key is meaningful when the operation guarantees idempotency.
+      An explicit denial conflicts with the key. An absent guarantee needs clarification.
+    find:
+      entity_type: Operation
+    check:
+      custom:
+        module: ./idempotency-key-without-guarantee.mjs
+        export: idempotencyKeyWithoutGuarantee
+    message: 'Operation "{displayId}" states idempotency_key but {advice}'

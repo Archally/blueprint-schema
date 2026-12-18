@@ -193,6 +193,18 @@ export function readObjective(entity) {
 }
 
 /**
+ * The authored objective's status, independently of whether a metric resolves.
+ *
+ * @param {NfrEntity} entity
+ * @returns {{ status: 'declared', objective: Objective } | { status: 'absent' | 'invalid' }}
+ */
+export function objectiveEvidence(entity) {
+  const objective = readObjective(entity);
+  if (objective) return { status: 'declared', objective };
+  return { status: dataOf(entity).objective == null ? 'absent' : 'invalid' };
+}
+
+/**
  * `provenance`: how settled an entity is and on what evidence. `evidence` is the list as stated,
  * empty when none is. Null when the entity states no provenance.
  *
@@ -354,6 +366,26 @@ export function requirementMetricCandidates(entity, model) {
 }
 
 /**
+ * The result shared by the semantic metric warning and readers that display missing evidence.
+ *
+ * @template {NfrEntity} E
+ * @param {NfrEntity} entity
+ * @param {NfrModel<E>} model
+ * @returns {{ status: 'resolved', metric: E } | { status: 'absent' } |
+ *   { status: 'unresolved', reference: string } | { status: 'ambiguous', reference: string, candidates: E[] }}
+ */
+export function requirementMetricEvidence(entity, model) {
+  const metric = requirementMetric(entity, model);
+  if (metric) return { status: 'resolved', metric };
+  const raw = dataOf(entity).metric;
+  const reference = typeof raw === 'string' ? raw.trim() : '';
+  if (!reference) return { status: 'absent' };
+  const candidates = requirementMetricCandidates(entity, model);
+  if (candidates.length > 1) return { status: 'ambiguous', reference, candidates };
+  return { status: 'unresolved', reference };
+}
+
+/**
  * The probe a metric is measured by, read from its `metric_probe` relation (`collection.probe_ref`).
  * Null for any other entity type, for a metric that names no probe, and for one whose `probe_ref`
  * does not resolve to a probe of the model: a reference no entity declares, one more than one
@@ -436,6 +468,20 @@ export function verifiedBy(entity, model) {
   return functions.sort(
     (a, b) => byCodeUnit(declaredIdOf(a), declaredIdOf(b)) || byCodeUnit(a.id, b.id),
   );
+}
+
+/**
+ * The resolved guard evidence and the declaration arm for a directly verifiable requirement.
+ *
+ * @template {NfrEntity} E
+ * @param {NfrEntity} entity
+ * @param {NfrModel<E>} model
+ * @returns {{ arm: VerifiesArm, guards: E[] } | null}
+ */
+export function requirementVerification(entity, model) {
+  const arm = VERIFIES_ARM_BY_TYPE[/** @type {keyof typeof VERIFIES_ARM_BY_TYPE} */ (entity.type)];
+  if (!arm || arm === 'goals') return null;
+  return { arm, guards: verifiedBy(entity, model) };
 }
 
 // ---------------------------------------------------------------------------------------------

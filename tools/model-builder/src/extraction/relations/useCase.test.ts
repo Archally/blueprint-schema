@@ -282,7 +282,7 @@ describe('a step-derived edge is identified by its step, not only by its endpoin
  *
  * `step.action` is a plain-language string; `ui_action` is the typed UAC### the later walk binds.
  * Two steps may name one action, so the edge carries the array index the same way screen and
- * operation edges already do. alternative_flow does not declare the field and is not read.
+ * operation edges already do. Both branch spellings can declare standalone UI actions.
  */
 describe('a use case step reaches the UI action it performs', () => {
   const action = (displayId: string): Entity =>
@@ -347,11 +347,11 @@ describe('a use case step reaches the UI action it performs', () => {
     ]);
   });
 
-  it('does not read ui_action from alternative_flow even when the key is present', () => {
+  it.each(['alternative_flows', 'extensions'])('emits a UI action from %s at the branch anchor', (field) => {
     const entities = [
       useCase({
         main_scenario: [{ step: 1, action: 'Submit', ui_action: 'UAC001' }],
-        alternative_flows: [
+        [field]: [
           { step: 1, condition: 'payment fails', action: 'Retry', ui_action: 'UAC002' },
         ],
       }),
@@ -359,7 +359,9 @@ describe('a use case step reaches the UI action it performs', () => {
       action('UAC002'),
     ];
     const edges = uiActionEdges(entities);
-    expect(edges).toHaveLength(1);
-    expect(edges[0]!.target_entity_id).toBe('orders-ui.yaml-UAC001');
+    expect(edges.map(({ target_entity_id, data }) => ({ target_entity_id, data }))).toEqual([
+      { target_entity_id: 'orders-ui.yaml-UAC001', data: { scenario: 'main', step: 1 } },
+      { target_entity_id: 'orders-ui.yaml-UAC002', data: { scenario: 'extension', step: 1 } },
+    ]);
   });
 });

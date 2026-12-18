@@ -1,0 +1,22 @@
+version: "1.0.0"
+decisions:
+  - id: DC001
+    title: Charge the card when the order is placed
+    status: accepted
+    date: "2026-11-20"
+    summary: The card is charged inside the place-order flow.
+    rationale:
+      problem: A separate payment step left unpaid orders behind.
+      chosen: Charge the card inside the place-order flow.
+    declared_impact:
+      direct:
+        operations: [orders.CMD001, payments.CMD001]
+        concepts: [orders.CN001]
+        link_provenance:
+          operations:
+            payments.CMD001:
+              certainty: confirmed
+              evidence:
+                - kind: documentation
+                  source: Payment flow decision record
+                  summary: The decision moves the charge into the place-order flow.

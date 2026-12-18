@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: activity-gateway-without-branches
+    severity: warn
+    description: >-
+      An outgoing gateway relates multiple branches. A gateway on a nonterminal activity without
+      a second outgoing branch has no choice to coordinate. Join declarations have separate rules.
+    find:
+      entity_type: Process
+    check:
+      custom:
+        module: ./activity-gateway-without-branches.mjs
+        export: activityGatewayWithoutBranches
+    message: 'Process "{displayId}" has gateways without multiple outgoing branches: {gateways}.'

@@ -57,6 +57,28 @@ function isEligibleSuccessResponse(
   return SUCCESS_STATUS_PATTERN.test(code);
 }
 
+/** Classify a declared response, including bodyless responses and HTTP status classes. */
+export function responseIsSuccess(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object') return false;
+  const response = raw as Record<string, unknown>;
+  return isEligibleSuccessResponse(response, readResponseCode(response), readDeclaredOutcome(response));
+}
+
+/** Record a declared response set whose outcomes contain no success, including bodyless responses. */
+export function annotateResponseOutcomes(entities: Entity[]): void {
+  for (const entity of entities) {
+    if (entity.type !== ENTITY_TYPE.Operation) continue;
+    const responses = entity.data?.responses;
+    const lacksSuccess = Array.isArray(responses) && responses.length > 0 && !responses.some(responseIsSuccess);
+    if (lacksSuccess) {
+      entity.data = { ...entity.data, _responsesWithoutSuccess: true };
+    } else if (entity.data && Object.hasOwn(entity.data, '_responsesWithoutSuccess')) {
+      const { _responsesWithoutSuccess, ...authored } = entity.data;
+      entity.data = authored;
+    }
+  }
+}
+
 function encodeTupleSegment(segment: string): string {
   return segment.replace(/%/g, '%25').replace(/:/g, '%3A');
 }

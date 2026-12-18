@@ -7,11 +7,16 @@ rules:
       step `produces` the other, directly or through an event the other reacts to, and neither
       `reacts_to` the other. An integration event that `translates` a domain event counts as
       reacting to it, so a domain event followed by its published form, or the command that
-      produces the domain event followed by the integration event, is joined. This is a count, not
+      produces the domain event followed by the integration event, is joined. The fraction is the
+      unjoined pairs over the eligible pairs. A pair is eligible when both steps resolve to distinct
+      operations, unless the two are alternative outcomes of one operation - two distinct targets it
+      `produces` with mode `one_of` or `any`, the default when no mode is stated - and no declared
+      edge joins them: written next to each other, they list what may happen rather than a sequence
+      to join, so they count in neither part. Outcomes produced with mode `all` stay eligible, and
+      so does a pair a declared edge joins. This is a count, not
       a defect. A story's `steps` carry the order operations run in, including the commands a
       person issues after looking at an event and the queries that run along the way, and the
-      causal graph has nothing to say about either by design. Measured on a large model, half of
-      all adjacent pairs are of this kind. The count says how much of the story's sequence the
+      causal graph has nothing to say about either by design. The count says how much of the story's sequence the
       domain layer carries and how much only the steps do; where a pair SHOULD be causal - a
       command whose event the next command reacts to - add the `produces` or `reacts_to` link and
       the pair leaves this count. Override per-project via .blueprint-lint.yaml (e.g.

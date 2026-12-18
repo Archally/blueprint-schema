@@ -1,4 +1,4 @@
-import { orderReplay as topoSort, expandAtomicGroupErrors, replayValidated, applyChangePhases } from './replayKernel.js';
+import { orderReplay as topoSort, expandAtomicGroupErrors, replayValidated, applyChangePhases, stableStringify, transitiveDependencyClosure } from './replayKernel.js';
 import type {
   BlueprintModel,
   Entity,
@@ -13,6 +13,7 @@ import { applyPropertyChanges } from './changes/applyPropertyChanges.js';
 import { applyRelationshipChanges } from './changes/applyRelationshipChanges.js';
 import { normalizeRelationshipPredicate } from './changes/applyRelationshipChanges.js';
 import { applyMetaChanges } from './changes/applyMetaChanges.js';
+import { beginBlueprintTransaction } from './replayTransaction.js';
 import { deriveFrom, rederiveRelations } from './rederiveRelations.js';
 import { validateServiceRunsInState } from './serviceRunsInValidation.js';
 import { activitiesAsWritten } from '../extraction/entities/story.js';
@@ -24,7 +25,7 @@ import { ENTITY_TYPE } from '../model/entityTypes.js';
 
 /**
  * A migration ready for application. Compatible with MigrationInfo from the
- * backend loader — only the fields the engine needs.
+ * backend loader, with the fields the engine needs.
  */
 export interface MigrationToApply {
   /** Migration ID (e.g. "MIG001"). */
@@ -35,6 +36,23 @@ export interface MigrationToApply {
   dependsOn: string[];
   /** Full parsed migration document: { migration, changes, rollback? }. */
   data: Record<string, unknown>;
+}
+
+interface PropertyComparison {
+  path: string;
+  target: string;
+  before: unknown;
+  expected: unknown;
+  next: unknown;
+  outcome: 'stale' | 'unchanged' | 'changed';
+}
+
+type ObserveProperty = (comparison: PropertyComparison) => void;
+
+class PropertyValidationError extends MigrationError {
+  constructor(public diagnostic: { path: string; message: string }) {
+    super(diagnostic.message);
+  }
 }
 
 export { MigrationError };
@@ -134,21 +152,9 @@ function collectPropertyTouches(migrations: MigrationToApply[]): Map<string, Arr
 function detectConflicts(
   migrations: MigrationToApply[],
 ): Array<{ path: string; message: string }> {
-  const byId = new Map<string, MigrationToApply>();
-  for (const m of migrations) byId.set(m.id, m);
-  const ordered = topoSort(migrations);
-  const orderIndex = new Map<string, number>();
-  ordered.forEach((m, i) => orderIndex.set(m.id, i));
-  function hasOrdering(a: string, b: string): boolean {
-    const ia = orderIndex.get(a) ?? -1;
-    const ib = orderIndex.get(b) ?? -1;
-    if (ia < 0 || ib < 0) return false;
-    return ia < ib || ib < ia;
-  }
-  function dependsOn(a: string, b: string): boolean {
-    const ma = byId.get(a);
-    return ma ? ma.dependsOn.includes(b) : false;
-  }
+  const predecessors = new Map(migrations.map(migration => [
+    migration.id, transitiveDependencyClosure(migrations, migration.id),
+  ]));
   const touches = collectPropertyTouches(migrations);
   const errors: Array<{ path: string; message: string }> = [];
   for (const [, list] of touches) {
@@ -157,7 +163,7 @@ function detectConflicts(
       for (let j = i + 1; j < list.length; j++) {
         const a = list[i]!.migId;
         const b = list[j]!.migId;
-        if (!dependsOn(a, b) && !dependsOn(b, a)) {
+        if (a !== b && !predecessors.get(a)?.has(b) && !predecessors.get(b)?.has(a)) {
           errors.push(pathFor(
             `${a}`,
             `Same entity+property modified by ${a} and ${b} without depends_on ordering`,
@@ -184,7 +190,6 @@ function validateMigrationChanges(
   const pathPrefix = migration.id;
 
   const entityChanges = asRecordArrayForValidation(changes.entities);
-  const propertyChanges = asRecordArrayForValidation(changes.properties);
   const relationshipChanges = asRecordArrayForValidation(changes.relationships);
   const metaChanges = asRecordArrayForValidation(changes.meta);
 
@@ -254,28 +259,6 @@ function validateMigrationChanges(
       if (kind === 'remove' && ch.before == null) {
         warnings.push(pathFor(p, 'remove without before (incomplete rollback)'));
       }
-    }
-  }
-
-  for (let i = 0; i < propertyChanges.length; i++) {
-    const ch = propertyChanges[i]!;
-    const kind = String(ch.kind ?? '');
-    const target = String(ch.target ?? '');
-    const property = String(ch.property ?? '');
-    const p = `${pathPrefix}/properties/${i}`;
-    const entity = findEntityByRef(target, model.entities);
-    if (!entity) {
-      errors.push(pathFor(p, `Property ${kind} targets non-existent entity: ${target}`));
-      continue;
-    }
-    const current = getNestedProperty(entity.data ?? {}, property);
-    if ((kind === 'set' || kind === 'unset') && ch.old_value !== undefined) {
-      if (JSON.stringify(asWritten(entity, property, current)) !== JSON.stringify(asWritten(entity, property, ch.old_value))) {
-        errors.push(pathFor(p, `old_value mismatches current state for ${target}.${property}`));
-      }
-    }
-    if (kind === 'set' && current === undefined && ch.old_value === undefined) {
-      warnings.push(pathFor(p, 'set on new property without old_value'));
     }
   }
 
@@ -360,6 +343,7 @@ function validateAndApply(
   baseModel: BlueprintModel,
   migrationsToApply: MigrationToApply[],
   appliedIds: string[],
+  observeProperty?: ObserveProperty,
 ): { validation: MigrationValidationResult; model: BlueprintModel | null } {
   const fail = (validation: MigrationValidationResult) => ({ validation, model: null });
   const errors: Array<{ path: string; message: string }> = [];
@@ -367,7 +351,7 @@ function validateAndApply(
   const appliedSet = new Set(appliedIds);
 
   if (migrationsToApply.length === 0) {
-    return { validation: { valid: true, errors: [], warnings: [] }, model: structuredClone(baseModel) };
+    return { validation: { valid: true, errors: [], warnings: [] }, model: baseModel };
   }
 
   errors.push(...validateDependsOn(migrationsToApply, appliedSet));
@@ -387,7 +371,13 @@ function validateAndApply(
   } catch {
     ordered = migrationsToApply;
   }
+  let copy = structuredClone;
   return replayValidated(baseModel, ordered, {
+    beginTransaction(model) {
+      const transaction = beginBlueprintTransaction(model);
+      copy = transaction.copy;
+      return transaction;
+    },
     initialize: deriveFrom,
     validate: (workingModel, migration) => {
       const errors: Array<{ path: string; message: string }> = [];
@@ -396,8 +386,9 @@ function validateAndApply(
       return { errors, warnings };
     },
     expandErrors: expandAtomicGroupErrors,
-    apply: applySingleMigration,
-    rebuild: rederiveRelations,
+    apply: (workingModel, migration, replayWarnings) => applySingleMigration(workingModel, migration, replayWarnings, copy, observeProperty),
+    applyErrors: (error) => error instanceof PropertyValidationError ? [error.diagnostic] : undefined,
+    rebuild: (workingModel, derived) => rederiveRelations(workingModel, derived, copy),
     validateAfter: (workingModel, migration) => validateServiceRunsInState(workingModel, migration.id),
   });
 }
@@ -406,9 +397,72 @@ function validateAndApply(
 // Single migration application
 // ---------------------------------------------------------------------------
 
+/** Validate each property against the state left by earlier phases and ordered edits. */
+function applyOrderedProperties(
+  model: BlueprintModel,
+  operations: Record<string, unknown>[],
+  migration: MigrationToApply,
+  warnings: Array<{ path: string; message: string }>,
+  copy: typeof structuredClone,
+  observe?: ObserveProperty,
+): void {
+  const changes = migration.data.changes as Record<string, unknown>;
+  const positions = new Map<Record<string, unknown>, number[]>();
+  const source = Array.isArray(changes.properties) ? changes.properties : [];
+  for (const [index, change] of source.entries()) {
+    if (!change || typeof change !== 'object') continue;
+    const indexes = positions.get(change) ?? [];
+    indexes.push(index);
+    positions.set(change, indexes);
+  }
+  for (const change of operations) {
+    const kind = String(change.kind ?? '');
+    const target = String(change.target ?? '');
+    const property = String(change.property ?? '');
+    const path = `${migration.id}/properties/${positions.get(change)!.shift()}`;
+    const address = `${target}.${property}`;
+    const entity = findEntityByRef(target, model.entities);
+    if (!entity) {
+      throw new PropertyValidationError(pathFor(path, `Property ${kind} targets non-existent entity: ${target}`));
+    }
+    const before = asWritten(entity, property, getNestedProperty(entity.data ?? {}, property));
+    const expected = asWritten(entity, property, change.old_value);
+    const checksOldValue = kind === 'set'
+      || kind === 'unset';
+    if (checksOldValue
+      && Object.hasOwn(change, 'old_value')
+      && stableStringify(before) !== stableStringify(expected)) {
+      observe?.({ path, target: address, before: copy(before), expected, next: change.value, outcome: 'stale' });
+      throw new PropertyValidationError(pathFor(path, `old_value mismatches current state for ${address}`));
+    }
+    if (kind === 'set'
+      && before === undefined
+      && expected === undefined) {
+      warnings.push(pathFor(path, 'set on new property without old_value'));
+    }
+    const destination = kind === 'rename' ? String(change.new_name ?? '') : undefined;
+    const readDestination = () => destination ? getNestedProperty(entity.data ?? {}, destination) : undefined;
+    const beforeDigest = observe ? stableStringify(before) : undefined;
+    const destinationBefore = observe ? stableStringify(readDestination()) : undefined;
+    const capturedBefore = observe ? copy(before) : undefined;
+    applyPropertyChanges(model, [structuredClone(change)], migration.filePath);
+    if (observe) {
+      const after = asWritten(entity, property, getNestedProperty(entity.data ?? {}, property));
+      observe({
+        path, target: address, before: capturedBefore, expected, next: copy(after),
+        outcome: beforeDigest === stableStringify(after) && destinationBefore === stableStringify(readDestination())
+          ? 'unchanged' : 'changed',
+      });
+    }
+  }
+}
+
 function applySingleMigration(
   model: BlueprintModel,
   migration: MigrationToApply,
+  warnings: Array<{ path: string; message: string }>,
+  copy: typeof structuredClone,
+  observeProperty?: ObserveProperty,
 ): void {
   const changes = migration.data.changes as Record<string, unknown> | undefined;
   if (!changes) return;
@@ -416,8 +470,8 @@ function applySingleMigration(
   try {
     applyChangePhases(changes, {
       entities: (operations) => applyEntityChanges(model, operations, migration.filePath),
-      properties: (operations) => applyPropertyChanges(model, operations),
-      relationships: (operations) => applyRelationshipChanges(model, operations, migration.filePath),
+      properties: (operations) => applyOrderedProperties(model, operations, migration, warnings, copy, observeProperty),
+      relationships: (operations) => applyRelationshipChanges(model, structuredClone(operations), migration.filePath),
       meta: (operations) => applyMetaChanges(model, operations),
     });
   } catch (err) {
@@ -435,7 +489,7 @@ function applySingleMigration(
 
 /**
  * Apply migrations to a BlueprintModel, returning a new model.
- * The baseModel is NOT modified (deep-cloned first).
+ * The baseModel is left intact and the result belongs to the caller.
  *
  * Validation runs before apply. If validation fails, returns a copy of baseModel
  * with metadata.migrationValidation set to the validation result (no migrations applied).
@@ -455,23 +509,40 @@ export function applyMigrations(
   baseModel: BlueprintModel,
   migrations: MigrationToApply[],
   appliedIds: string[] = [],
+  observeProperty?: ObserveProperty,
 ): BlueprintModel {
   if (migrations.length === 0) {
     return structuredClone(baseModel);
   }
 
-  const { validation, model: migrated } = validateAndApply(baseModel, migrations, appliedIds);
-  if (!validation.valid || !migrated) {
-    const copy = structuredClone(baseModel);
+  const { validation, model } = replayBlueprintMigrations(baseModel, migrations, appliedIds, observeProperty);
+  const copy = structuredClone(model ?? baseModel);
+  if (!model) {
     copy.metadata.migrationValidation = validation;
-    return copy;
   }
-  const model = migrated;
+  return copy;
+}
 
-  // Update metadata counts and attach validation result (with warnings)
-  model.metadata.total_entities = model.entities.length;
-  model.metadata.total_relations = model.relations.length;
-  model.metadata.migrationValidation = validation;
+/** Internal replay hook. The successful view may share records with the supplied working base. */
+export function replayBlueprintMigrations(
+  baseModel: BlueprintModel,
+  migrations: MigrationToApply[],
+  appliedIds: string[],
+  observeProperty?: ObserveProperty,
+): { validation: MigrationValidationResult; model: BlueprintModel | null } {
+  const { validation, model } = validateAndApply(baseModel, migrations, appliedIds, observeProperty);
+  if (!model
+    || migrations.length === 0) {
+    return { validation, model };
+  }
 
-  return model;
+  return { validation, model: {
+    ...model,
+    metadata: {
+      ...model.metadata,
+      total_entities: model.entities.length,
+      total_relations: model.relations.length,
+      migrationValidation: validation,
+    },
+  } };
 }

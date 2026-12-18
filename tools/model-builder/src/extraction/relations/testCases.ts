@@ -1,6 +1,7 @@
 import type { Entity, Relation } from '../../model/types.js';
 import { ENTITY_TYPE } from '../../model/entityTypes.js';
 import { RELATION_TYPE } from '../../model/relationTypes.js';
+import { companionEvidence } from './linkEvidence.js';
 import { entityDomain, resolveOrPlaceholder } from './resolver.js';
 import { resolveModelRefOrPlaceholder } from './modelRef.js';
 import { buildOperationKeyIndex, resolveOperationRefOrPlaceholder } from './operationRef.js';
@@ -35,6 +36,7 @@ export const VALIDATES_UI_GROUPS: ReadonlyArray<{ key: string; predicate: string
   { key: 'screens', predicate: 'screen' },
   { key: 'actions', predicate: 'ui_action' },
   { key: 'navigation', predicate: 'ui_navigation' },
+  { key: 'components', predicate: 'visual_component' },
 ];
 
 /**
@@ -106,7 +108,7 @@ function extractFitnessFunctionRelations(
  * Extract relations from test case and fitness function entities:
  * - TestCase.validates.<axis>[] → validates, one relation per ref, for every axis in
  *   VALIDATES_GROUPS
- * - TestCase.validates.ui.{screens,actions,navigation}[] → validates (nested UI)
+ * - TestCase.validates.ui.{screens,actions,navigation,components}[] → validates (nested UI)
  * - TestCase.when.operation → test_case_act, the operation the test invokes. `when.operation` is an
  *   `operation_ref`, so both of its forms resolve, the typed id and `domain:key`. It is a separate
  *   relation type rather than one more `validates` edge: coverage counts `validates`, and an act
@@ -170,7 +172,7 @@ export function extractTestCaseRelations(
       }
     }
 
-    // validates.ui.{screens,actions,navigation}[]
+    // validates.ui.{screens,actions,navigation,components}[]
     const ui = validates.ui as Record<string, unknown> | undefined;
     if (ui && typeof ui === 'object') {
       for (const { key, predicate } of VALIDATES_UI_GROUPS) {
@@ -179,12 +181,14 @@ export function extractTestCaseRelations(
         for (const ref of refs) {
           if (typeof ref !== 'string' || !ref) continue;
           const targetId = resolveOrPlaceholder(ref, domain, entities, placeholders);
+          const evidence = companionEvidence(ui, key, ref);
           relations.push({
             id: `${entity.id}--${RELATION_TYPE.Validates}--${predicate}--${targetId}`,
             source_entity_id: entity.id,
             target_entity_id: targetId,
             type: RELATION_TYPE.Validates,
             predicate,
+            ...(Object.hasOwn(evidence, 'provenance') ? { data: evidence } : {}),
           });
         }
       }

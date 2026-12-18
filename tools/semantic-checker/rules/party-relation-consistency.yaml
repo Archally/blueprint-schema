@@ -1,0 +1,27 @@
+engineVersion: "0.1"
+rules:
+  - id: party-relation-consistency
+    severity: warn
+    description: >-
+      A cycle of subsidiary_of relationships claims that parties own one another, directly or
+      indirectly. Report once per circular group of canonical parties. Reciprocal dependencies
+      and distinct commercial relationships are allowed.
+    find:
+      entity_type: Party
+    check:
+      custom:
+        module: ./party-relation-consistency.mjs
+        export: partyRelationConsistency
+    message: 'Party relations contain a cycle of subsidiary_of ownership among {parties}. Review the direction of ownership.{sources}'
+  - id: organization-inverse-duplicate
+    severity: warn
+    description: >-
+      The same supply relationship is declared on both parties for the same subject.
+      Compare supplier_to and customer_of by their oriented pair of canonical parties and about.
+    find:
+      entity_type: Party
+    check:
+      custom:
+        module: ./party-relation-consistency.mjs
+        export: organizationInverseDuplicate
+    message: 'Party relations declare the same supply relationship twice. {pairs}. Keep one orientation per subject.{sources}'

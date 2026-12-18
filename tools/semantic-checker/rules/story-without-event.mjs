@@ -1,3 +1,5 @@
+import { producedOperations } from './produced-operations.mjs';
+
 /**
  * A story whose operations include no event.
  *
@@ -28,15 +30,8 @@ function declaresOperation(step) {
 }
 
 /**
- * Satisfied when at least one resolved step is an event, or when at least one resolved step's
- * operation is the source of a `produces` relation - the model has then stated an outcome even
- * though the story did not spell it - or when no step declares an operation reference (an
- * activity without an operation can describe human work).
- *
- * The `produces` clause reads only the relation's source: neither the kind of the producing
- * operation nor the kind of what it produces is checked. It keeps this rule about ABSENCE rather
- * than about spelling: a story whose command produces an outcome already has one, and reporting
- * it would push authors into restating what the domain layer already says.
+ * Satisfied by a resolved event step or a resolved event produced by a step operation.
+ * Reference-free activities do not enter the event check.
  *
  * @type {import('@archally/semantic-checker').CustomRuleFunction}
  */
@@ -48,19 +43,12 @@ export function storyWithoutEvent(model, subject) {
       .filter((entity) => entity.type === 'Operation')
       .map((entity) => [entity.id, String((entity.data ?? {}).kind ?? 'unknown')]),
   );
-  // A relation's source is read from `source` (the checker's spelling) or `source_entity_id`
-  // (the model builder's spelling), so the rule holds whichever model hands it relations.
-  const produces = new Set(
-    (model.relations ?? [])
-      .filter((relation) => relation.type === 'produces')
-      .map((relation) => relation.source ?? relation.source_entity_id),
-  );
   const kinds = new Map();
   for (const step of steps) {
     const id = typeof step.resolvedEntityId === 'string' ? step.resolvedEntityId : undefined;
     const kind = id && kindOf.has(id) ? kindOf.get(id) : 'unresolved';
     if (kind === 'event') return { ok: true };
-    if (id && produces.has(id)) return { ok: true };
+    if (id && [...producedOperations(model, id)].some((target) => target.data?.kind === 'event')) return { ok: true };
     kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
   }
   return {

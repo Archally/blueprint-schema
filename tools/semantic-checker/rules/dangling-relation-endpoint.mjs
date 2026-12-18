@@ -46,9 +46,11 @@ function index(model) {
   const entityIds = new Set((model.entities ?? []).map((entity) => entity.id));
   const broken = [];
   for (const relation of model.relations ?? []) {
-    const sourceMissing = !entityIds.has(relation.source);
-    const targetMissing = !entityIds.has(relation.target);
-    if (sourceMissing || targetMissing) broken.push({ relation, sourceMissing, targetMissing });
+    const source = relation.source ?? relation.source_entity_id;
+    const target = relation.target ?? relation.target_entity_id;
+    const sourceMissing = !entityIds.has(source);
+    const targetMissing = !entityIds.has(target);
+    if (sourceMissing || targetMissing) broken.push({ relation, source, target, sourceMissing, targetMissing });
   }
 
   // The reporter is whichever entity sorts first by id - arbitrary, but fixed, so the finding
@@ -63,10 +65,15 @@ function index(model) {
   return built;
 }
 
+/** Derived dangling endpoints, excluding authored Missing placeholder entities. */
+export function danglingEndpoints(model) {
+  return index(model).broken;
+}
+
 /** One line per broken relation, naming which side (or both) failed to resolve. */
-function describeBroken({ relation, sourceMissing, targetMissing }) {
+function describeBroken({ relation, source, target, sourceMissing, targetMissing }) {
   const side = sourceMissing && targetMissing ? 'both endpoints' : sourceMissing ? 'source' : 'target';
-  const unresolved = [sourceMissing ? relation.source : null, targetMissing ? relation.target : null]
+  const unresolved = [sourceMissing ? source : null, targetMissing ? target : null]
     .filter((value) => value !== null)
     .join(' / ');
   return `${relation.type} "${relation.id}" (${side} unresolved: ${unresolved})`;

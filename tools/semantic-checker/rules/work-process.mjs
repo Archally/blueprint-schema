@@ -44,10 +44,14 @@ function memberships(data) {
   return membership;
 }
 
+export function activitiesInTwoLanes(data) {
+  const activities = new Set(records(data?.activities).map((activity) => activity.id));
+  return [...memberships(data)].filter(([reference, positions]) => activities.has(reference) && positions.length > 1);
+}
+
 /** @type {import('@archally/semantic-checker').CustomRuleFunction} */
 export function activityInTwoLanes(_model, subject) {
-  const activities = new Set(records(subject.data?.activities).map((activity) => activity.id));
-  return result([...memberships(subject.data)].filter(([reference, positions]) => activities.has(reference) && positions.length > 1)
+  return result(activitiesInTwoLanes(subject.data)
     .map(([reference, positions]) => `${reference} in lanes ${positions.join(', ')}`));
 }
 

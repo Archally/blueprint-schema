@@ -11,8 +11,9 @@ rules:
       state the order operations run in; `produces` and `reacts_to` state what causes what. The two
       are written independently and agree where they overlap, and a pair that reverses a declared
       edge is two statements that cannot both be true. A pair no edge joins is not reported here - a
-      person acting next or a read running has no causal edge by design - and is counted by
-      `activity-steps-without-causal-edge` instead. Fix the order in the story, or the edge in the
+      person acting next or a read running has no causal edge by design. An eligible unjoined pair is
+      counted by `activity-steps-without-causal-edge` instead; two alternative outcomes of one
+      operation that no edge joins are counted by neither rule. Fix the order in the story, or the edge in the
       domain, whichever misstates the system. Override per-project via .blueprint-lint.yaml (e.g.
       `activity-steps-reverse-causal-edge: off`).
     find:

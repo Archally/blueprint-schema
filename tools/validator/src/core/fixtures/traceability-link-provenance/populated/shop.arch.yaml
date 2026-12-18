@@ -1,0 +1,9 @@
+version: "1.0.0"
+name: Shop architecture
+contexts:
+  - id: BC001
+    name: Orders
+    kind: core
+  - id: BC002
+    name: Payments
+    kind: support

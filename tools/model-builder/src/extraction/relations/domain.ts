@@ -1,7 +1,7 @@
 import type { Entity, Relation } from '../../model/types.js';
 import { ENTITY_TYPE } from '../../model/entityTypes.js';
 import { RELATION_TYPE } from '../../model/relationTypes.js';
-import { buildOperationKeyIndex, isDomainKeyRef } from './operationRef.js';
+import { buildOperationKeyIndex, isDomainKeyRef, resolveOperationRefOrPlaceholder } from './operationRef.js';
 import { entityDomain, resolveOrPlaceholder, resolveRef } from './resolver.js';
 
 /**
@@ -95,7 +95,7 @@ export function extractDomainRelations(
     if (Array.isArray(requires)) {
       for (const ref of requires) {
         if (typeof ref !== 'string' || !ref) continue;
-        const targetId = resolveOrPlaceholder(ref, domain, entities, placeholders);
+        const targetId = resolveOperationRefOrPlaceholder(ref, domain, entities, placeholders, operationKeyIndex);
         relations.push({
           id: `${entity.id}--${RELATION_TYPE.Requires}--${targetId}`,
           source_entity_id: entity.id,
@@ -110,7 +110,7 @@ export function extractDomainRelations(
     if (produces && Array.isArray(produces.operations)) {
       for (const ref of produces.operations) {
         if (typeof ref !== 'string' || !ref) continue;
-        const targetId = resolveOrPlaceholder(ref, domain, entities, placeholders);
+        const targetId = resolveOperationRefOrPlaceholder(ref, domain, entities, placeholders, operationKeyIndex);
         relations.push({
           id: `${entity.id}--${RELATION_TYPE.Produces}--${targetId}`,
           source_entity_id: entity.id,
@@ -127,7 +127,7 @@ export function extractDomainRelations(
       for (const entry of reactsTo) {
         const operationRef = entry.operation as string | undefined;
         if (!operationRef) continue;
-        const targetId = resolveOrPlaceholder(operationRef, domain, entities, placeholders);
+        const targetId = resolveOperationRefOrPlaceholder(operationRef, domain, entities, placeholders, operationKeyIndex);
         relations.push({
           id: `${entity.id}--${RELATION_TYPE.ReactsTo}--${targetId}`,
           source_entity_id: entity.id,
@@ -143,7 +143,7 @@ export function extractDomainRelations(
     if (Array.isArray(translates)) {
       for (const ref of translates) {
         if (typeof ref !== 'string' || !ref) continue;
-        const targetId = resolveOrPlaceholder(ref, domain, entities, placeholders);
+        const targetId = resolveOperationRefOrPlaceholder(ref, domain, entities, placeholders, operationKeyIndex);
         relations.push({
           id: `${entity.id}--${RELATION_TYPE.Translates}--${targetId}`,
           source_entity_id: entity.id,

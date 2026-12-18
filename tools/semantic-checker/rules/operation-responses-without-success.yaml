@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: operation-responses-without-success
+    severity: warn
+    description: >-
+      A nonempty response list should include a successful outcome. An operation that intentionally
+      returns only failures can declare the exact operation tag `failure-only`.
+    find:
+      entity_type: Operation
+    check:
+      custom:
+        module: ./operation-responses-without-success.mjs
+        export: operationResponsesWithoutSuccess
+    message: 'Operation "{displayId}" ({name|''unnamed''}) declares responses without a successful outcome. Declare a success response or use the `failure-only` tag for an intentionally failure-only operation.'

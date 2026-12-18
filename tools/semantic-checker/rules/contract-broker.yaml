@@ -25,17 +25,13 @@ rules:
   - id: broker-ref-target-not-a-broker
     severity: warn
     description: >-
-      An infrastructure resource that a messaging contract names as its broker (`broker_ref`) and
-      whose `kind` is not `broker`. The reference resolves, so the validator accepts it; but either
-      the contract names the wrong resource - a queue or a database the broker hosts - or the
-      resource is a broker described as something else, and a reader of the infrastructure layer
-      cannot find the model's brokers by their kind. Reported once per resource, naming the
-      contracts that point at it, because the fix is one edit: set `kind: broker` on the resource,
-      or point the contracts at the broker that hosts it.
+      A contract or message channel names an infrastructure resource as its broker, but the
+      resource declares another kind. Report once per resource and name each declaration whose
+      `broker_ref` points there.
     find:
       entity_type: InfraResource
     check:
       custom:
         module: ./contract-broker.mjs
         export: brokerRefTargetNotABroker
-    message: 'Infrastructure resource {subject} "{subject_name}" is the broker of {contracts} and declares `kind: {kind}`. Set `kind: broker` on it, or point the contracts at the broker that hosts it.'
+    message: 'Infrastructure resource {subject} "{subject_name}" is the broker of {declarations} and declares `kind: {kind}`. Correct the resource kind or the referring broker_ref.'

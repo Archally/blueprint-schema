@@ -1,0 +1,22 @@
+version: "1.0.0"
+name: Orders domain
+scope: orders
+operations:
+  placeOrder:
+    id: orders.CMD001
+    kind: command
+    name: Place Order
+    provenance:
+      basis: verified
+      certainty: confirmed
+      evidence:
+        - kind: experiment
+          source: tests/orders/place-order.test.ts
+          summary: The end-to-end test places an order through the public endpoint.
+  cancelOrder:
+    id: orders.CMD002
+    kind: command
+    name: Cancel Order
+    provenance:
+      basis: assumed
+      certainty: speculative

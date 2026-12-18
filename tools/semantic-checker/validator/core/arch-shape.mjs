@@ -12,6 +12,9 @@
  * `contexts`, `[1]`), so a finding built from it lands beside the reference walk's.
  */
 
+/** Contract verbs that declare an operation a service provides. */
+export const PROVIDER_VERBS = Object.freeze(/** @type {const} */ (["expose", "send", "provide"]));
+
 /**
  * @typedef {object} DeclaredContext
  * @property {Record<string, unknown> | null} party the enclosing party in the nested form, null at the root
@@ -56,7 +59,10 @@ export function archContextsOf(data) {
   return found;
 }
 
-/** The services a declared context carries, as `[service, path]` pairs. */
+/**
+ * The services a declared context carries, as `[service, path]` pairs.
+ * @param {DeclaredContext} declared
+ */
 export function servicesOf(declared) {
   const services = declared.context.services;
   if (!Array.isArray(services)) return [];

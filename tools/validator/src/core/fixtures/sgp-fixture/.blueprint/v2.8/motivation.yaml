@@ -1,0 +1,23 @@
+version: 1.0.0
+risks:
+  - id: RSK001
+    statement: An unavailable retry queue can stall checkout.
+    likelihood: medium
+    impact: high
+    mitigation: Resume queued requests after failover.
+    affects:
+      process_refs: [orders.PRC001]
+      element_refs: [IR012, RES001]
+  - id: RSK002
+    statement: The checkout retry instructions may be unclear.
+    likelihood: low
+    impact: low
+    mitigation: Show customers when their request will retry.
+    affects:
+      capability_refs: [CAP001]
+assumptions:
+  - id: ASM001
+    statement: The retry queue retains requests during failover.
+    consequence: Checkout requests may be lost.
+    affects:
+      element_refs: [IR012]

@@ -1,0 +1,248 @@
+{
+  "schema_release": "2.8.125",
+  "carriers": {
+    "blueprint.schema.yaml#/$defs/domain": [
+      "provenance"
+    ],
+    "blueprint.schema.yaml#/$defs/subdomain": [
+      "provenance"
+    ],
+    "design/arch.schema.yaml#/$defs/package": [
+      "provenance"
+    ],
+    "design/arch.schema.yaml#/$defs/message_channel": [
+      "provenance"
+    ],
+    "design/arch.schema.yaml#/$defs/context": [
+      "provenance"
+    ],
+    "design/arch.schema.yaml#/$defs/dependency": [
+      "provenance"
+    ],
+    "design/arch.schema.yaml#/$defs/service": [
+      "provenance"
+    ],
+    "design/arch.schema.yaml#/$defs/service/properties/servers/items": [
+      "provenance"
+    ],
+    "design/arch.schema.yaml#/$defs/service_need": [
+      "provenance"
+    ],
+    "design/arch.schema.yaml#/$defs/contracts/properties/graphql": [
+      "provenance"
+    ],
+    "design/arch.schema.yaml#/$defs/endpoint_contract": [
+      "provenance"
+    ],
+    "design/arch.schema.yaml#/$defs/http_client_contract": [
+      "provenance"
+    ],
+    "design/arch.schema.yaml#/$defs/channel_contract": [
+      "provenance"
+    ],
+    "design/arch.schema.yaml#/$defs/rpc_contract": [
+      "provenance"
+    ],
+    "design/arch.schema.yaml#/$defs/protobuf_contract": [
+      "provenance"
+    ],
+    "design/arch.schema.yaml#/$defs/mcp_contract": [
+      "provenance"
+    ],
+    "design/arch.schema.yaml#/$defs/cli_contract": [
+      "provenance"
+    ],
+    "design/arch.schema.yaml#/$defs/flow_contract": [
+      "provenance"
+    ],
+    "design/arch.schema.yaml#/$defs/inprocess_contract": [
+      "provenance"
+    ],
+    "design/arch.schema.yaml#/$defs/shared_data_contract": [
+      "provenance"
+    ],
+    "design/arch.schema.yaml#/$defs/scheduled_transfer_contract": [
+      "provenance"
+    ],
+    "design/arch.schema.yaml#/$defs/blind_spot": [
+      "basis"
+    ],
+    "design/concepts.schema.yaml#/$defs/concept": [
+      "provenance"
+    ],
+    "design/concepts.schema.yaml#/$defs/actor": [
+      "provenance"
+    ],
+    "design/concepts.schema.yaml#/$defs/persona": [
+      "provenance"
+    ],
+    "design/concepts.schema.yaml#/$defs/enumeration": [
+      "provenance"
+    ],
+    "design/concepts.schema.yaml#/$defs/association": [
+      "provenance"
+    ],
+    "design/domain.schema.yaml#/$defs/operation": [
+      "provenance"
+    ],
+    "design/domain.schema.yaml#/$defs/exchange": [
+      "provenance"
+    ],
+    "design/infrastructure.schema.yaml#/$defs/resource": [
+      "provenance"
+    ],
+    "design/infrastructure.schema.yaml#/$defs/environment": [
+      "provenance"
+    ],
+    "design/infrastructure.schema.yaml#/$defs/deployment_scope": [
+      "provenance"
+    ],
+    "design/infrastructure.schema.yaml#/$defs/infra_relation_edge": [
+      "provenance"
+    ],
+    "design/infrastructure.schema.yaml#/$defs/binding": [
+      "provenance"
+    ],
+    "design/infrastructure.schema.yaml#/$defs/access_grant": [
+      "provenance"
+    ],
+    "design/infrastructure.schema.yaml#/$defs/telemetry_flow": [
+      "provenance"
+    ],
+    "design/infrastructure.schema.yaml#/$defs/log_convention": [
+      "provenance"
+    ],
+    "design/infrastructure.schema.yaml#/$defs/telemetry_viewpoint": [
+      "provenance"
+    ],
+    "design/infrastructure.schema.yaml#/$defs/retention_policy": [
+      "basis"
+    ],
+    "design/infrastructure.schema.yaml#/$defs/retention_policy/allOf/0/if": [
+      "basis"
+    ],
+    "design/infrastructure.schema.yaml#/$defs/volume_measure": [
+      "basis"
+    ],
+    "design/infrastructure.schema.yaml#/$defs/volume_measure/allOf/0/if": [
+      "basis"
+    ],
+    "design/models.schema.yaml#/$defs/model_schema": [
+      "provenance"
+    ],
+    "design/quality.schema.yaml#/$defs/metric": [
+      "provenance"
+    ],
+    "design/quality.schema.yaml#/$defs/kpi": [
+      "provenance"
+    ],
+    "design/quality.schema.yaml#/$defs/slo": [
+      "provenance"
+    ],
+    "design/quality.schema.yaml#/$defs/sla": [
+      "provenance"
+    ],
+    "design/quality.schema.yaml#/$defs/security_requirement": [
+      "provenance"
+    ],
+    "design/quality.schema.yaml#/$defs/compliance_requirement": [
+      "provenance"
+    ],
+    "design/quality.schema.yaml#/$defs/resilience_requirement": [
+      "provenance"
+    ],
+    "design/quality.schema.yaml#/$defs/finding": [
+      "evidence",
+      "basis"
+    ],
+    "design/rules.schema.yaml#/$defs/rule": [
+      "provenance"
+    ],
+    "design/rules.schema.yaml#/$defs/transition_rule": [
+      "provenance"
+    ],
+    "design/story.schema.yaml#/$defs/process": [
+      "provenance"
+    ],
+    "design/story.schema.yaml#/$defs/process_activity": [
+      "provenance"
+    ],
+    "design/story.schema.yaml#/$defs/activity_gate": [
+      "evidence"
+    ],
+    "design/story.schema.yaml#/$defs/user_story": [
+      "provenance"
+    ],
+    "design/story.schema.yaml#/$defs/use_case": [
+      "provenance"
+    ],
+    "governance/capability.schema.yaml#/$defs/capability": [
+      "evidence",
+      "basis"
+    ],
+    "governance/decisions.schema.yaml#/$defs/decision": [
+      "evidence"
+    ],
+    "governance/decisions.schema.yaml#/$defs/business_decision": [
+      "provenance"
+    ],
+    "governance/leverage.schema.yaml#/$defs/leverage_point": [
+      "evidence"
+    ],
+    "governance/motivation.schema.yaml#/$defs/vision": [
+      "evidence"
+    ],
+    "governance/motivation.schema.yaml#/$defs/goal": [
+      "evidence"
+    ],
+    "governance/motivation.schema.yaml#/$defs/goal_relation": [
+      "evidence"
+    ],
+    "governance/motivation.schema.yaml#/$defs/non_goal": [
+      "evidence"
+    ],
+    "governance/motivation.schema.yaml#/$defs/risk": [
+      "evidence",
+      "basis"
+    ],
+    "governance/motivation.schema.yaml#/$defs/assumption": [
+      "evidence",
+      "basis"
+    ],
+    "governance/motivation.schema.yaml#/$defs/trade_off": [
+      "evidence"
+    ],
+    "governance/motivation.schema.yaml#/$defs/inquiry": [
+      "evidence"
+    ],
+    "governance/motivation.schema.yaml#/$defs/concern": [
+      "provenance"
+    ],
+    "governance/organization.schema.yaml#/$defs/party": [
+      "provenance"
+    ],
+    "governance/organization.schema.yaml#/$defs/department": [
+      "provenance"
+    ],
+    "governance/organization.schema.yaml#/$defs/team": [
+      "provenance"
+    ],
+    "governance/test-cases.schema.yaml#/$defs/fitness_function": [
+      "provenance"
+    ],
+    "governance/test-cases.schema.yaml#/$defs/test_case": [
+      "provenance"
+    ],
+    "governance/value-stream.schema.yaml#/$defs/value_stream": [
+      "evidence",
+      "basis"
+    ],
+    "metamodel.schema.yaml#/$defs/migration_business_case": [
+      "evidence"
+    ],
+    "metamodel.schema.yaml#/$defs/provenance": [
+      "evidence",
+      "basis"
+    ]
+  }
+}

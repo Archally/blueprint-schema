@@ -1,0 +1,12 @@
+engineVersion: "0.1"
+rules:
+  - id: capability-realization-unresolved
+    severity: warn
+    description: A capability subtree with an explicit realization claim has a resolved operation or a realizing context explicitly served by a resource with existing IaC evidence.
+    find:
+      entity_type: Capability
+    check:
+      custom:
+        module: ./capability-realization.mjs
+        export: capabilityRealizationUnresolved
+    message: 'Capability {capability} declares realization in {claims}, but its resolved subtree has neither an operation nor qualifying infrastructure-as-code evidence.'

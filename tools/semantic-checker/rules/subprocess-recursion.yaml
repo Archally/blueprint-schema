@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: subprocess-recursion
+    severity: warn
+    description: >-
+      A process can call another process, but a chain of resolved calls that returns to the
+      original process recurses when expanded. Each call that participates in a cycle is named.
+    find:
+      entity_type: Process
+    check:
+      custom:
+        module: ./subprocess-recursion.mjs
+        export: subprocessRecursion
+    message: 'Process "{displayId}" has recursive subprocess calls: {calls}.'

@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: ordering-parallel-without-step
+    severity: warn
+    description: >-
+      The parallel flag qualifies operations sharing a numbered step. The explicit
+      can_parallel_with peer list can state concurrency independently.
+    find:
+      entity_type: Dynamics
+    check:
+      custom:
+        module: ./ordering-parallel-without-step.mjs
+        export: orderingParallelWithoutStep
+    message: 'Ordering constraint "{displayId}" sets parallel without a step. Name the step it qualifies or use can_parallel_with for explicit operation peers.'

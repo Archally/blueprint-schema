@@ -1,0 +1,15 @@
+engineVersion: "0.1"
+rules:
+  - id: received-without-publisher
+    severity: warn
+    description: >-
+      A received operation has no modeled messaging publisher. Look for an actual send of the
+      resolved operation. An operation declaring `task_type: external` states third-party
+      execution and may have a publisher outside the model.
+    find:
+      entity_type: Operation
+    check:
+      custom:
+        module: ./received-without-publisher.mjs
+        export: receivedWithoutPublisher
+    message: 'Operation "{displayId}" ({name|''unnamed''}) is received by {receivers} without a publishing contract. Model its sender or record the operation''s external execution if the producer is outside the model.'

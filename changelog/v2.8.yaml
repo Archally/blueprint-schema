@@ -5,6 +5,43 @@
 #
 # The index, with every line and its status, is ../CHANGELOG.md.
 entries:
+  - version: "2.8.140"
+    date: "2026-12-18"
+    step: "The open validator and semantic checker run the 2.8 checks"
+    summary: |
+      The open validator and semantic checker in this repository now run the validation and
+      semantic checks that 2.8.132 to 2.8.139 describe for `bp validate` and `bp check`. The
+      schema files accept the same documents as in 2.8.139.
+
+      **The semantic checker** registers 217 checks, 72 more than in 2.8.139. The new checks
+      cover lifecycles (unknown initial, terminal and transition states, unreachable and
+      isolated states, and transitions owned by another concept), processes and activities
+      (unreachable activities, recursive subprocess calls, ambiguous forks, unsatisfiable joins,
+      conflicting lanes, and causal or ordering gaps), architecture and operations (contract
+      counterparts and their transports, competing effective bindings, broker and store targets,
+      operation effects and responses, and retention periods), governance and delivery
+      (migration roles, superseded decisions, inquiry handoffs, roadmap spans, buffers, cadences
+      and prerequisite cycles), capabilities and value streams, visual components, and code
+      references. The model builder that feeds the checker now produces the data these checks
+      read, such as occurrence scopes, roadmap records and competing bindings, and a code
+      reference path resolves against the repositories the model declares. One check that
+      already shipped, `shared-store-without-common-resource`, now reports a warning instead of
+      information.
+
+      **The validator** uses the same validation core as `bp validate`. It resolves typed
+      references against declarations of the expected kind, reports competing declarations,
+      follows operation aliases and use-case branch anchors, and warns when authored migrations
+      apply competing alternatives, order their edit windows or prerequisites inconsistently, or
+      depend on each other in a cycle.
+
+      **What stays in Archally Pro's Blueprint CLI:** `bp validate` also replays pending tracked
+      migrations, `bp check` also checks tracked migration sources and reports how findings change
+      between two model states, and `bp quality` and the compact agent reports have no open
+      counterpart.
+    changes:
+      - kind: modify
+        semver: patch
+        target: "Open validator and semantic checker"
   - version: "2.8.139"
     date: "2026-12-17"
     step: "Validation, semantic checks and quality reports use resolved model evidence"

@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: external-actor-staffing
+    severity: warn
+    description: >-
+      Leave staffed_by absent for an actor explicitly classified as external.
+      The organization may still own the actor definition.
+    find:
+      entity_type: Actor
+    check:
+      custom:
+        module: ./external-actor-staffing.mjs
+        export: externalActorStaffing
+    message: 'External actor "{displayId}" declares staffed_by. Remove it when the organization does not perform the role.'

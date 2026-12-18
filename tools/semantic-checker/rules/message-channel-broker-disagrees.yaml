@@ -1,0 +1,15 @@
+engineVersion: "0.1"
+rules:
+  - id: message-channel-broker-disagrees
+    severity: warn
+    description: >-
+      A contract and the queue explicitly selected by its subscription name different resolved
+      brokers. The comparison requires broker references on both declarations and a typed channel
+      link from the subscription.
+    find:
+      entity_type: Contract
+    check:
+      custom:
+        module: ./message-channel-broker-disagrees.mjs
+        export: messageChannelBrokerDisagrees
+    message: 'Contract "{displayId}" names broker "{contract_broker}" and subscribes to channel "{channel}", which names broker "{channel_broker}". Align the broker references if this is one subscription.'

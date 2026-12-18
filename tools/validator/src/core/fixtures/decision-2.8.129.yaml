@@ -1,0 +1,100 @@
+# Frozen decision definition from Blueprint 2.8.129.
+type: object
+description: "An Architecture Decision Record (ADR). Minimum: id, title, summary, date, status, rationale."
+additionalProperties: false
+required:
+  - id
+  - title
+  - summary
+  - date
+  - status
+  - rationale
+properties:
+  id:
+    $ref: ../metamodel.schema.yaml#/$defs/decision_ref
+    description: Unique decision ID (e.g. DC001 or billing.DC001). Assigned chronologically; never reused.
+  description:
+    type: string
+    description: Human-readable description.
+  title:
+    type: string
+    pattern: ^\S(?:.*\S)?$
+    description: Short descriptive title understandable without reading the full rationale.
+  summary:
+    type: string
+    pattern: \S
+    description: One-line summary for listings and quick scanning. Self-contained.
+  date:
+    type: string
+    pattern: ^\d{4}-\d{2}(-\d{2})?$
+    description: "Date proposed or accepted. Format: YYYY-MM or YYYY-MM-DD."
+  status:
+    $ref: ../metamodel.schema.yaml#/$defs/decision_status
+    description: "Lifecycle status: open -> proposed -> rfc -> accepted -> landed; rejected or deprecated at any stage."
+  rationale:
+    $ref: "#/$defs/rationale"
+    description: The reasoning behind this decision. Answers 'why' for future readers.
+  version:
+    $ref: ../metamodel.schema.yaml#/$defs/entity_version
+    description: Decision version for individual lifecycle tracking.
+  decision_scope:
+    type: string
+    description: "The named scope this decision applies to: a slice (e.g. billing), a cross-cutting area that spans slices (e.g. integrations), or the whole system, named by the project's name. Unlike a file's `scope:`, it need not name a slice, so a decision in a file at the model root states its subject here."
+  motivation_refs:
+    $ref: "#/$defs/motivation_links"
+    description: "Motivation entities driving this decision: goals served, risks mitigated, assumptions, trade-offs accepted."
+  capability_refs:
+    type: array
+    items:
+      $ref: ../metamodel.schema.yaml#/$defs/capability_ref
+    description: Business capabilities this decision supports or enables.
+  change_set:
+    type: array
+    description: Machine-readable manifest of changes introduced. Each entry describes one blueprint element change.
+    items:
+      $ref: "#/$defs/change_item"
+  declared_impact:
+    $ref: "#/$defs/impact_declaration"
+    description: Author's declaration of affected blueprint entities. Direct changes plus transitive ripple hints.
+  consequences:
+    type: object
+    description: "Known consequences of this decision: positive benefits and negative costs or technical debt."
+    additionalProperties: false
+    properties:
+      positive:
+        type: array
+        items:
+          type: string
+        description: Benefits and improvements from this decision.
+      negative:
+        type: array
+        items:
+          type: string
+        description: Costs, limitations, or technical debt introduced.
+  acceptance:
+    $ref: "#/$defs/acceptance_criteria"
+    description: Conditions that must be met for this decision to be considered fully implemented.
+  links:
+    $ref: "#/$defs/decision_links"
+    description: "External references: issue tracker, PRs, docs, and the decision chain, which the replacing decision states in `supersedes`."
+  owned_by:
+    $ref: ../metamodel.schema.yaml#/$defs/owned_by
+    description: Decision-level ownership override.
+  participants:
+    $ref: "#/$defs/decision_participants"
+    description: "Who takes part in this decision, by role: who decides, who is consulted and who is informed. Optional."
+  properties:
+    $ref: ../metamodel.schema.yaml#/$defs/entity_properties
+  tags:
+    $ref: ../metamodel.schema.yaml#/$defs/tags
+  code_refs:
+    $ref: ../metamodel.schema.yaml#/$defs/code_refs
+  discovery_stage:
+    $ref: ../metamodel.schema.yaml#/$defs/discovery_stage
+    description: Epistemic maturity of this decision. Proposed decisions are typically hypothesis or exploring.
+  certainty:
+    $ref: ../metamodel.schema.yaml#/$defs/certainty
+    description: Confidence level of this decision. Speculative for proposed, confirmed for landed.
+  evidence:
+    $ref: ../metamodel.schema.yaml#/$defs/evidence
+    description: Evidence chain justifying this decision - benchmarks, experiments, stakeholder feedback.

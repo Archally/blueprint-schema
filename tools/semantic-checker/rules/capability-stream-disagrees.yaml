@@ -1,0 +1,12 @@
+engineVersion: "0.1"
+rules:
+  - id: capability-stream-disagrees
+    severity: warn
+    description: Each resolved capability value_stream_refs claim agrees with the union of the named stream's stage capability lists.
+    find:
+      entity_type: Capability
+    check:
+      custom:
+        module: ./capability-stream-disagrees.mjs
+        export: capabilityStreamDisagrees
+    message: 'Capability {capability} names {streams} in /value_stream_refs, but their stages do not list it.'

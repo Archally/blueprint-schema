@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: separate-ways-with-traffic
+    severity: warn
+    description: >-
+      A separate-ways declaration says the contexts go their own ways. Contract operation traffic
+      between those same contexts in either direction contradicts the declaration.
+    find:
+      entity_type: Context
+    check:
+      custom:
+        module: ./separate-ways-with-traffic.mjs
+        export: separateWaysWithTraffic
+    message: 'Context "{displayId}" declares separate ways in dependencies for {targets}, but its contracts exchange operations with those contexts.'

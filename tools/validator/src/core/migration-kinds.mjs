@@ -85,6 +85,7 @@ export const MIGRATION_KINDS = Object.freeze({
     ordering: kind(['design/dynamics', 'ordering_constraint'], ['dynamics'], 'Dynamics'),
     'race-condition': kind(['design/dynamics', 'race_condition'], ['dynamics'], 'Dynamics'),
     screen: kind(['design/interactions', 'screen'], ['ui', 'interactions'], 'Screen'),
+    'visual-component': kind(['design/interactions', 'visual_component'], ['ui', 'interactions'], 'VisualComponent'),
     'ui-action': kind(['design/interactions', 'action'], ['ui', 'interactions'], 'UIAction'),
     'ui-navigation': kind(['design/interactions', 'navigation'], ['ui', 'interactions'], 'UINavigation'),
     resource: kind(['design/infrastructure', 'resource'], ['infrastructure', 'rg'], 'RG', 'rg'),

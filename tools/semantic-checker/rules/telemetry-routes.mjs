@@ -11,6 +11,11 @@
  * Every id is matched as the exact string it was declared with, the scope prefix included.
  */
 
+import {
+  telemetryEndpointExcludesEnvironment, telemetryEnvironmentsDisjoint,
+  telemetryInputEndsAwayFromSource, telemetrySignalsDisagree, telemetryStreamOutsideStore,
+} from './telemetry-route-facts.mjs';
+
 /** @param {unknown} value @returns {Record<string, any> | null} */
 function asRecord(value) {
   return value && typeof value === 'object' && !Array.isArray(value) ? /** @type {Record<string, any>} */ (value) : null;
@@ -29,14 +34,15 @@ function indexOf(model) {
   const cached = cache.get(model);
   if (cached) return cached;
   const index = {
-    /** @type {Map<string, Record<string, any>>} */ resources: new Map(),
-    /** @type {Map<string, Record<string, any>>} */ services: new Map(),
-    /** @type {Map<string, Record<string, any>>} */ streams: new Map(),
-    /** @type {Map<string, Record<string, any>>} */ flows: new Map(),
+    /** @type {Map<string, Record<string, any> | undefined>} */ resources: new Map(),
+    /** @type {Map<string, Record<string, any> | undefined>} */ services: new Map(),
+    /** @type {Map<string, Record<string, any> | undefined>} */ streams: new Map(),
+    /** @type {Map<string, Record<string, any> | undefined>} */ flows: new Map(),
     /** @type {Set<string>} */ packages: new Set(),
   };
   const add = (/** @type {Map<string, any>} */ map, /** @type {unknown} */ id, /** @type {Record<string, any>} */ data) => {
-    if (typeof id === 'string' && !map.has(id)) map.set(id, data);
+    if (typeof id !== 'string') return;
+    map.set(id, map.has(id) ? undefined : data);
   };
   for (const entity of model?.entities ?? []) {
     const data = asRecord(entity?.data) ?? {};
@@ -71,7 +77,10 @@ const listed = (items) => items.join(', ');
 /** The inputs a flow names in `fed_by` that resolve to a declared flow, with their ids. */
 function inputsOf(/** @type {any} */ model, /** @type {Record<string, any>} */ flow) {
   const { flows } = indexOf(model);
-  return strings(flow.fed_by).flatMap((id) => (flows.has(id) ? [{ id, input: /** @type {Record<string, any>} */ (flows.get(id)) }] : []));
+  return strings(flow.fed_by).flatMap(id => {
+    const input = flows.get(id);
+    return input ? [{ id, input }] : [];
+  });
 }
 
 /** A flow whose target is a resource with neither a collector nor a store role. */
@@ -87,8 +96,9 @@ export const telemetryTargetWithoutRole = (/** @type {any} */ model, /** @type {
 export const telemetryStreamNotInTarget = (/** @type {any} */ model, /** @type {any} */ subject) => {
   const flow = flowOf(subject);
   if (!flow || typeof flow.stream_ref !== 'string') return { ok: true };
-  const stream = indexOf(model).streams.get(flow.stream_ref);
-  if (!stream || stream._store === flow.target) return { ok: true };
+  const { resources, streams } = indexOf(model);
+  const stream = streams.get(flow.stream_ref);
+  if (!stream || !resources.get(flow.target) || !telemetryStreamOutsideStore(stream._store, flow.target)) return { ok: true };
   return { ok: false, context: { flow: idOf(subject), stream: flow.stream_ref, store: String(stream._store), target: String(flow.target) } };
 };
 
@@ -96,8 +106,9 @@ export const telemetryStreamNotInTarget = (/** @type {any} */ model, /** @type {
 export const telemetryStreamSignalMismatch = (/** @type {any} */ model, /** @type {any} */ subject) => {
   const flow = flowOf(subject);
   if (!flow || typeof flow.stream_ref !== 'string') return { ok: true };
-  const stream = indexOf(model).streams.get(flow.stream_ref);
-  if (!stream || stream._store !== flow.target || stream.signal === flow.signal) return { ok: true };
+  const { resources, streams } = indexOf(model);
+  const stream = streams.get(flow.stream_ref);
+  if (!stream || !resources.get(flow.target) || telemetryStreamOutsideStore(stream._store, flow.target) || !telemetrySignalsDisagree(stream.signal, flow.signal)) return { ok: true };
   return { ok: false, context: { flow: idOf(subject), stream: flow.stream_ref, held: String(stream.signal), signal: String(flow.signal) } };
 };
 
@@ -118,15 +129,15 @@ export const telemetryFedByNotIncoming = (/** @type {any} */ model, /** @type {a
   const fedBy = new Set(strings(flow.fed_by));
   const source = resources.get(flow.source);
   const wrong = inputsOf(model, flow)
-    .filter(({ input }) => input.target !== flow.source)
+    .filter(({ input }) => telemetryInputEndsAwayFromSource(input.target, flow.source))
     .map(({ id, input }) => `${id} (ends at ${input.target})`);
-  if (fedBy.size > 0 && (source || services.has(flow.source)) && !roleOf(source, 'collector')) {
+  if (fedBy.size > 0 && (source || services.get(flow.source)) && !roleOf(source, 'collector')) {
     wrong.push(`${listed([...fedBy])} (${flow.source} has no collector role)`);
   }
   for (const step of Array.isArray(flow.transforms) ? flow.transforms : []) {
     const transform = asRecord(step);
     for (const id of strings(transform?.applies_to)) {
-      if (flows.has(id) && !fedBy.has(id)) {
+      if (flows.get(id) && !fedBy.has(id)) {
         wrong.push(`${id} (${transform.kind} applies outside fed_by)`);
       }
     }
@@ -139,7 +150,7 @@ export const telemetryFedByNotIncoming = (/** @type {any} */ model, /** @type {a
 export const telemetryFedBySignalMismatch = (/** @type {any} */ model, /** @type {any} */ subject) => {
   const flow = flowOf(subject);
   if (!flow) return { ok: true };
-  const wrong = inputsOf(model, flow).filter(({ input }) => input.signal !== flow.signal);
+  const wrong = inputsOf(model, flow).filter(({ input }) => telemetrySignalsDisagree(input.signal, flow.signal));
   if (wrong.length === 0) return { ok: true };
   return { ok: false, context: { flow: idOf(subject), signal: String(flow.signal), inputs: listed(wrong.map(({ id, input }) => `${id} (${input.signal})`)) } };
 };
@@ -150,10 +161,8 @@ export const telemetryRouteCrossesEnvironments = (/** @type {any} */ model, /** 
   if (!flow) return { ok: true };
   const own = strings(flow.environment_refs);
   if (own.length === 0) return { ok: true };
-  const wrong = inputsOf(model, flow).filter(({ input }) => {
-    const theirs = strings(input.environment_refs);
-    return theirs.length > 0 && !theirs.some((environment) => own.includes(environment));
-  });
+  const wrong = inputsOf(model, flow)
+    .filter(({ input }) => telemetryEnvironmentsDisjoint(own, strings(input.environment_refs)));
   if (wrong.length === 0) return { ok: true };
   return { ok: false, context: { flow: idOf(subject), environments: listed(own), inputs: listed(wrong.map(({ id, input }) => `${id} (${listed(strings(input.environment_refs))})`)) } };
 };
@@ -189,8 +198,6 @@ export const telemetryConventionChangeWithoutTransform = (/** @type {any} */ mod
   return { ok: false, context: { flow: idOf(subject), convention: flow.convention_ref, inputs: listed(wrong.map(({ id, input }) => `${id} (${input.convention_ref})`)) } };
 };
 
-const ENVIRONMENT_ID = /^([a-z][a-z0-9-]*\.)?ENV\d{3,}$/;
-
 /** An endpoint whose per-environment configuration names typed environments and not this flow's. */
 export const telemetryEndpointNotInEnvironment = (/** @type {any} */ model, /** @type {any} */ subject) => {
   const flow = flowOf(subject);
@@ -200,12 +207,9 @@ export const telemetryEndpointNotInEnvironment = (/** @type {any} */ model, /** 
   const missing = [];
   for (const endpoint of [flow.source, flow.target]) {
     if (typeof endpoint !== 'string') continue;
-    const configured = Object.keys(asRecord(resources.get(endpoint)?.environments) ?? {});
-    if (configured.includes('ALL')) continue;
-    const typed = configured.filter((key) => ENVIRONMENT_ID.test(key));
-    if (typed.length === 0) continue;
+    const configured = resources.get(endpoint)?.environments;
     for (const environment of own) {
-      if (!typed.includes(environment)) missing.push(`${endpoint} in ${environment}`);
+      if (telemetryEndpointExcludesEnvironment(configured, environment)) missing.push(`${endpoint} in ${environment}`);
     }
   }
   if (missing.length === 0) return { ok: true };
@@ -264,19 +268,21 @@ export const telemetryViewerQueriesNonStore = (/** @type {any} */ model, /** @ty
   const { resources } = indexOf(model);
   const wrong = queriesOf(subject)
     .map((query) => query?.store_ref)
-    .filter((ref) => typeof ref === 'string' && resources.has(ref) && !roleOf(resources.get(ref), 'store'));
+    .filter((ref) => typeof ref === 'string' && resources.get(ref) && !roleOf(resources.get(ref), 'store'));
   if (wrong.length === 0) return { ok: true };
   return { ok: false, context: { viewer: idOf(subject), stores: listed(wrong) } };
 };
 
 /** A viewer query that names a stream another store declares. */
 export const telemetryViewerStreamNotInStore = (/** @type {any} */ model, /** @type {any} */ subject) => {
-  const { streams } = indexOf(model);
+  const { resources, streams } = indexOf(model);
   const wrong = [];
   for (const query of queriesOf(subject)) {
+    const store = query?.store_ref;
+    if (!resources.get(store)) continue;
     for (const ref of strings(query?.stream_refs)) {
       const stream = streams.get(ref);
-      if (stream && stream._store !== query?.store_ref) wrong.push(`${ref} (of ${stream._store}, queried as ${query?.store_ref})`);
+      if (stream && telemetryStreamOutsideStore(stream._store, store)) wrong.push(`${ref} (of ${stream._store}, queried as ${store})`);
     }
   }
   if (wrong.length === 0) return { ok: true };
@@ -287,7 +293,7 @@ export const telemetryViewerStreamNotInStore = (/** @type {any} */ model, /** @t
 export const telemetryViewpointViewerWithoutRole = (/** @type {any} */ model, /** @type {any} */ subject) => {
   if (subject?.type !== 'TelemetryViewpoint') return { ok: true };
   const { resources } = indexOf(model);
-  const wrong = strings(subject?.data?.viewer_refs).filter((ref) => resources.has(ref) && !roleOf(resources.get(ref), 'viewer'));
+  const wrong = strings(subject?.data?.viewer_refs).filter((ref) => resources.get(ref) && !roleOf(resources.get(ref), 'viewer'));
   if (wrong.length === 0) return { ok: true };
   return { ok: false, context: { viewpoint: idOf(subject), viewers: listed(wrong) } };
 };

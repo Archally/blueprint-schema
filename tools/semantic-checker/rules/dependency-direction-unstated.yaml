@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: dependency-direction-unstated
+    severity: warn
+    description: >-
+      A resolved dependency with a directional relationship should state which context supplies
+      the other. Peer, shared-kernel, partnership and separate-ways relationships need no polarity.
+    find:
+      entity_type: Context
+    check:
+      custom:
+        module: ./dependency-direction-unstated.mjs
+        export: dependencyDirectionUnstated
+    message: 'Context "{displayId}" lists resolved dependencies on {targets} with no direction. State the authoritative direction for these relationships.'

@@ -1,3 +1,4 @@
+import { retainOccurrenceScope } from '../../activityOccurrences.js';
 import type { Entity } from '../../model/types.js';
 import type { ParsedBlueprintDocument, DocumentsBySchemaType } from '../../model/types.js';
 import { getSchemaTypeFromPath } from './id.js';
@@ -24,6 +25,8 @@ import { extractRg } from './rg.js';
 import { extractInfrastructure } from './infrastructure.js';
 import { extractDynamics } from './dynamics.js';
 import { extractProducts, annotateProductResolution } from './products.js';
+import { annotateBindingAmbiguities } from './bindingAmbiguities.js';
+import { annotateResponseOutcomes } from '../relations/responseModel.js';
 import { extractDomains } from './domains.js';
 import { extractChangeStreams } from './changeStreams.js';
 import { extractMigrations } from './migrations.js';
@@ -87,12 +90,14 @@ export function extractAllEntities(documentsByType: DocumentsBySchemaType): Enti
       annotateOwnershipDefaults(own, line);
       annotateSystemDefaults(own);
       annotateDomainDefaults(own);
-      entities.push(...extract(own, line));
+      entities.push(...retainOccurrenceScope(extract(own, line), own));
     }
   }
   inheritContextMessageTraits(entities, documentsByType);
   inheritProcessDescribes(entities, documentsByType);
   annotateProductResolution(entities, documentsByType);
+  annotateBindingAmbiguities(entities);
+  annotateResponseOutcomes(entities);
   return entities;
 }
 
@@ -135,7 +140,7 @@ export function extractEntitiesFromDocument(
   annotateOwnershipDefaults(own, line);
   annotateSystemDefaults(own);
   annotateDomainDefaults(own);
-  return extract(own, line);
+  return retainOccurrenceScope(extract(own, line), own);
 }
 
 export { extractConcepts } from './concepts.js';

@@ -1,0 +1,23 @@
+version: "1.0.0"
+name: Order processes
+scope: orders
+processes:
+  - id: orders.PRC001
+    title: Submit an order
+    activities:
+      - id: PA001
+        name: Submit the order
+        use_cases: [checkout.UC001]
+        steps:
+          - { id: PAS001, operation_ref: CMD001, ui_action: UAC001 }
+          - { id: PAS002, operation_ref: orders:submit, screen: SCR002 }
+      - id: PA002
+        name: Prepare cancellation
+        entry_operation: orders:cancel
+  - id: orders.PRC002
+    title: Amend an order
+    activities:
+      - id: PA003
+        name: Amend the order
+        steps:
+          - { id: PAS001, operation_ref: orders:amend, ui_action: UAC002, screen: SCR002 }

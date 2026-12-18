@@ -1,3 +1,5 @@
+import { occurrenceWitness } from '../../activityOccurrences.js';
+import type { ActivityOccurrenceWitness, EffectiveStepFacts } from '../../activityOccurrences.js';
 import type { DocumentsBySchemaType, Entity } from '../../model/types.js';
 import type { ParsedBlueprintDocument } from '../../model/types.js';
 import { ENTITY_TYPE } from '../../model/entityTypes.js';
@@ -21,7 +23,7 @@ interface StoryActivityInput {
   id?: string;
   name?: string;
   entry_operation?: string;
-  steps?: Array<{ operation_ref?: string; note?: string }>;
+  steps?: Array<Record<string, unknown> & { operation_ref?: string; note?: string }>;
 }
 
 /**
@@ -40,20 +42,27 @@ export interface OperationDetail {
   component?: string;
   resolved: boolean;
   position: number;
+  sourceOccurrence?: ActivityOccurrenceWitness;
+  effective?: EffectiveStepFacts;
 }
 
 /** Build operationsDetail from v2.1 activities (activities[].steps or [entry_operation]). */
-function buildOperationsDetailFromActivities(activities: StoryActivityInput[]): OperationDetail[] {
+type ProcessIdentity = Pick<Entity, 'displayId' | 'id' | 'fileOrigin'>;
+
+function buildOperationsDetailFromActivities(activities: StoryActivityInput[], process: ProcessIdentity): OperationDetail[] {
   const result: OperationDetail[] = [];
   let position = 0;
   for (const activity of activities) {
     const activityName = activity.name ?? activity.id ?? 'Activity';
     if (activity.steps && activity.steps.length > 0) {
       for (const step of activity.steps) {
-        const opRef = step.operation_ref ?? activity.entry_operation;
+        const source = typeof activity.id === 'string' && ['id', 'screen', 'ui_action'].some(field => Object.hasOwn(step, field))
+          ? occurrenceWitness(process, { activity: activity.id, raw: step })
+          : undefined;
         result.push({
-          name: (step as { note?: string }).note ?? activityName,
-          operationRef: opRef,
+          name: step.note ?? activityName,
+          ...(source ? { sourceOccurrence: source } : {}),
+          operationRef: source ? step.operation_ref : step.operation_ref ?? activity.entry_operation,
           resolved: false,
           position: position++,
         });
@@ -96,12 +105,12 @@ export interface ProcessSource {
  * order is read by `deriveProcessOrder` on the model's schema line.
  * Plural starts are also derived when the activity list is empty, retaining unresolved targets.
  */
-export function deriveProcess(source: ProcessSource, line: ServedSchemaLine): DerivedProcess {
+export function deriveProcess(source: ProcessSource, line: ServedSchemaLine, process: ProcessIdentity): DerivedProcess {
   const activities = source.activities;
   if ((Array.isArray(activities) && activities.length > 0) || source.triggers !== undefined) {
     const records = Array.isArray(activities) ? activities : [];
     return {
-      operationsDetail: buildOperationsDetailFromActivities(records as StoryActivityInput[]),
+      operationsDetail: buildOperationsDetailFromActivities(records as StoryActivityInput[], process),
       order: deriveProcessOrder(records, source.trigger, source.end_states, line, source.triggers),
     };
   }
@@ -194,6 +203,7 @@ export function extractStory(doc: ParsedBlueprintDocument, line: ServedSchemaLin
     const { operationsDetail, order } = deriveProcess(
       { activities: s.activities, operations: s.operations, trigger, triggers: s.triggers, end_states: endStates },
       line,
+      { id, displayId, fileOrigin: doc.filePath },
     );
 
     entities.push({

@@ -1,0 +1,23 @@
+version: "1.0.0"
+scope: orders
+decisions: []
+business_decisions:
+  - id: orders.BD001
+    name: No orders without stock
+    description: An order is accepted only when every line is in stock.
+    domain_scope: orders
+    provenance:
+      basis: verified
+      certainty: confirmed
+      evidence:
+        - kind: documentation
+          source: Sales policy, section 3
+          summary: The policy forbids back-orders.
+        - kind: experiment
+          source: tests/orders/out-of-stock.test.ts
+          summary: The test shows an order with an unavailable line is refused.
+  # Older shape: a policy with no provenance.
+  - id: orders.BD002
+    name: One currency per order
+    description: Every line of an order is priced in the same currency.
+    domain_scope: orders

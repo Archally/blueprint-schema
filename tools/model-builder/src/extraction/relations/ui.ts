@@ -1,17 +1,19 @@
 import type { Entity, Relation } from '../../model/types.js';
 import { ENTITY_TYPE } from '../../model/entityTypes.js';
-import { RELATION_TYPE } from '../../model/relationTypes.js';
+import { RELATION_TYPE, type RelationType } from '../../model/relationTypes.js';
 import { entityDomain, resolveOrPlaceholder } from './resolver.js';
 import { resolveModelRefOrPlaceholder } from './modelRef.js';
 
 /**
  * Extract relations from UI entities:
- * - Screen → Model (uses_models[])
+ * - Screen and visual component → Model (uses_models[])
+ * - Screen → Visual component (uses_components[])
+ * - Visual component → Visual component (contains[], depends_on[], supersedes[])
  * - Screen → Goal (motivated_by[])
  * - Screen → Decision (decisions[])
  * - Screen → Test (validated_by[])
  * - Screen → Process (processes[])
- * - Action → Screen (screen ref)
+ * - Action → Screen and visual component (screen and component refs)
  * - Action → Operation (triggers_operations[])
  * - Navigation → Screen (from, to)
  * - Navigation → Action (via_action)
@@ -27,23 +29,34 @@ export function extractUIRelations(
     const data = entity.data as Record<string, unknown> | undefined;
     if (!data) continue;
 
-    if (entity.type === ENTITY_TYPE.Screen) {
-      // Screen → Model (uses_models[]). `uses_models` is a `model_ref`, so all four documented
-      // forms resolve - typed id, component name, JSON Pointer, file-relative JSON Pointer - and
-      // the form handling stays in `modelRef.ts` rather than being restated here.
-      const models = data.uses_models as string[] | undefined;
-      if (Array.isArray(models)) {
-        for (const ref of models) {
-          if (typeof ref !== 'string' || !ref) continue;
-          const targetId = resolveModelRefOrPlaceholder(ref, domain, entities, placeholders);
-          relations.push({
-            id: `${entity.id}--${RELATION_TYPE.ScreenUsesModel}--${targetId}`,
-            source_entity_id: entity.id,
-            target_entity_id: targetId,
-            type: RELATION_TYPE.ScreenUsesModel,
-          });
-        }
+    const addReference = (reference: unknown, type: RelationType, resolve = resolveOrPlaceholder) => {
+      if (typeof reference !== 'string' || !reference) return;
+      const targetId = resolve(reference, domain, entities, placeholders);
+      relations.push({
+        id: `${entity.id}--${type}--${targetId}`,
+        source_entity_id: entity.id,
+        target_entity_id: targetId,
+        type,
+      });
+    };
+
+    const addReferences = (references: unknown, type: RelationType, resolve = resolveOrPlaceholder) => {
+      if (!Array.isArray(references)) return;
+      for (const reference of references) {
+        addReference(reference, type, resolve);
       }
+    };
+
+    if (entity.type === ENTITY_TYPE.VisualComponent) {
+      addReferences(data.contains, RELATION_TYPE.VisualComponentContains);
+      addReferences(data.depends_on, RELATION_TYPE.VisualComponentDependsOn);
+      addReferences(data.supersedes, RELATION_TYPE.VisualComponentSupersedes);
+      addReferences(data.uses_models, RELATION_TYPE.VisualComponentUsesModel, resolveModelRefOrPlaceholder);
+    }
+
+    if (entity.type === ENTITY_TYPE.Screen) {
+      addReferences(data.uses_models, RELATION_TYPE.ScreenUsesModel, resolveModelRefOrPlaceholder);
+      addReferences(data.uses_components, RELATION_TYPE.ScreenUsesComponent);
 
       // Screen → Goal (motivated_by[])
       const goals = data.motivated_by as string[] | undefined;
@@ -118,6 +131,8 @@ export function extractUIRelations(
           type: RELATION_TYPE.ActionOnScreen,
         });
       }
+
+      addReference(data.component, RELATION_TYPE.ActionInComponent);
 
       // Action → Operation (triggers_operations[])
       const ops = data.triggers_operations as string[] | undefined;

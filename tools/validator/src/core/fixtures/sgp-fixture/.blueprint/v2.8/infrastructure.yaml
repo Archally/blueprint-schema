@@ -1,0 +1,5 @@
+version: 1.0.0
+resources:
+  - id: IR012
+    kind: queue
+    name: Checkout retry queue

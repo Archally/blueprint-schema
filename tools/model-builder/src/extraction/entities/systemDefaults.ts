@@ -1,7 +1,7 @@
 import type { ParsedBlueprintDocument } from '../../model/types.js';
 
 /**
- * The document's `system_ref` default, written onto the services that inherit it.
+ * The document's `system_ref` default, captured on root contexts and the services that inherit it.
  *
  * An arch document root may carry `system_ref`: the system party every service under a ROOT-DECLARED
  * context in that document is a component of, unless the service names its own. This is the second
@@ -29,8 +29,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Write the document's `system_ref` default onto every root-declared context's service that names no
- * system of its own. Writes into the document it is given, for the reason `annotateOwnershipDefaults`
+ * Capture the document default even when a root context has no services yet. Only services without
+ * their own system inherit it. Writes into the document it is given, for the reason `annotateOwnershipDefaults`
  * does: the extractor spreads the node, so a marker kept beside it would not reach the entity. The
  * extraction entry points hand it the builder's own copy of each document, never the caller's.
  * Idempotent, and a no-op for a document with no root `system_ref` or no root `contexts`.
@@ -43,7 +43,9 @@ export function annotateSystemDefaults(doc: ParsedBlueprintDocument): void {
   if (!Array.isArray(root.contexts)) return;
 
   for (const context of root.contexts) {
-    if (!isRecord(context) || !Array.isArray(context.services)) continue;
+    if (!isRecord(context)) continue;
+    context[SYSTEM_REF_DEFAULT] = systemRef;
+    if (!Array.isArray(context.services)) continue;
     for (const service of context.services) {
       if (!isRecord(service)) continue;
       if (typeof service.system_ref === 'string' && service.system_ref.length > 0) continue;

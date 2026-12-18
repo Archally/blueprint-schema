@@ -1,5 +1,5 @@
 // A decision replacing itself, or two decisions replacing each other, is one `info` finding that a
-// project can raise to an error; a split, a merge, an agreeing pair and a longer cycle are not.
+// project can raise to an error; a split, a merge and an agreeing pair are allowed.
 //
 // Run: node --test schemas/blueprint/.shared/semantic-rules/decision-supersedes-contradiction.test.mjs
 
@@ -36,8 +36,15 @@ for (const [name, count, edges] of [
   ['a forward or agreeing pair', 2, [[2, 1]]],
   ['a split', 3, [[2, 1], [3, 1]]],
   ['a merge', 3, [[3, 1], [3, 2]]],
-  ['a longer cycle', 3, [[1, 2], [2, 3], [3, 1]]],
 ]) test(`does not report ${name}`, () => assert.deepEqual(details(modelOf(count, edges)), []));
+
+test('a single closing edge turns an acyclic split and merge into one circular group', () => {
+  const edges = [[4, 2], [4, 3], [2, 1], [3, 1]];
+  assert.deepEqual(details(modelOf(4, edges)), []);
+  assert.deepEqual(details(modelOf(4, [...edges, [1, 4]])), [
+    'circular links.supersedes / links.superseded_by among DC001, DC002, DC003, DC004',
+  ]);
+});
 
 test('loads at info, so a strict check does not promote it, and a project can raise or silence it', async () => {
   const pack = await loadRules(dirname(fileURLToPath(import.meta.url)));

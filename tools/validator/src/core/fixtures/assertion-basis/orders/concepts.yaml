@@ -1,0 +1,62 @@
+version: "1.0.0"
+scope: orders
+actors:
+  - id: orders.ACT001
+    name: Customer
+    type: human
+concepts:
+  # Inferred and measured: the same evidence kind and certainty, a different basis.
+  - id: orders.CN001
+    name: Order
+    definition: A customer's request to buy one or more products.
+    provenance:
+      basis: inferred
+      certainty: probable
+      evidence:
+        - kind: codebase-analysis
+          source: src/orders/order-repository.ts
+          summary: The repository saves and loads an order with its lines.
+          certainty: probable
+  - id: orders.CN002
+    name: Order Line
+    definition: One product and quantity within an order.
+    provenance:
+      basis: measured
+      certainty: probable
+      evidence:
+        - kind: codebase-analysis
+          source: Schema dump of the orders database
+          summary: The dump lists an order_line table with a foreign key to order.
+          certainty: probable
+  # Claimed twice: the same basis, a different item certainty.
+  - id: orders.CN003
+    name: Basket
+    definition: The products a customer has chosen and not yet ordered.
+    provenance:
+      basis: claimed
+      evidence:
+        - kind: interview
+          source: Checkout interview notes
+          summary: Support staff say a basket is kept for a week.
+          certainty: speculative
+  - id: orders.CN004
+    name: Delivery Address
+    definition: Where an order is delivered.
+    provenance:
+      basis: claimed
+      evidence:
+        - kind: interview
+          source: Checkout interview notes
+          summary: The product owner says every order has exactly one delivery address.
+          certainty: confirmed
+  # Older shape: certainty only, on the provenance and on its evidence item.
+  - id: orders.CN005
+    name: Invoice
+    definition: The bill issued for an order.
+    provenance:
+      certainty: confirmed
+      evidence:
+        - kind: documentation
+          source: Accounting handbook
+          summary: Every shipped order is invoiced.
+          certainty: confirmed

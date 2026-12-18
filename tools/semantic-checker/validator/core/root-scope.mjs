@@ -17,8 +17,12 @@
  * one set of findings in one wording.
  */
 
-/** The prefix every finding's message starts with, so a reader can select this class of warning. */
+import { folderScopeOf } from "./declaration-integrity.mjs";
+import { detectSchemaType } from "./schema-types.mjs";
+
+/** Prefix identifying a generic root scope warning. */
 export const ROOT_SCOPE_PREFIX = "Root-level scope:";
+export const ROOT_ARCH_SCOPE_RULE = "root-architecture-scope";
 
 /**
  * The slices a model has: the first path segment of every file below the model root.
@@ -29,29 +33,31 @@ export const ROOT_SCOPE_PREFIX = "Root-level scope:";
 export function modelSlices(documents) {
   const slices = new Set();
   for (const { relFile } of documents) {
-    const posix = relFile.replace(/\\/g, "/");
-    const slash = posix.indexOf("/");
-    if (slash > 0) slices.add(posix.slice(0, slash));
+    const scope = folderScopeOf(relFile);
+    if (scope) slices.add(scope);
   }
   return slices;
 }
 
 /**
- * One finding per document at the model root whose `scope:` is a string naming none of the model's
- * slices. A nested document, a root document with no `scope:`, and a root `scope:` that names a
- * slice yield none.
+ * Root architecture declares systems and cannot carry a scope. Other root files may name a
+ * known slice. Nested files can carry scope.
  *
  * @param {Array<{ relFile: string, data: unknown }>} documents the parsed model files, paths relative to the model root
- * @returns {Array<{ file: string, scope: string, holdsDecisions: boolean }>}
+ * @returns {Array<import("./root-scope.mjs").RootScopeFinding>}
  */
 export function rootScopeFindings(documents) {
   const slices = modelSlices(documents);
   const findings = [];
   for (const { relFile, data } of documents) {
-    if (relFile.replace(/\\/g, "/").includes("/")) continue;
+    if (folderScopeOf(relFile) !== null) continue;
     if (!data || typeof data !== "object" || Array.isArray(data)) continue;
     const record = /** @type {Record<string, unknown>} */ (data);
     if (typeof record.scope !== "string") continue;
+    if (detectSchemaType(relFile) === "arch") {
+      findings.push({ file: relFile, scope: record.scope, holdsDecisions: false, rule: ROOT_ARCH_SCOPE_RULE });
+      continue;
+    }
     if (slices.has(record.scope)) continue;
     findings.push({ file: relFile, scope: record.scope, holdsDecisions: Array.isArray(record.decisions) });
   }
@@ -61,10 +67,13 @@ export function rootScopeFindings(documents) {
 /**
  * The sentence every surface prints for one finding.
  *
- * @param {{ file: string, scope: string, holdsDecisions: boolean }} finding
+ * @param {import("./root-scope.mjs").RootScopeFinding} finding
  * @returns {string}
  */
 export function rootScopeMessage(finding) {
+  if (finding.rule === ROOT_ARCH_SCOPE_RULE) {
+    return `[${finding.rule}] [${finding.file}] Root-level architecture declares scope '${finding.scope}'. Remove \`scope:\` from the root file or move the scoped fragment to its slice.`;
+  }
   const decisions = finding.holdsDecisions
     ? " A decision states the scope it applies to with its own `decision_scope`."
     : "";

@@ -1,0 +1,17 @@
+engineVersion: "0.1"
+rules:
+  - id: migration-executed-only-by-owner
+    severity: info
+    description: >-
+      A migration lists only its accountable team in `executed_by`. An absent list already says
+      that the accountable team carries the migration out alone, so the list adds nothing; remove
+      it, or add the other teams that do part of the work. Reads migration documents and register
+      entries. One finding per migration. Override per project via .blueprint-lint.yaml
+      (e.g. `migration-executed-only-by-owner: off`).
+    find:
+      entity_type: Migration
+    check:
+      custom:
+        module: ./migration-stream.mjs
+        export: migrationExecutedOnlyByOwner
+    message: 'Migration "{displayId}" ({name|''unnamed''}) lists only its accountable team {team} in `executed_by`, which an absent list already says.'

@@ -4,36 +4,11 @@ import { RELATION_TYPE } from '../../model/relationTypes.js';
 import { createPlaceholder, entityDomain, resolveElementRef, resolveOrPlaceholder } from './resolver.js';
 
 /**
- * Where a governance statement sticks on the domain model.
- *
- *   Risk       --risk_affects-->       Operation | Concept | Process | BoundedContext | Service | Package | Capability
- *   Inquiry    --inquiry_affects-->    Operation | Concept | Process | BoundedContext | Service | Package | Capability,
- *                                       and through element_refs any entity, or the container of a part
- *   Finding    --finding_affects-->    Operation | Concept | Process | BoundedContext | Service | Package
- *   Goal       --goal_affects-->       Operation | Concept | Process | BoundedContext | Service | Package
- *   Assumption --assumption_affects--> Operation | Concept | Process | BoundedContext | Service | Package
- *
- * `affects.context_refs[]` is a context PREFIX (`orders`), a name rather than an entity id, so it
- * builds no edge here; the slice it names is the folder the concern's artifacts already land in.
- *
- * Finding carried `affects` from v2.7 and nothing read it: the reference walk checked the ids and
- * no relation was ever built, so a finding about an operation was invisible to every graph query
- * and every drawing. One extractor for all of them, so the shape cannot drift between them.
- *
- * A GOAL is the odd one and belongs here anyway. It is not a concern but an intention, and an
- * Event Storming wall draws it as an opportunity rather than a hotspot - yet "where it sticks" is
- * the same question and the same four ref lists answer it, so a second spelling would be a second
- * place for the shape to drift.
- *
- * An ASSUMPTION carries `affects` from v2.8 for the same reason: it names the operation, concept or
- * process that depends on it holding, which is where a board pins it.
- *
- * An INQUIRY also names any typed id in `affects.element_refs`: an entity of any type, drawn as an
- * edge to it, or a part of one (a process activity, a concept attribute), drawn as an edge to its
- * container with `data.part` saying which part. A process activity named in
- * `process_activity_refs` is the same pin, with the same edge id and `data.activity`, so one
- * question pinned twice is one edge. An id an inquiry names in a kind list as well is drawn once,
- * from the kind list; the inquiry's own id draws nothing.
+ * Goals, risks, assumptions, inquiries and findings each draw their own affects relation.
+ * Each carrier accepts the same lists. Typed element refs reach an entity or its part.
+ * A part edge points to the container and identifies the part in data.part. An activity
+ * also keeps data.activity and shares its edge identity with process_activity_refs.
+ * context_refs names slices by prefix and draws no edge.
  */
 const AFFECTS_TYPE: Partial<Record<string, string>> = {
   [ENTITY_TYPE.Risk]: RELATION_TYPE.RiskAffects,
@@ -48,16 +23,16 @@ const AFFECTS_TYPE: Partial<Record<string, string>> = {
 // `package_refs` (v2.8.84) names third-party packages; like `capability_refs` it resolves against its
 // own type only, so a ref that names no package is a placeholder rather than an edge to whatever
 // else declares the string.
-const REF_LISTS = ['operation_refs', 'concept_refs', 'process_refs', 'story_refs', 'bounded_context_refs', 'service_refs', 'package_refs'] as const;
+const REF_LISTS = ['operation_refs', 'concept_refs', 'process_refs', 'story_refs', 'bounded_context_refs', 'service_refs', 'package_refs', 'capability_refs'] as const;
 
-/** The identity of a pinned part, as an `inquiry_affects` edge carries it. */
+/** The identity of a pinned part, as an affects edge carries it. */
 export interface AffectsPart {
   id: string;
   kind: 'process_activity' | 'concept_attribute';
 }
 
 /** The kind lists an `element_refs` id is checked against before it draws an edge of its own. */
-const KIND_LISTS = [...REF_LISTS, 'capability_refs', 'process_activity_refs'] as const;
+const KIND_LISTS = [...REF_LISTS, 'process_activity_refs'] as const;
 
 export function extractAffectsRelations(entities: Entity[], placeholders: Map<string, Entity>): Relation[] {
   const relations: Relation[] = [];
@@ -75,7 +50,7 @@ export function extractAffectsRelations(entities: Entity[], placeholders: Map<st
     if (!type) continue;
     const affects = (entity.data as { affects?: Record<string, unknown> } | undefined)?.affects;
     if (!affects || typeof affects !== 'object') continue;
-    if (entity.type === ENTITY_TYPE.Inquiry && Array.isArray(affects.process_activity_refs)) {
+    if (Array.isArray(affects.process_activity_refs)) {
       for (const reference of new Set(affects.process_activity_refs)) {
         if (typeof reference !== 'string' || !reference) continue;
         const matches = entities.flatMap(process => {
@@ -102,9 +77,7 @@ export function extractAffectsRelations(entities: Entity[], placeholders: Map<st
     }
     const domain = entityDomain(entity);
     const seen = new Set<string>();
-    const lists: readonly string[] = entity.type === ENTITY_TYPE.Risk || entity.type === ENTITY_TYPE.Inquiry
-      ? [...REF_LISTS, 'capability_refs'] : REF_LISTS;
-    for (const list of lists) {
+    for (const list of REF_LISTS) {
       const refs = affects[list];
       if (!Array.isArray(refs)) continue;
       for (const ref of refs) {
@@ -120,7 +93,7 @@ export function extractAffectsRelations(entities: Entity[], placeholders: Map<st
         });
       }
     }
-    if (entity.type === ENTITY_TYPE.Inquiry && Array.isArray(affects.element_refs)) {
+    if (Array.isArray(affects.element_refs)) {
       relations.push(...elementPins(entity, type, affects, entities, placeholders, seen));
     }
   }
@@ -128,11 +101,11 @@ export function extractAffectsRelations(entities: Entity[], placeholders: Map<st
 }
 
 /**
- * The edges `affects.element_refs` draws for one inquiry. `seen` holds the targets its kind lists
- * already drew; an id one of those lists names, or the inquiry's own id, draws nothing here.
+ * The edges `affects.element_refs` draws for one carrier. `seen` holds the targets its kind lists
+ * already drew; an id one of those lists names, or the carrier's own id, draws nothing here.
  */
 function elementPins(
-  inquiry: Entity,
+  carrier: Entity,
   type: string,
   affects: Record<string, unknown>,
   entities: Entity[],
@@ -141,7 +114,7 @@ function elementPins(
 ): Relation[] {
   const relations: Relation[] = [];
   const namedInKindLists = new Set(KIND_LISTS.flatMap((list) => (Array.isArray(affects[list]) ? affects[list] as unknown[] : [])));
-  const ownIds = new Set([inquiry.displayId, (inquiry.data as { id?: unknown } | undefined)?.id]);
+  const ownIds = new Set([carrier.displayId, (carrier.data as { id?: unknown } | undefined)?.id]);
   const drawn = new Set<string>();
   for (const reference of affects.element_refs as unknown[]) {
     if (typeof reference !== 'string' || !reference) continue;
@@ -151,13 +124,13 @@ function elementPins(
       const target = resolution.entity.id;
       const part: AffectsPart = { id: reference, kind: resolution.part.kind };
       const edgeId = part.kind === 'process_activity'
-        ? `${inquiry.id}--${type}--activity-${reference}--${target}`
-        : `${inquiry.id}--${type}--part-${reference}--${target}`;
+        ? `${carrier.id}--${type}--activity-${reference}--${target}`
+        : `${carrier.id}--${type}--part-${reference}--${target}`;
       if (drawn.has(edgeId)) continue;
       drawn.add(edgeId);
       relations.push({
         id: edgeId,
-        source_entity_id: inquiry.id,
+        source_entity_id: carrier.id,
         target_entity_id: target,
         type,
         data: part.kind === 'process_activity' ? { activity: reference, part } : { part },
@@ -174,7 +147,7 @@ function elementPins(
     }
     if (seen.has(target)) continue;
     seen.add(target);
-    relations.push({ id: `${inquiry.id}--${type}--${target}`, source_entity_id: inquiry.id, target_entity_id: target, type });
+    relations.push({ id: `${carrier.id}--${type}--${target}`, source_entity_id: carrier.id, target_entity_id: target, type });
   }
   return relations;
 }

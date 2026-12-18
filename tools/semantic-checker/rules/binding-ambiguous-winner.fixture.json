@@ -1,0 +1,35 @@
+{
+  "blueprint.yaml": {
+    "version": "1.0.0",
+    "schemaVersion": "2.8.0",
+    "name": "Binding Selection"
+  },
+  "arch.yaml": {
+    "version": "1.0.0",
+    "name": "Order architecture",
+    "contexts": [{
+      "id": "BC001",
+      "name": "Orders",
+      "kind": "core",
+      "services": [{
+        "id": "SVC001",
+        "name": "Order API",
+        "kind": "api",
+        "needs": [{ "id": "orders-db", "type_ref": "RT001" }]
+      }]
+    }]
+  },
+  "infrastructure.yaml": {
+    "version": "1.0.0",
+    "name": "Order infrastructure",
+    "environments": [{ "id": "ENV001", "name": "Production", "env_class": "production" }],
+    "resources": [
+      { "id": "IR001", "name": "Primary database", "kind": "database" },
+      { "id": "IR002", "name": "Secondary database", "kind": "database" }
+    ],
+    "bindings": [
+      { "id": "BND001", "type_ref": "RT001", "need_ref": "orders-db", "environment_ref": "ENV001", "resource_ref": "IR001" },
+      { "id": "BND002", "type_ref": "RT001", "need_ref": "orders-db", "environment_ref": "ENV001", "resource_ref": "IR002" }
+    ]
+  }
+}

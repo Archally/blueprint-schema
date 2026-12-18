@@ -1,3 +1,5 @@
+import { effectiveStepFacts, graphOccurrences } from '../../activityOccurrences.js';
+import type { GraphOccurrences } from '../../activityOccurrences.js';
 import type { Entity, Relation } from '../../model/types.js';
 import { ENTITY_TYPE } from '../../model/entityTypes.js';
 import { RELATION_TYPE } from '../../model/relationTypes.js';
@@ -20,29 +22,54 @@ import { declarationOrigin } from './linkEvidence.js';
  */
 export function buildStoryRelations(
   entities: Entity[],
-  placeholders: Map<string, Entity>
+  placeholders: Map<string, Entity>,
+  occurrences: GraphOccurrences = graphOccurrences(entities),
 ): Relation[] {
   const relations: Relation[] = [];
 
   const storyEntities = entities.filter((e) => e.type === ENTITY_TYPE.Process);
+  // One filtered array per target type list per call, built on first use: the typed resolver caches
+  // its index by array identity, so every process and every reference of one kind reuses one index.
+  const entitiesByTypes = new Map<string, Entity[]>();
+  const entitiesOfTypes = (targetTypes: readonly string[]): Entity[] => {
+    const key = targetTypes.join('|');
+    let filtered = entitiesByTypes.get(key);
+    if (!filtered) {
+      filtered = entities.filter((entity) => targetTypes.includes(entity.type));
+      entitiesByTypes.set(key, filtered);
+    }
+    return filtered;
+  };
 
   for (const story of storyEntities) {
     const details = (story.data as { operationsDetail?: OperationDetail[] })?.operationsDetail ?? [];
 
+    const processDeclaration = occurrences.byHandle.get(story.id);
     for (const op of details) {
-      const ref = op.operationRef;
+      const source = op.sourceOccurrence;
+      if (source && processDeclaration) {
+        const { raw } = source;
+        const facts = occurrences.resolver.facts(raw, processDeclaration, 'operation_ref');
+        op.effective = effectiveStepFacts(occurrences, facts, raw, 'operation_ref');
+      }
+      const ref = source ? source.raw.operation_ref : op.operationRef;
       // Absent ref → informational step (e.g. a narrative activity with no operation). Skip.
-      if (!ref) continue;
+      if (typeof ref !== 'string' || !ref) continue;
 
       // `op` is the element of `story.data.operationsDetail`, so the writes below reach the model.
-      const resolution = resolveRefDetailed(ref, entities);
+      const target = op.effective?.operation?.entityId;
+      const exact = target ? undefined : resolveRefDetailed(ref, source ? entitiesOfTypes([ENTITY_TYPE.Operation]) : entities);
+      // The portable resolver decides the occurrence target. Exact lookup can still supply
+      // candidate IDs for its diagnostic, even when it cannot supply a valid target.
+      const resolution = target ? { status: 'resolved' as const, handle: target }
+        : source && exact?.status === 'resolved' ? undefined : exact;
       let targetId: string;
-      if (resolution.status === 'resolved') {
+      if (resolution?.status === 'resolved') {
         targetId = resolution.handle;
         op.resolved = true;
         op.resolvedEntityId = targetId;
       } else {
-        const placeholder = createPlaceholder(ref, resolution.status === 'ambiguous' ? resolution.handles : undefined);
+        const placeholder = createPlaceholder(ref, resolution?.status === 'ambiguous' ? resolution.handles : undefined);
         if (!placeholders.has(placeholder.id)) {
           placeholders.set(placeholder.id, placeholder);
         }
@@ -53,7 +80,7 @@ export function buildStoryRelations(
         if (typeof process !== 'undefined' && process.env?.NODE_ENV !== 'test') {
           // eslint-disable-next-line no-console
           console.warn(
-            `Story operation '${op.name}' (ref: ${ref}) resolved to ${resolution.status === 'ambiguous' ? 'several entities' : 'no entity'} in the model; created placeholder.`
+            `Story operation '${op.name}' (ref: ${ref}) resolved to ${resolution?.status === 'ambiguous' ? 'several entities' : 'no entity'} in the model; created placeholder.`
           );
         }
       }
@@ -64,12 +91,16 @@ export function buildStoryRelations(
         target_entity_id: targetId,
         type: RELATION_TYPE.ProcessOrdersOperation,
         predicate: `orders at position ${op.position}`,
-        data: { position: op.position, component: op.component },
+        data: {
+          position: op.position,
+          component: op.component,
+          ...(op.sourceOccurrence ? { sourceOccurrence: op.sourceOccurrence } : {}),
+        },
       });
     }
 
     relations.push(...buildSubprocessCalls(story, entities));
-    relations.push(...buildWorkProcessRelations(story, entities));
+    relations.push(...buildWorkProcessRelations(story, entitiesOfTypes));
   }
 
   return relations;
@@ -124,7 +155,7 @@ const RULE_TYPES = [ENTITY_TYPE.StructuralRule, ENTITY_TYPE.ClassificationRule, 
   ENTITY_TYPE.EquivalenceRule, ENTITY_TYPE.ValidationRule] as const;
 
 /** Activity facts join their containing process to typed declarations, never to a name-only item. */
-function buildWorkProcessRelations(process: Entity, entities: Entity[]): Relation[] {
+function buildWorkProcessRelations(process: Entity, entitiesOfTypes: (targetTypes: readonly string[]) => Entity[]): Relation[] {
   const data = (process.data ?? {}) as Record<string, unknown>;
   const relations: Relation[] = [];
   const records = (value: unknown): Record<string, unknown>[] => Array.isArray(value)
@@ -132,7 +163,7 @@ function buildWorkProcessRelations(process: Entity, entities: Entity[]): Relatio
   const link = (reference: unknown, targetType: string | readonly string[], type: string, identity: string, details: Record<string, unknown>, selector?: string) => {
     if (typeof reference !== 'string' || !reference) return;
     const targetTypes: readonly string[] = typeof targetType === 'string' ? [targetType] : targetType;
-    const resolution = resolveRefDetailed(reference, entities.filter(entity => targetTypes.includes(entity.type)));
+    const resolution = resolveRefDetailed(reference, entitiesOfTypes(targetTypes));
     if (resolution.status !== 'resolved') return;
     relations.push({
       id: `${process.id}--${type}--${identity}--${resolution.handle}`,
@@ -159,6 +190,21 @@ function buildWorkProcessRelations(process: Entity, entities: Entity[]): Relatio
     for (const [position, reference] of triggers.entries()) {
       link(reference, ENTITY_TYPE.Actor, RELATION_TYPE.ActivityTriggeredByActor, `${activityId}-${position}`,
         { activity: activityId }, `activities[id=${encodeURIComponent(activityId)}].triggered_by[${position}]`);
+    }
+    // A stated capability is an edge whether or not the activity names an operation, so manual work
+    // states it too. The activity is part of the edge's identity, so two activities of one process
+    // that name the same capability give two edges.
+    const capabilities = Array.isArray(activity.capabilities) ? activity.capabilities : [];
+    for (const [position, reference] of capabilities.entries()) {
+      link(reference, ENTITY_TYPE.Capability, RELATION_TYPE.ActivityCapability, `${activityId}-${position}`,
+        { activity: activityId, origin: 'stated' }, `activities[id=${encodeURIComponent(activityId)}].capabilities[${position}]`);
+    }
+    // A use case placed on an activity is drawn from the process that contains the activity, also when
+    // the activity calls a subprocess: the placement says where in THIS process the path runs.
+    const useCases = Array.isArray(activity.use_cases) ? activity.use_cases : [];
+    for (const [position, reference] of useCases.entries()) {
+      link(reference, ENTITY_TYPE.UseCase, RELATION_TYPE.ActivityUseCase, `${activityId}-${position}`,
+        { activity: activityId, origin: 'stated' }, `activities[id=${encodeURIComponent(activityId)}].use_cases[${position}]`);
     }
     for (const [position, tool] of records(activity.tools).entries()) {
       link(tool.party, ENTITY_TYPE.Party, RELATION_TYPE.ActivityUsesTool, `${activityId}-${position}`, { activity: activityId });

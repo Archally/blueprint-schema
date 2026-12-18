@@ -1,11 +1,13 @@
 import type { Entity, Relation } from '../../model/types.js';
 import { ENTITY_TYPE } from '../../model/entityTypes.js';
 import { RELATION_TYPE } from '../../model/relationTypes.js';
-import { resolveOrPlaceholder, entityDomain } from './resolver.js';
+import { resolveOrPlaceholder, entityDomain, resolveRefDetailed } from './resolver.js';
+import { declarationOrigin } from './linkEvidence.js';
 
 /**
  * Extract ValueStream relations:
  * - stages[].capabilities[] → Capability (ValueStreamCapability)
+ * - stages[].processes[] → Process (StageProcess)
  * - goal_refs[] → Goal (ValueStreamGoal)
  * - metrics[] → KPI (ValueStreamKpi)
  * - primary_actors[] → Actor (ValueStreamActor)
@@ -19,6 +21,13 @@ export function extractValueStreamRelations(
   placeholders: Map<string, Entity>
 ): Relation[] {
   const relations: Relation[] = [];
+  // One filtered array per call, built on first use: the typed resolver indexes it once and reuses
+  // the index across every stage, and a model whose stages name no process never builds it.
+  let processes: Entity[] | undefined;
+  const processesOf = (): Entity[] => {
+    processes ??= entities.filter((candidate) => candidate.type === ENTITY_TYPE.Process);
+    return processes;
+  };
 
   for (const entity of entities) {
     if (entity.type !== ENTITY_TYPE.ValueStream) continue;
@@ -30,8 +39,9 @@ export function extractValueStreamRelations(
     // stages[].capabilities[] → Capability
     const stages = data.stages as Array<Record<string, unknown>> | undefined;
     if (Array.isArray(stages)) {
-      for (const stage of stages) {
+      for (const [stageIndex, stage] of stages.entries()) {
         if (!stage || typeof stage !== 'object') continue;
+        relations.push(...stageProcessRelations(entity, processesOf, stage, stageIndex));
         const capabilities = stage.capabilities as string[] | undefined;
         if (!Array.isArray(capabilities)) continue;
         for (const ref of capabilities) {
@@ -114,5 +124,41 @@ export function extractValueStreamRelations(
     });
   }
 
+  return relations;
+}
+
+/**
+ * `ValueStream --stage_process--> Process`, one edge per process a stage names.
+ *
+ * A stage is not an entity of this graph - it is carried raw on its value stream - so the edge joins
+ * the stream to the process and names the stage on the edge, by its index as well as its name: two
+ * stages may share a name, and two stages may name the same process. The reference resolves by exact
+ * declared id among processes, scope prefix included. One that resolves to no single process draws
+ * no edge and mints no placeholder: `processes` is typed as `process_ref`, so the validator already
+ * reports a dangling one.
+ */
+function stageProcessRelations(
+  valueStream: Entity,
+  processesOf: () => Entity[],
+  stage: Record<string, unknown>,
+  stageIndex: number
+): Relation[] {
+  const references = Array.isArray(stage.processes) ? stage.processes : [];
+  if (references.length === 0) return [];
+  const processes = processesOf();
+  const relations: Relation[] = [];
+  for (const [position, reference] of references.entries()) {
+    if (typeof reference !== 'string' || !reference) continue;
+    const resolution = resolveRefDetailed(reference, processes);
+    if (resolution.status !== 'resolved') continue;
+    relations.push({
+      id: `${valueStream.id}--${RELATION_TYPE.StageProcess}--stage-${stageIndex}--${resolution.handle}`,
+      source_entity_id: valueStream.id,
+      target_entity_id: resolution.handle,
+      type: RELATION_TYPE.StageProcess,
+      data: { stage: stage.name, stage_index: stageIndex, origin: 'stated' },
+      origin_ref: declarationOrigin(valueStream, `stages[${stageIndex}].processes[${position}]`),
+    });
+  }
   return relations;
 }

@@ -1,7 +1,11 @@
+import {
+  effectiveStepFacts, graphOccurrences, occurrenceWitness, scenarioRows,
+  type GraphOccurrences, type ProjectedScenarioStep,
+} from '../../activityOccurrences.js';
 import type { Entity, Relation } from '../../model/types.js';
 import { ENTITY_TYPE } from '../../model/entityTypes.js';
 import { RELATION_TYPE } from '../../model/relationTypes.js';
-import { entityDomain, resolveOrPlaceholder } from './resolver.js';
+import { createPlaceholder, entityDomain, resolveOrPlaceholder, resolveRefDetailed } from './resolver.js';
 
 /**
  * Extract outbound relations from UseCase entities:
@@ -10,10 +14,8 @@ import { entityDomain, resolveOrPlaceholder } from './resolver.js';
  * - includes[] → UseCaseIncludes, extends[] → UseCaseExtends (use_case → use case)
  * - user_stories[] → UseCaseUserStory (use_case → user story)
  * - processes[] → UseCaseProcess (use_case → process PRC###)
- * - main_scenario[].screen → UseCaseScreen (use_case → screen)
- * - main_scenario[].ui_action → UseCaseUiAction (use_case → ui action); main scenario only
- * - main_scenario[].operation and extensions[].operation → UseCaseOperation
- * - main_scenario[].actor, alternative_flows[].actor → UseCaseActor (use_case → actor)
+ * - Scenario and branch steps produce screen, UI action, operation and actor relations.
+ *   Linked steps read their operation and UI facts from their exact process occurrence.
  *
  * A secondary actor takes its OWN relation type rather than reusing UseCaseActor, because the two
  * make different statements: who starts this, and who else is in it. A consumer that wants "every
@@ -21,7 +23,8 @@ import { entityDomain, resolveOrPlaceholder } from './resolver.js';
  */
 export function extractUseCaseRelations(
   entities: Entity[],
-  placeholders: Map<string, Entity>
+  placeholders: Map<string, Entity>,
+  occurrences: GraphOccurrences = graphOccurrences(entities),
 ): Relation[] {
   const relations: Relation[] = [];
 
@@ -135,51 +138,87 @@ export function extractUseCaseRelations(
     // alternatives may both declare `step: 2`, and a number that can repeat cannot make an id
     // unique. `step` is reported in `data`, where repeating is fine because it is the fact rather
     // than the key.
-    const scenario = data.main_scenario as Array<Record<string, unknown>> | undefined;
-    // `alternative_flows` is the current spelling and `extensions` the soft-deprecated one; the
-    // schema forbids declaring both, so reading either is reading the model's single answer.
-    const extensions = (data.alternative_flows ?? data.extensions) as
-      | Array<Record<string, unknown>>
-      | undefined;
-    const steps: { step: Record<string, unknown>; scenario: 'main' | 'extension'; index: number }[] = [
-      ...(Array.isArray(scenario) ? scenario : []).map((step, index) => ({ step, scenario: 'main' as const, index })),
-      ...(Array.isArray(extensions) ? extensions : []).map((step, index) => ({ step, scenario: 'extension' as const, index })),
-    ];
+    const declaration = occurrences.byHandle.get(entity.id);
+    if (!declaration) continue;
+    const projected: ProjectedScenarioStep[] = [];
+    for (const { field, row, index } of scenarioRows(data)) {
+      if (field === 'extensions' && data.alternative_flows != null) continue;
+      const witness = { field, index, ...(typeof row.id === 'string' ? { id: row.id } : {}) };
+      const projection: ProjectedScenarioStep = { witness, raw: row, effective: {} };
+      projected.push(projection);
+      const result = occurrences.resolver.resolve(declaration, row);
+      const standalone = result.status === 'standalone';
+      if (result.status === 'resolved') {
+        const processId = occurrences.handle(result.process);
+        if (!processId || typeof result.activity.id !== 'string') continue;
+        projection.sourceOccurrence = occurrenceWitness(
+          { id: processId, displayId: result.process.id, fileOrigin: result.process.file },
+          { activity: result.activity.id, raw: result.step },
+        );
+        projection.effective = effectiveStepFacts(occurrences, result.facts, result.step, 'operation_ref');
+      } else if (result.status === 'standalone') {
+        projection.effective = effectiveStepFacts(occurrences, result.facts, row, 'operation');
+      } else {
+        projection.diagnostic = result;
+      }
 
-    for (const { step, scenario: kind, index } of steps) {
-      if (!step || typeof step !== 'object') continue;
+      const kind = field === 'main_scenario' ? 'main' : 'extension';
       const at = `${kind}-${index}`;
-      const stepData = { scenario: kind, step: step.step ?? null };
-
-      const pushStepRelation = (type: string, ref: string): void => {
-        const targetId = resolveOrPlaceholder(ref, domain, entities, placeholders);
+      const stepData = {
+        scenario: kind, step: row.step ?? null,
+        ...(projection.sourceOccurrence ? { witness, sourceOccurrence: projection.sourceOccurrence } : {}),
+      };
+      const source = projection.sourceOccurrence;
+      if (source) {
+        relations.push({
+          id: `${source.processEntityId}--${RELATION_TYPE.ActivityUseCase}--${entity.id}--${at}`,
+          source_entity_id: source.processEntityId,
+          target_entity_id: entity.id,
+          type: RELATION_TYPE.ActivityUseCase,
+          data: { ...stepData, activity: source.activity, origin: 'occurrence' },
+        });
+      }
+      const pushStepRelation = (type: string, targetId: string, details: Record<string, unknown> = stepData): void => {
         relations.push({
           id: `${entity.id}--${type}--${targetId}--${at}`,
           source_entity_id: entity.id,
           target_entity_id: targetId,
           type,
-          data: stepData,
+          data: details,
         });
       };
 
-      // "Consulted only when `operation` is absent" is the schema's rule for both spellings, and
-      // it is enforced here rather than assumed: a step carrying both would otherwise put two
-      // answers in the graph for one performer, and the one derived from `initiated_by` is the
-      // one the rule keeps.
-      const actor = step.operation ? undefined : (step.actor as string | undefined);
-      if (typeof actor === 'string' && actor) pushStepRelation(RELATION_TYPE.UseCaseActor, actor);
+      // An operation's initiated_by supplies the performer. On a standalone row even an
+      // unresolved authored operation retains that precedence.
+      const actor = row.actor;
+      if (!projection.effective.operation && !(standalone && row.operation) && typeof actor === 'string' && actor) {
+        pushStepRelation(RELATION_TYPE.UseCaseActor, resolveOrPlaceholder(actor, domain, entities, placeholders));
+      }
 
-      const screen = step.screen as string | undefined;
-      if (typeof screen === 'string' && screen) pushStepRelation(RELATION_TYPE.UseCaseScreen, screen);
-
-      // ui_action is a main-scenario field. alternative_flow does not declare it (D3); even if a
-      // document smuggles the key in, the graph does not read it from a branch.
-      const uiAction = kind === 'main' ? (step.ui_action as string | undefined) : undefined;
-      if (typeof uiAction === 'string' && uiAction) pushStepRelation(RELATION_TYPE.UseCaseUiAction, uiAction);
-
-      const operation = step.operation as string | undefined;
-      if (typeof operation === 'string' && operation) pushStepRelation(RELATION_TYPE.UseCaseOperation, operation);
+      for (const [field, fact, relationType, entityType] of [
+        ['screen', projection.effective.screen, RELATION_TYPE.UseCaseScreen, ENTITY_TYPE.Screen],
+        ['ui_action', projection.effective.uiAction, RELATION_TYPE.UseCaseUiAction, ENTITY_TYPE.UIAction],
+        ['operation', projection.effective.operation, RELATION_TYPE.UseCaseOperation, ENTITY_TYPE.Operation],
+      ] as const) {
+        if (fact) {
+          pushStepRelation(relationType, fact.entityId, {
+            ...stepData,
+            ...((field === 'screen' && projection.effective.screenSource === 'action') ? { witness, screenSource: 'action' } : {}),
+          });
+          continue;
+        }
+        const ref = row[field];
+        if (!standalone || typeof ref !== 'string' || !ref) continue;
+        // The resolver already found no unique typed target. Preserve the authored reference
+        // and any exact candidates as a Missing node for callers that inspect graph diagnostics.
+        const exact = resolveRefDetailed(ref, entities.filter(target => target.type === entityType));
+        const placeholder = createPlaceholder(ref, exact.status === 'ambiguous' ? exact.handles : undefined);
+        if (!placeholders.has(placeholder.id)) placeholders.set(placeholder.id, placeholder);
+        pushStepRelation(relationType, placeholder.id);
+      }
     }
+    if (projected.length) data._scenarioSteps = projected;
+    else delete data._scenarioSteps;
   }
 
   return relations;

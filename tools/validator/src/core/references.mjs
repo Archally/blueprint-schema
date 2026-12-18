@@ -5,12 +5,47 @@
  *
  * WHICH keys hold a reference is not decided here. The schema types every reference as a
  * metamodel `*_ref`, and `reference-keys.mjs` reads that off the schema tree once per run; the walk
- * below takes the result and asks it, parent and key together. A key the schema does not type is
+ * below preserves the earlier parent/key checks and follows the exact schema path for other candidates.
+ * A key the schema does not type is
  * still a reference when its value is a scope-qualified typed id, because nothing else is written
  * that way - so a free-form bag can carry a reference and it is still resolved.
  */
 
+import { keyedCollections } from "./declaration-integrity.mjs";
+
 export const ID_RE = /^([a-z][a-z0-9-]*\.)?[A-Z]{1,4}\d{3,}$/;
+
+/** @param {import("./reference-keys.mjs").ReferenceKeys} refKeys */
+export function decisionLinkPatterns(refKeys) {
+  const metamodel = refKeys.schema?.resolve("metamodel.schema.yaml", "blueprint.schema.yaml")?.schema;
+  const release = metamodel?.["x-gdsm"]?.schema_release;
+  if (typeof release !== "string" || !release.startsWith("2.8.")) return null;
+  const decision = metamodel.$defs?.decision_ref?.pattern;
+  const migration = metamodel.$defs?.migration_ref?.pattern;
+  if (typeof decision !== "string" || typeof migration !== "string") return null;
+  return { decision: new RegExp(decision), migration: new RegExp(migration) };
+}
+
+/**
+ * @param {string} file
+ * @param {Array<{ id?: unknown, links?: { related?: unknown } }>} decisions
+ * @param {RegExp} decisionPattern
+ */
+export function collectDecisionRelatedRefs(file, decisions, decisionPattern) {
+  const refs = new Map();
+  decisions.forEach((decision, decisionIndex) => {
+    if (typeof decision?.id !== "string" || !decisionPattern.test(decision.id)) return;
+    const related = decision.links?.related;
+    if (!Array.isArray(related)) return;
+    related.forEach((value, linkIndex) => {
+      if (typeof value !== "string" || !ID_RE.test(value)) return;
+      const loc = `${file}.decisions.[${decisionIndex}].links.related[${linkIndex}]`;
+      const path = ["decisions", decisionIndex, "links", "related", linkIndex];
+      refs.set(JSON.stringify(path), { key: "related", value, loc, source: { path, target: "value" }, decisionRelated: true });
+    });
+  });
+  return refs;
+}
 
 /** The scope-qualified form alone - the one shape that is a reference wherever it appears. */
 const SCOPED_ID_RE = /^[a-z][a-z0-9-]*\.[A-Z]{1,4}\d{3,}$/;
@@ -26,9 +61,6 @@ const DECLARATION_KEYS = new Set(["id", "x-model-id"]);
 
 /** A scoped id under one of these illustrates a shape; it references nothing. */
 const EXAMPLE_KEYS = new Set(["example", "examples"]);
-
-/** The two maps whose entry KEYS are addressable through format 2. */
-const KEYED_MAPS = new Set(["operations", "errors"]);
 
 /**
  * Does this schema error concern an entity's IDENTITY or a typed REFERENCE?
@@ -107,10 +139,12 @@ export function collectIds(node, ids = new Map(), duplicates = new Map(), pathSt
   if (!node || typeof node !== "object") return { ids, duplicates };
 
   for (const key of DECLARATION_KEYS) {
-    // Main-scenario identities belong to that scenario, never the global reference registry.
-    // Their duplicates and after targets are checked together by use-case-step-order.
+    // Scenario and activity-step identities belong to their containers.
+    // The scenario order and occurrence checks each enforce their own local uniqueness.
     if (key === "id") {
-      if (pathStack.at(-2) === "main_scenario") {
+      const activityStep = /^PAS\d{3,}$/.test(node.id) && pathStack.at(-2) === "steps" && pathStack.at(-4) === "activities"
+        && ["processes", "stories"].includes(pathStack.at(-6));
+      if (pathStack.at(-2) === "main_scenario" || activityStep) {
         continue;
       }
     }
@@ -132,31 +166,6 @@ export function collectIds(node, ids = new Map(), duplicates = new Map(), pathSt
     collectIds(v, ids, duplicates, [...pathStack, k], spaceOf, onDeclaration, [...sourcePath, k]);
   }
   return { ids, duplicates };
-}
-
-/**
- * The format-2 names a document declares: `<scope>:<key>` for every entry of its `operations` and
- * `errors` maps. Merged into the id set so a keyed reference resolves through the same lookup as a
- * typed id. Nothing is collected when the document declares no scope, because the form has no
- * meaning without one.
- */
-export function collectKeyedIds(node, scope, ids = new Map(), pathStack = []) {
-  if (!scope) return ids;
-  if (Array.isArray(node)) {
-    node.forEach((item, idx) => collectKeyedIds(item, scope, ids, [...pathStack, `[${idx}]`]));
-    return ids;
-  }
-  if (!node || typeof node !== "object") return ids;
-  for (const [k, v] of Object.entries(node)) {
-    if (KEYED_MAPS.has(k) && v && typeof v === "object" && !Array.isArray(v)) {
-      for (const entryKey of Object.keys(v)) {
-        const keyed = `${scope}:${entryKey}`;
-        if (!ids.has(keyed)) ids.set(keyed, [...pathStack, k, entryKey].join("."));
-      }
-    }
-    collectKeyedIds(v, scope, ids, [...pathStack, k]);
-  }
-  return ids;
 }
 
 /**
@@ -182,25 +191,70 @@ export function isPartyRedeclaration(locations) {
   return locations.length > 1 && locations.every((loc) => PARTY_DECLARATION.test(loc));
 }
 
+function requiresUniqueTarget(schemaFile, sourcePath, key) {
+  const [collection, , section, subsection] = sourcePath;
+  switch (schemaFile) {
+    case "governance/test-cases.schema.yaml":
+      return section === "validates" && (sourcePath.length === 3 || sourcePath.length === 4 && subsection === "ui");
+    case "migration.schema.yaml":
+    case "migrations.schema.yaml": {
+      const migrationRecord = schemaFile === "migration.schema.yaml"
+        ? collection === "migration" && sourcePath.length === 1
+        : collection === "migrations" && sourcePath.length === 2;
+      return migrationRecord && (key === "related_decisions" || key === "leverage_refs");
+    }
+    case "governance/leverage.schema.yaml":
+      return collection === "leverage_points" && sourcePath.length === 2
+        && (key === "decision_refs" || key === "finding_refs" || key === "migration_refs");
+    case "design/quality.schema.yaml":
+      return collection === "findings" && sourcePath.length === 2 && (key === "decision_refs" || key === "migration_ref");
+    default:
+      return false;
+  }
+}
+
+const RECORD_INTENTS = new Map([
+  ["lifecycle_enumeration_ref", {
+    schemaFile: "design/concepts.schema.yaml", collection: "concepts",
+    definition: "enumeration_ref", label: "enumeration", rule: "lifecycle-enumeration-reference",
+  }],
+  ["constrained_root_ref", {
+    schemaFile: "design/rules.schema.yaml", collection: "structural",
+    definition: "concept_ref", label: "concept", rule: "constrained-root-reference", stereotype: "aggregate-root",
+  }],
+  ["rto_metric_ref", {
+    schemaFile: "design/quality.schema.yaml", collection: "resilience",
+    definition: "metric_ref", label: "metric", rule: "recovery-metric-reference",
+  }],
+  ["rpo_metric_ref", {
+    schemaFile: "design/quality.schema.yaml", collection: "resilience",
+    definition: "metric_ref", label: "metric", rule: "recovery-metric-reference",
+  }],
+  ["risk_ref", {
+    schemaFile: "governance/motivation.schema.yaml", collection: "trade_offs",
+    definition: "risk_ref", label: "risk", rule: "trade-off-risk-reference",
+  }],
+]);
+
 /**
  * Every reference a document makes, with where it was written.
  *
  * Two ways in. A key the schema types as a reference (`refKeys`, parent-qualified) yields its
  * string value, or each string of its array, when the value is a typed id - or the `scope:key`
  * form, where the definition allows it. A key the schema does NOT type still yields a value that
- * is a scope-qualified typed id, since that spelling is a reference wherever it appears; the bare
- * form is not read there, because a bare `TM001` under an untyped key could be a name. Arrays are
+ * is a scope-qualified typed id, except in declaration keys, examples and the executable
+ * migration title. A bare `TM001` under an untyped key could be a name. Arrays are
  * transparent: an item is walked with the key that held the array as its parent.
  * `source.path` keeps raw keys and numeric indices beside the legacy `loc` display string;
  * `source.target` distinguishes a reference map key from the value at that path.
  */
-export function collectRefs(node, refs = [], pathStack = [], refKeys, parent = "", sourcePath = [], schemaFile = null) {
+export function collectRefs(node, refs = [], pathStack = [], refKeys, parent = "", sourcePath = [], schemaFile = null, document = node) {
   if (!refKeys) {
     throw new Error("collectRefs needs the derived reference keys; see reference-keys.mjs");
   }
   if (Array.isArray(node)) {
     node.forEach((item, index) => {
-      collectRefs(item, refs, [...pathStack, `[${index}]`], refKeys, parent, [...sourcePath, index], schemaFile);
+      collectRefs(item, refs, [...pathStack, `[${index}]`], refKeys, parent, [...sourcePath, index], schemaFile, document);
     });
     return refs;
   }
@@ -227,53 +281,65 @@ export function collectRefs(node, refs = [], pathStack = [], refKeys, parent = "
     const isTypedReference = typeof refKeys.isReferenceAt === "function"
       ? refKeys.isReferenceAt(schemaFile, sourcePath, key, parent)
       : refKeys.isReference(parent, key);
-    if (isTypedReference) {
-      const keyedOk = typeof refKeys.acceptsKeyedFormAt === "function"
-        ? refKeys.acceptsKeyedFormAt(schemaFile, sourcePath, key, parent)
-        : refKeys.acceptsKeyedForm(parent, key);
-      const accept = (candidate) => ID_RE.test(candidate) || (keyedOk && KEYED_REF_RE.test(candidate));
-      if (typeof value === "string" && accept(value)) {
-        refs.push({
-          key,
-          value,
-          loc: [...pathStack, key].join("."),
-          source: { path: [...sourcePath, key], target: "value" },
-        });
-      } else if (Array.isArray(value)) {
-        value.forEach((item, index) => {
-          if (typeof item === "string" && accept(item)) {
-            refs.push({
-              key,
-              value: item,
-              loc: [...pathStack, `${key}[${index}]`].join("."),
-              source: { path: [...sourcePath, key, index], target: "value" },
-            });
-          }
-        });
+    const intent = RECORD_INTENTS.get(key);
+    const recordIntent = isTypedReference && intent?.schemaFile === schemaFile && intent.collection === sourcePath[0]
+      && sourcePath.length === 2 && typeof sourcePath[1] === "number" ? intent : undefined;
+    const isMigrationTitle = schemaFile === "migration.schema.yaml"
+      && sourcePath.length === 1 && sourcePath[0] === "migration" && key === "title";
+    const legacyKeyed = isTypedReference && (typeof refKeys.acceptsKeyedFormAt === "function"
+      ? refKeys.acceptsKeyedFormAt(schemaFile, sourcePath, key, parent)
+      : refKeys.acceptsKeyedForm(parent, key));
+    const untypedAllowed = !isMigrationTitle && !DECLARATION_KEYS.has(key) && !EXAMPLE_KEYS.has(key);
+
+    const visitValue = (candidate, indices) => {
+      if (Array.isArray(candidate)) {
+        candidate.forEach((item, index) => visitValue(item, [...indices, index]));
+        return;
       }
-    } else if (!DECLARATION_KEYS.has(key) && !EXAMPLE_KEYS.has(key)) {
-      if (typeof value === "string" && SCOPED_ID_RE.test(value)) {
-        refs.push({
-          key,
-          value,
-          loc: [...pathStack, key].join("."),
-          source: { path: [...sourcePath, key], target: "value" },
-        });
-      } else if (Array.isArray(value)) {
-        value.forEach((item, index) => {
-          if (typeof item === "string" && SCOPED_ID_RE.test(item)) {
-            refs.push({
-              key,
-              value: item,
-              loc: [...pathStack, `${key}[${index}]`].join("."),
-              source: { path: [...sourcePath, key, index], target: "value" },
-            });
-          }
-        });
-      }
-    }
-    if (value && typeof value === "object" && !EXAMPLE_KEYS.has(key)) {
-      collectRefs(value, refs, [...pathStack, key], refKeys, key, [...sourcePath, key], schemaFile);
+      if (typeof candidate !== "string") return;
+      const isId = ID_RE.test(candidate);
+      const isKeyed = KEYED_REF_RE.test(candidate);
+      const previouslyRequired = indices.length <= 1 && (isTypedReference
+        ? isId || (legacyKeyed && isKeyed)
+        : untypedAllowed && SCOPED_ID_RE.test(candidate));
+      if (!previouslyRequired && (!untypedAllowed || (!isId && !isKeyed))) return;
+
+      const path = [...sourcePath, key, ...indices];
+      const leverageMembership = schemaFile === "governance/leverage.schema.yaml" &&
+        (key === "pareto_core" || key === "depends_on" || key === "realized_by");
+      const requireUniqueTarget = requiresUniqueTarget(schemaFile, sourcePath, key);
+      const definitions = schemaFile &&
+        (recordIntent || key === "release_target" || leverageMembership || requireUniqueTarget || !isTypedReference || !previouslyRequired)
+        ? refKeys.schema?.definitionsAt(schemaFile, path, candidate, document)
+        : undefined;
+      const releaseTarget = definitions?.has("release_target") ?? false;
+      if (releaseTarget && !definitions?.has("milestone_ref")) return;
+      if (!previouslyRequired && !definitions?.size) return;
+
+      const collections = isKeyed
+        ? keyedCollections(definitions ?? refKeys.defsOfAt?.(schemaFile, sourcePath, key, parent) ?? refKeys.defsOf?.(parent, key) ?? [])
+        : [];
+      if (isKeyed && !legacyKeyed && !collections.length) return;
+      const displayKey = key + indices.map((index) => `[${index}]`).join("");
+      refs.push({
+        key,
+        value: candidate,
+        ...(isKeyed ? { keyedCollections: collections } : {}),
+        ...(releaseTarget ? { releaseTarget } : {}),
+        ...(definitions?.size ? { expectedDefinitions: definitions } : {}),
+        ...(recordIntent && indices.length === 0 ? { recordIntent } : {}),
+        ...(requireUniqueTarget ? { requireUniqueTarget } : {}),
+        ...(!previouslyRequired ? { advisory: true } : {}),
+        loc: [...pathStack, displayKey].join("."),
+        source: { path, target: "value" },
+      });
+    };
+    visitValue(value, []);
+    // At this routed dictionary position the key is an author-chosen handle.
+    const isDomainEntry = schemaFile === "design/domain.schema.yaml" && sourcePath.length === 1
+      && (parent === "operations" || parent === "errors");
+    if (value && typeof value === "object" && (isDomainEntry || !EXAMPLE_KEYS.has(key))) {
+      collectRefs(value, refs, [...pathStack, key], refKeys, key, [...sourcePath, key], schemaFile, document);
     }
   }
   return refs;

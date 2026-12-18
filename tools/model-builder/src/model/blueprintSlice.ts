@@ -6,7 +6,8 @@ import { entitySliceOf, writtenFileOf } from '../migration/changes/placeAsWritte
 
 import type { BlueprintModel } from './types.js';
 
-import { useCasePathEntities, useCasePathTargets } from './useCasePaths.js';
+import type { OperationDetail } from '../extraction/entities/story.js';
+import { scenarioStepsOf, useCasePathEntities, useCasePathTargets } from './useCasePaths.js';
 
 /**
  * Returns a copy of the blueprint narrowed to one domain: every entity whose written file names it,
@@ -46,15 +47,10 @@ import { useCasePathEntities, useCasePathTargets } from './useCasePaths.js';
  * neighbouring process in would add a whole second story to the board, which is a different
  * statement from completing the one already drawn.
  *
- * ── And what a USE CASE drawn as a path in this slice names ──────────────────────────────────
- * Where a slice declares no process, its use cases that name none are its story paths
- * (`useCasePaths.ts`), and the same argument holds for their steps: the screen, UI action and
- * operation a step names are drawn on that path, so each is carried in from wherever it is declared.
- * Pinned at both ends again - the inside entity is a use case the path rule selects, read on the
- * WHOLE model so the selection is the one a whole-model board makes, and the outside ones are the
- * targets its main-scenario steps resolve to. A use case in a slice that has a process carries
- * nothing, so every such slice narrows exactly as before. A carried command's produced events are
- * not carried, the same as for a process step.
+ * Process occurrence UI and effective use-case facts also carry their direct targets across slices.
+ * Use cases keep the operation, screen and UI action each scenario or branch resolves to, including
+ * when a process supplies those facts. The process address stays on the occurrence witness.
+ * Older model snapshots carry only the main-scenario targets of use cases drawn as paths.
  *
  * The closure stops there. It is still not a general reachability walk.
  */
@@ -87,13 +83,35 @@ export function filterBlueprintByDomain<M extends object>(
     if (byId.get(relation.source_entity_id)?.type !== 'Process') continue;
     carried.set(target.id, target);
   }
+  // Occurrence facts were resolved on the full graph. Keep their direct targets without
+  // bringing in another process as a path.
+  const carry = (targetId: string | undefined) => {
+    if (!targetId || entityIds.has(targetId) || carried.has(targetId)) return;
+    const target = byId.get(targetId);
+    if (target) carried.set(targetId, target);
+  };
+  for (const entity of entities) {
+    if (entity.type === 'Process') {
+      const details = (entity.data as { operationsDetail?: OperationDetail[] } | undefined)?.operationsDetail ?? [];
+      for (const { effective } of details) {
+        carry(effective?.screen?.entityId);
+        carry(effective?.uiAction?.entityId);
+      }
+    }
+    if (entity.type === 'UseCase') {
+      for (const step of scenarioStepsOf(entity)) {
+        carry(step.effective.operation?.entityId);
+        carry(step.effective.screen?.entityId);
+        carry(step.effective.uiAction?.entityId);
+      }
+    }
+  }
+
   // Pass 1b - what a use case drawn as a path INSIDE this slice names from another one.
   for (const useCase of useCasePathEntities(blueprint)) {
     if (!entityIds.has(useCase.id)) continue;
     for (const targetId of useCasePathTargets(useCase, blueprint, options.validateUseCaseOrder)) {
-      if (entityIds.has(targetId) || carried.has(targetId)) continue;
-      const target = byId.get(targetId);
-      if (target) carried.set(target.id, target);
+      carry(targetId);
     }
   }
 

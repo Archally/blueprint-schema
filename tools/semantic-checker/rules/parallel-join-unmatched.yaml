@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: parallel-join-unmatched
+    severity: warn
+    description: >-
+      The resolved activity branches of an AND split have no common AND join. Incomplete
+      routes and branches that can terminate the whole process leave the result uncertain.
+    find:
+      entity_type: Process
+    check:
+      custom:
+        module: ./parallel-join-unmatched.mjs
+        export: parallelJoinUnmatched
+    message: 'Process "{displayId}" has parallel splits whose activity branches share no AND join: {forks}.'

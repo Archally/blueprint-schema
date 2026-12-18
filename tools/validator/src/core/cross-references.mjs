@@ -20,24 +20,39 @@
  */
 
 import { retiredBandOf, rebanded, outOfBandFinding } from "./id-bands.mjs";
-import { indexDeclarations, resolveReference, suggestDeclaredIds } from "./ref-resolve.mjs";
+import { indexDeclarations, resolveReference, slicePrefixOf, suggestDeclaredIds } from "./ref-resolve.mjs";
 import { goalRelationFindings } from "./goal-relations.mjs";
 import { decisionSupersessionFindings } from "./decision-supersession-findings.mjs";
+import { decisionOptionWarnings, isTransitionOutcomeReference, transitionOutcomeWarnings } from "./governance-outcomes.mjs";
+import { occurrenceConformance } from "./activity-occurrences.mjs";
+import { contextDependencyFindings } from "./context-dependencies.mjs";
 import { conceptCardinalityFindings } from "./concept-cardinality.mjs";
+import { conceptMappingWarnings, isConceptPropertyMapReference } from "./concept-mapping.mjs";
+import { needBindingWarnings } from "./need-bindings.mjs";
+import { operationSecurityWarnings } from "./operation-security.mjs";
 import { serviceRunsInFindings } from "./service-runs-in.mjs";
 import { idSliceWarnings } from "./id-slice.mjs";
 import { migrationPlacementFindings } from "./migration-placement.mjs";
 import { readMigrationBodies } from "./migration-body-references.mjs";
 import { migrationInquiryFindings } from "./migration-inquiries.mjs";
 import { declaredGoals, isMigrationGoalReference } from "./migration-goals.mjs";
+import { indexReferenceCatalogs } from "./reference-catalogs.mjs";
 import { detectSchemaType, FILENAME_TO_SCHEMA } from "./schema-types.mjs";
+import { decisionDeclarations, migrationDeclarations } from "./decision-migration-declarations.mjs";
+import { visualComponentGraphErrors } from "./visual-component-graph.mjs";
+import {
+  defaultTrackerWarnings, duplicateKeyedDeclarations, enumerationStateWarnings, folderScopeOf,
+  indexKeyedDeclarations, keyedDeclarationsFor, keyedReferenceWarning, multipleVisionWarnings, operationIdKindWarnings,
+  reservedBandWarnings, ruleCategoryPrefixWarnings, useCaseBranchWarnings,
+} from "./declaration-integrity.mjs";
 import {
   collectIds,
-  collectKeyedIds,
+  collectDecisionRelatedRefs,
   collectParentEdges,
   collectRefs,
   collectSelfEdges,
   collectEnvelopeConflicts,
+  decisionLinkPatterns,
   findParentCycles,
   isPartyRedeclaration,
 } from "./references.mjs";
@@ -59,6 +74,31 @@ function declarationsOf(relFile, data) {
   if (detectSchemaType(relFile) !== "migration" || !data || typeof data !== "object" || Array.isArray(data)) return data;
   const { changes: _payload, ...declared } = /** @type {Record<string, unknown>} */ (data);
   return declared;
+}
+
+function decisionLinkError(index, { value, loc }) {
+  const match = resolveReference(index, value);
+  if (match.status === "resolved") return null;
+  if (match.status === "ambiguous") {
+    return `Ambiguous reference '${value}' at ${loc}: declared in ${match.handles.join(", ")}`;
+  }
+
+  if (slicePrefixOf(value) === null) {
+    const candidates = suggestDeclaredIds(index.byId.keys(), value);
+    if (candidates.length > 1) {
+      return `Ambiguous reference '${value}' at ${loc}: candidates ${candidates.join(", ")}`;
+    }
+    if (candidates.length === 1) {
+      const [canonicalId] = candidates;
+      const candidate = resolveReference(index, canonicalId);
+      if (candidate.status === "ambiguous") {
+        return `Ambiguous reference '${value}' at ${loc}: declared in ${candidate.handles.join(", ")}`;
+      }
+      return `Decision link '${value}' requires '${canonicalId}' at ${loc}`;
+    }
+  }
+
+  return `Decision link '${value}' names an unknown decision or migration at ${loc}`;
 }
 
 /**
@@ -157,6 +197,8 @@ export const CATALOG_REF_RE = /^([a-z][a-z0-9-]*\.)?RT\d{3,}$/;
  *   `suggestions` are the declared ids that differ from `value` only by a prefix (the shared
  *   did-you-mean rule): a hint for the refusal, never a resolution
  * @property {Array<{ id: string, locations: string[], sources: SourceLocator[] }>} duplicates
+ * @property {Array<{ file: string, message: string, source: SourceLocator }>} decisionRelatedErrors
+ * @property {Array<{ file: string, message: string }>} visualComponentGraphErrors
  * @property {string[][]} parentCycles each ring in walk order, rotated to its lowest member
  * @property {Array<{ id: string, key: string, arm: string, loc: string, file: string }>} selfEdges
  * @property {Array<{ service: string, declared: string, envelope: string, loc: string, file: string }>} envelopeConflicts
@@ -260,10 +302,44 @@ function unresolvedDomainRefs(documents) {
   return findings;
 }
 
+function recoveryLimitWarnings(relFile, records, properties) {
+  const findings = [];
+  if (!Array.isArray(records)) return findings;
+  for (const [index, record] of records.entries()) {
+    for (const objective of ["rto", "rpo"]) {
+      const limit = `${objective}_limit`;
+      if (!properties?.[limit] || typeof record?.[objective] !== "string" ||
+          !record[objective].trim() || Object.hasOwn(record, limit)) continue;
+      const rule = "recovery-limit-unmeasurable";
+      findings.push({
+        file: relFile, rule,
+        source: { relFile, path: ["resilience", index, objective], target: "value" },
+        message: `[${rule}] ${relFile}.resilience.[${index}].${objective} has no numeric limit in '${limit}'`,
+      });
+    }
+  }
+  return findings;
+}
+
 export function resolveModelReferences(documents, refKeys, bandTable, declaredBands = [], idSpaces = MODEL_WIDE) {
   // Every declaration, as the shared resolution function indexes it: the id exactly as written and
   // the location it was declared at.
   const declarations = [];
+  const keyedIndex = indexKeyedDeclarations(documents);
+  const resolveCatalog = indexReferenceCatalogs(documents);
+  const recoveryProperties = refKeys.schema
+    ?.resolve("#/$defs/resilience_requirement", "design/quality.schema.yaml")?.schema?.properties;
+  const optionIdPattern = refKeys.schema
+    ?.resolve("#/$defs/decision_option_id", "governance/decisions.schema.yaml")?.schema?.pattern;
+  const decisionOptionId = typeof optionIdPattern === "string" ? new RegExp(optionIdPattern) : null;
+  const transitionOutcomes = refKeys.schema
+    ?.resolve("#/$defs/expected_result", "governance/test-cases.schema.yaml")?.schema?.properties?.transition_outcomes;
+  const declarationWarnings = [
+    ...duplicateKeyedDeclarations(keyedIndex), ...multipleVisionWarnings(documents), ...conceptMappingWarnings(documents),
+    ...needBindingWarnings(documents), ...operationSecurityWarnings(documents, keyedIndex),
+  ];
+  const relatedDeclarations = [];
+  const relatedPatterns = decisionLinkPatterns(refKeys);
   const allDuplicates = new Map();
   /** @type {Map<string, SourceLocator[]>} exact properties, in the same order as duplicate locations */
   const declarationSources = new Map();
@@ -283,10 +359,7 @@ export function resolveModelReferences(documents, refKeys, bandTable, declaredBa
   for (const { relFile, data } of documents) {
     if (!data || typeof data !== "object") continue;
     const record = /** @type {Record<string, unknown>} */ (data);
-    const declaredScope = typeof record.scope === "string" ? record.scope : null;
-    // The folder is the slice an id-band declaration names, and the fallback scope of the keyed
-    // `scope:key` form; neither resolves a typed id.
-    const folderScope = relFile.includes("/") ? relFile.slice(0, relFile.indexOf("/")) : null;
+    const folderScope = folderScopeOf(relFile);
 
     const declaredHere = new Map();
     collectIds(data, declaredHere, new Map(), [relFile]);
@@ -305,9 +378,6 @@ export function resolveModelReferences(documents, refKeys, bandTable, declaredBa
         if (finding) outOfBand.set(id, { ...finding, file: relFile });
       }
     }
-    for (const [keyed, loc] of collectKeyedIds(data, declaredScope ?? folderScope, new Map(), [relFile])) {
-      declarations.push({ id: keyed, handle: loc });
-    }
     collectParentEdges(data, parentEdges);
     collectSelfEdges(data, selfEdges, null, [relFile]);
     for (const conflict of collectEnvelopeConflicts(data, [], [relFile])) {
@@ -315,7 +385,51 @@ export function resolveModelReferences(documents, refKeys, bandTable, declaredBa
     }
     const schemaType = detectSchemaType(relFile);
     const schemaFile = schemaType ? (FILENAME_TO_SCHEMA[schemaType] ?? null) : null;
+    if (schemaType === "blueprint") {
+      declarationWarnings.push(...defaultTrackerWarnings(relFile, record.default_tracker, record.trackers));
+      if (record.layout) {
+        declarationWarnings.push(...reservedBandWarnings(relFile, record.layout, refKeys.declaredIdBands, bandTable));
+      }
+    }
+    if (schemaType === "domain") {
+      declarationWarnings.push(...operationIdKindWarnings(relFile, record.operations));
+    }
+    if (schemaType === "rules") {
+      declarationWarnings.push(...ruleCategoryPrefixWarnings(relFile, record));
+    }
+    if (schemaType === "concepts") {
+      declarationWarnings.push(...enumerationStateWarnings(relFile, record.enumerations));
+    }
+    if (schemaType === "story") {
+      declarationWarnings.push(...useCaseBranchWarnings(relFile, record.use_cases));
+    }
+    if (schemaType === "quality" && recoveryProperties) {
+      declarationWarnings.push(...recoveryLimitWarnings(relFile, record.resilience, recoveryProperties));
+    }
+    const decisions = schemaType === "decisions" && Array.isArray(record.decisions) ? record.decisions : [];
+    if (decisionOptionId && schemaType === "decisions") {
+      declarationWarnings.push(...decisionOptionWarnings(relFile, decisions, resolveCatalog.lookup, decisionOptionId));
+    }
+    if (transitionOutcomes && schemaType === "test-cases") {
+      declarationWarnings.push(...transitionOutcomeWarnings(relFile, record, resolveCatalog.lookup));
+    }
+    const relatedRefs = relatedPatterns ? collectDecisionRelatedRefs(relFile, decisions, relatedPatterns.decision) : new Map();
+    if (relatedPatterns && schemaType === "decisions") {
+      for (const { id, location } of decisionDeclarations(record)) {
+        relatedDeclarations.push({ id, handle: `${relFile}.${location}` });
+      }
+    }
+    if (relatedPatterns && (schemaType === "migration" || schemaType === "migrations")) {
+      for (const { id, location } of migrationDeclarations(record)) {
+        relatedDeclarations.push({ id, handle: `${relFile}.${location}` });
+      }
+    }
     for (const ref of collectRefs(data, [], [relFile], refKeys, "", [], schemaFile)) {
+      if (transitionOutcomes && schemaType === "test-cases" && isTransitionOutcomeReference(ref.source.path)) continue;
+      if (relatedRefs.size > 0 && ref.source.target === "value" && relatedRefs.has(JSON.stringify(ref.source.path))) continue;
+      allRefs.push({ ...ref, file: relFile, source: { relFile, ...ref.source } });
+    }
+    for (const ref of relatedRefs.values()) {
       allRefs.push({ ...ref, file: relFile, source: { relFile, ...ref.source } });
     }
   }
@@ -324,12 +438,42 @@ export function resolveModelReferences(documents, refKeys, bandTable, declaredBa
   /** @type {Array<{ file: string, message: string }>} */
   let migrationKindConflicts = [];
   if (refKeys.schema) {
-    const held = new Set(allRefs.map((ref) => `${ref.file}${SPACE}${JSON.stringify(ref.source.path)}${SPACE}${ref.source.target}`));
+    const sourceKey = (ref) => `${ref.file}${SPACE}${JSON.stringify(ref.source.path)}${SPACE}${ref.source.target}`;
+    const held = new Map(allRefs.map((ref, position) => [sourceKey(ref), position]));
     const bodies = readMigrationBodies(documents, refKeys.schema);
     migrationKindConflicts = bodies.kindConflicts;
+    for (const { file, index, kind } of bodies.unknownPropertyKinds) {
+      const rule = "migration-property-unknown-entity-type";
+      declarationWarnings.push({
+        file, rule, source: { relFile: file, path: ["changes", "properties", index, "entity_type"], target: "value" },
+        message: `[${rule}] Unknown entity_type '${kind}' at ${file}.changes.properties[${index}].entity_type`,
+      });
+    }
+    for (const { file, path, value, kind, conflicting } of bodies.changeTargets) {
+      let status = conflicting ? "wrong-kind" : resolveCatalog.resolveKind(kind, value);
+      if (!conflicting && (kind === "operation" || kind === "error") && value.includes(":")) {
+        const collection = kind === "operation" ? "operations" : "errors";
+        const candidates = keyedDeclarationsFor(keyedIndex, value, [collection]) ?? [];
+        const matches = candidates.filter((candidate) => candidate.collection === collection);
+        if (matches.length > 1) status = "ambiguous";
+        else if (matches.length === 1) status = "resolved";
+        else if (candidates.length > 0) status = "wrong-kind";
+      }
+      if (status === "resolved" || status === "unavailable") continue;
+      const rule = `migration-change-target-${status}`;
+      const location = path.map((part) => typeof part === "number" ? `[${part}]` : part).join(".");
+      declarationWarnings.push({
+        file, rule, source: { relFile: file, path, target: "value" },
+        message: `[${rule}] '${value}' at ${file}.${location} needs one ${kind} declaration`,
+      });
+    }
     for (const ref of bodies.references) {
-      if (held.has(`${ref.file}${SPACE}${JSON.stringify(ref.source.path)}${SPACE}${ref.source.target}`)) continue;
-      allRefs.push(ref);
+      const position = held.get(sourceKey(ref));
+      if (position === undefined) {
+        allRefs.push(ref);
+      } else if (ref.keyedCollections || allRefs[position].advisory) {
+        allRefs[position] = ref;
+      }
     }
   }
 
@@ -338,7 +482,7 @@ export function resolveModelReferences(documents, refKeys, bandTable, declaredBa
     const declaredScope = /** @type {Record<string, unknown>} */ (data).scope;
     const context = typeof declaredScope === "string"
       ? declaredScope
-      : relFile.includes("/") ? relFile.slice(0, relFile.indexOf("/")) : null;
+      : folderScopeOf(relFile);
     collectIds(declarationsOf(relFile, data), everything, allDuplicates, [relFile], idSpaceOf(idSpaces, context), (space, path) => {
       const sources = declarationSources.get(space) ?? [];
       sources.push({ relFile, path, target: "value" });
@@ -347,14 +491,80 @@ export function resolveModelReferences(documents, refKeys, bandTable, declaredBa
   }
 
   const index = indexDeclarations(declarations);
+  declarationWarnings.push(...contextDependencyFindings(documents, index));
+  const relatedIndex = indexDeclarations(relatedDeclarations);
   // A migration's goal reference resolves to a Goal only, never to another declaration of its id.
   const goals = declaredGoals(documents);
+  const occurrences = occurrenceConformance(documents);
   const missing = [];
+  const decisionRelatedErrors = [];
   for (const ref of allRefs) {
+    if (ref.recordIntent) {
+      const { definition, label, rule, stereotype } = ref.recordIntent;
+      const target = resolveCatalog.lookup([definition], ref.value);
+      let problem;
+      if (!ref.expectedDefinitions?.has(definition)) {
+        problem = `must use ${label === "enumeration" ? "an" : "a"} ${label} ID`;
+      } else if (target.status !== "resolved" || target.declarations.length !== 1) {
+        problem = `must name one declared ${label}`;
+      } else if (stereotype && target.declarations[0].entry.stereotype !== stereotype) {
+        problem = `must have stereotype '${stereotype}'`;
+      }
+      if (problem) {
+        declarationWarnings.push({
+          file: ref.file, rule, source: ref.source,
+          message: `[${rule}] '${ref.value}' at ${ref.loc} ${problem}`,
+        });
+      }
+      continue;
+    }
+    if (ref.decisionRelated) {
+      const message = decisionLinkError(relatedIndex, ref);
+      if (message !== null) decisionRelatedErrors.push({ file: ref.file, message, source: ref.source });
+      continue;
+    }
+    if (occurrences.ownsReference(ref.file, ref.source.path)) continue;
     if (CATALOG_REF_RE.test(ref.value)) continue;
-    if (isMigrationGoalReference(ref.file, ref.source.path)) {
+    if (ref.advisory && isConceptPropertyMapReference(ref.file, ref.source.path)) continue;
+    const keyedDeclarations = keyedDeclarationsFor(keyedIndex, ref.value, ref.keyedCollections);
+    if (keyedDeclarations) {
+      const warning = keyedReferenceWarning(keyedDeclarations, ref);
+      if (warning) declarationWarnings.push(warning);
+      continue;
+    }
+    const resolved = resolveReference(index, ref.value).status !== "unresolved";
+    const catalog = ref.expectedDefinitions ? resolveCatalog(ref.expectedDefinitions, ref.value, ref.requireUniqueTarget) : null;
+    if (catalog === "ambiguous") {
+      const rule = "typed-reference-ambiguous";
+      declarationWarnings.push({
+        file: ref.file, rule, source: ref.source,
+        message: `[${rule}] Several declarations match '${ref.value}' at ${ref.loc}`,
+      });
+      continue;
+    }
+    if (ref.releaseTarget) {
+      const milestone = resolveCatalog(["milestone_ref"], ref.value);
+      if (milestone === "resolved") continue;
+      if (ref.advisory || resolved) {
+        if (milestone === "unavailable") continue;
+        const rule = "release-target-unknown-milestone";
+        declarationWarnings.push({
+          file: ref.file, rule, source: ref.source,
+          message: `[${rule}] Release target '${ref.value}' at ${ref.loc} does not name a declared roadmap milestone`,
+        });
+        continue;
+      }
+    } else if (isMigrationGoalReference(ref.file, ref.source.path)) {
       if (goals.has(ref.value)) continue;
-    } else if (resolveReference(index, ref.value).status !== "unresolved") {
+    } else if (ref.advisory || (resolved && catalog === "unresolved")) {
+      if (catalog !== "unresolved") continue;
+      const rule = "typed-reference-unresolved";
+      declarationWarnings.push({
+        file: ref.file, rule, source: ref.source,
+        message: `[${rule}] Missing reference '${ref.value}' at ${ref.loc}`,
+      });
+      continue;
+    } else if (resolved) {
       continue;
     }
     missing.push({ value: ref.value, loc: ref.loc, file: ref.file, suggestions: suggestDeclaredIds(index.byId.keys(), ref.value), source: ref.source });
@@ -367,17 +577,23 @@ export function resolveModelReferences(documents, refKeys, bandTable, declaredBa
   }
 
   return {
+    declarationWarnings,
     idSliceWarnings: idSliceWarnings(documents),
     migrationPlacement: migrationPlacementFindings(documents, (id) => resolveReference(index, id).status !== "unresolved"),
     migrationInquiries: migrationInquiryFindings(documents),
     migrationKindConflicts: { errors: migrationKindConflicts },
     goalRelations: goalRelationFindings(documents),
     decisionSupersession: decisionSupersessionFindings(documents),
+    decisionRelatedErrors,
     serviceRunsIn: serviceRunsInFindings(documents),
     conceptCardinality: conceptCardinalityFindings(documents),
     missing,
+    occurrenceErrors: occurrences.errors,
     duplicates,
     parentCycles: findParentCycles(parentEdges),
+    visualComponentGraphErrors: refKeys.isReferenceAt?.(FILENAME_TO_SCHEMA.interactions, ["visual_components", 0], "contains", "visual_components")
+      ? visualComponentGraphErrors(documents, (id) => resolveReference(index, id).status === "resolved")
+      : [],
     selfEdges: selfEdges.map((edge) => ({ ...edge, file: edge.loc.split(".")[0] })),
     envelopeConflicts,
     retiredBands: [...retiredBands.values()],

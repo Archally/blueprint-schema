@@ -21,6 +21,7 @@ export interface SourceLocator {
 }
 
 export interface ReferenceFindings {
+  declarationWarnings: Array<{ file: string; rule: string; message: string; source: SourceLocator }>;
   /** Advisory declarations whose known slice prefix disagrees with their written file. */
   idSliceWarnings: Array<{ file: string; message: string }>;
   goalRelations: { errors: Array<{ file: string; path: string; message: string }>; warnings: Array<{ file: string; path: string; message: string }> };
@@ -34,10 +35,12 @@ export interface ReferenceFindings {
    * did-you-mean rule): a hint for the refusal, never a resolution. Empty when there is none.
    */
   missing: Array<{ value: string; loc: string; file: string; suggestions: string[]; source: SourceLocator }>;
+  occurrenceErrors: string[];
   /** `sources` identifies every identity property in the same order as `locations`. */
   duplicates: Array<{ id: string; locations: string[]; sources: SourceLocator[] }>;
   /** Each ring in walk order, rotated to its lowest member. */
   parentCycles: string[][];
+  visualComponentGraphErrors: Array<{ file: string; message: string }>;
   selfEdges: Array<{ id: string; key: string; arm: string; loc: string; file: string }>;
   /** A service nested under one party whose `system_ref` names another; both resolve and contradict. */
   envelopeConflicts: Array<{ service: string; declared: string; envelope: string; loc: string; file: string }>;

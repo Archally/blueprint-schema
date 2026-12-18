@@ -29,6 +29,34 @@ test('root feature is rejected even when its level says it has a parent', () => 
   assert.equal(result.ok, false);
   assert.equal(result.context.capability, 'shop.CAP001');
   assert.match(result.context.violations, /shop\/capability.yaml:capabilities\[0\].*immediate capability parent/);
+  assert.match(result.context.violations, /found in the top-level capabilities list; move it into a capability's children/);
+});
+
+test('a leaf feature nested at level four is accepted', () => {
+  const feature = node(4, { kind: 'feature', level: 4 });
+  const grandchild = node(3, { level: 3, children: [feature] });
+  const child = node(2, { level: 2, children: [grandchild] });
+  const root = node(1, { children: [child] });
+  const model = fixture([root]);
+  assert.deepEqual(results(model).map(result => result.ok), [true, true, true, true]);
+});
+
+test('a feature appended to an existing nested capability stays under that parent in the same file', () => {
+  const grandchild = node(3, { level: 3, children: [node(4, { level: 4 })] });
+  const child = node(2, { level: 2, children: [grandchild] });
+  const root = node(1, { children: [child] });
+  const nextRoot = node(6);
+  const before = fixture([root, nextRoot]);
+  assert.equal(before.entities.length, 5);
+
+  grandchild.children.push(node(5, { kind: 'feature', level: 4 }));
+  for (const clone of [false, true]) {
+    const after = fixture([root, nextRoot], { clone });
+    const appended = after.entities[4];
+    assert.equal(appended.data.id, 'shop.CAP005');
+    assert.equal(appended.fileOrigin, after.entities[2].fileOrigin);
+    assert.deepEqual(results(after).map(result => result.ok), [true, true, true, true, true, true]);
+  }
 });
 
 test('feature-under-feature and nonempty feature children are reported at their own paths', () => {
@@ -66,6 +94,8 @@ test('malformed object cycles terminate and a feature still reports nonempty chi
   const result = capabilityKind({ entities: [subject], relations: [] }, subject);
   assert.equal(result.ok, false);
   assert.match(result.context.violations, /must be a leaf/);
+  assert.match(result.context.violations, /capability\.yaml \(shop\.CAP001\): cannot establish a declaration path from the top-level capabilities list/);
+  assert.doesNotMatch(result.context.violations, /capabilities\[0\]|declared at root/);
 });
 
 test('same ids in different files do not supply a parent to a root feature', () => {

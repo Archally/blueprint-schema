@@ -1,0 +1,23 @@
+engineVersion: "0.1"
+rules:
+  - id: activity-capability-unstated
+    severity: info
+    description: >-
+      Activities of a process state no capabilities. An activity names the capabilities it uses in
+      `capabilities`, with or without an operation, so manual work can state them too. Where its list
+      is absent or empty, a capability footprint of the process stands in the capabilities that
+      realize the activity's operations and marks them derived, and an activity with no operation
+      contributes none. Every activity that states none is reported, whether or not its operations
+      reach a capability, so the stated coverage of a process is countable. This is information, not a
+      defect: state `capabilities` on the activity to close the gap. Read from the model builder's end
+      attachments, so it speaks only of a model on the v2.8 line whose process lists activities; on an
+      older line, and on a process with no activities, it is silent. One finding per process, naming
+      each activity that states none. Override per-project via .blueprint-lint.yaml (e.g.
+      `activity-capability-unstated: off`).
+    find:
+      entity_type: Process
+    check:
+      custom:
+        module: ./activity-capability-unstated.mjs
+        export: activityCapabilityUnstated
+    message: 'Process "{displayId}" ({name|''unnamed''}): {count} of {total} activities state no capabilities: {activities}. Their operations'' capabilities stand in, marked derived; an activity with no operation contributes none.'

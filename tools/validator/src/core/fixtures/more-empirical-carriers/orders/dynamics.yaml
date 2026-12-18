@@ -1,0 +1,52 @@
+version: "1.0.0"
+scope: orders
+parallelism:
+  - id: orders.PAR001
+    name: Parallel stock and price lookup
+    operations: []
+    relationship: independent
+    provenance:
+      basis: measured
+      certainty: probable
+      evidence:
+        - kind: analytics
+          source: Checkout trace sample, one week
+          summary: Stock and price lookups never read each other's results.
+  # Older shape: no provenance.
+  - id: orders.PAR002
+    name: Parallel invoice rendering
+    operations: []
+    relationship: embarrassingly-parallel
+ordering:
+  - id: orders.ORD001
+    summary: Payment is captured before the order is confirmed.
+    provenance:
+      basis: inferred
+      evidence:
+        - kind: codebase-analysis
+          source: src/orders/confirm-order.ts
+          summary: The confirmation handler returns early unless the capture succeeded.
+          certainty: probable
+  # Older shape: no provenance.
+  - id: orders.ORD002
+    summary: Stock is reserved before payment is requested.
+race_conditions:
+  - id: orders.RC001
+    name: Double submit creates two orders
+    scenario: A customer presses Pay twice and both requests pass the basket check before either writes.
+    impact: Two orders and two payments for one basket.
+    likelihood: medium
+    mitigation: An idempotency key per basket.
+    provenance:
+      basis: measured
+      certainty: confirmed
+      evidence:
+        - kind: analytics
+          source: Load test report, November
+          summary: Twelve duplicate orders appeared at two hundred concurrent checkouts.
+  # Older shape: no provenance, the same kind of hazard only suspected.
+  - id: orders.RC002
+    name: Stock oversold in a flash sale
+    scenario: Two checkouts read the same last unit before either reserves it.
+    impact: An order the shop cannot fulfil.
+    mitigation: Reserve stock with a conditional update.

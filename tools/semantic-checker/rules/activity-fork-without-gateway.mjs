@@ -1,38 +1,17 @@
-/**
- * A process activity forks without saying how its branches relate.
- *
- * An activity names its successors in `next` (each entry a `to` and an optional `condition`) or in
- * the older `next_activities` (bare ids). Two or more successors are a fork, and a fork is one of
- * three things: exactly one branch is taken (`xor`), one or more are (`or`), or all of them are
- * (`and`). The successor list cannot say which; only `gateway` on the forking activity does. Without
- * it a renderer, a catalog and a reader each have to guess, and they can guess differently.
- *
- * Successors are read from the model builder's derived `_next` where it is present, so this rule
- * and every renderer count the same branches. Where it is absent the authored keys are read with
- * the same precedence the builder uses: `next` when it is a list, otherwise `next_activities`. A
- * target written twice is one branch, not two.
- *
- * Only the successors the model states are counted. A `_next` branch whose `origin` is
- * `declared-order` is one the builder reads from the order the activities are listed in: beside a
- * stated link to an error or compensation activity it is the default flow of an exclusive split, a
- * kind the model does state, so it never makes a fork here. A branch with no `origin` is stated.
- *
- * One finding per process, naming every forking activity and its successors, because the engine
- * emits one issue per subject and the subject is the process.
- */
+import { distinctSuccessorRoutes, endsBySource, processRouteInput } from './process-route-input.mjs';
 
 /** @param {unknown} value @returns {Record<string, unknown>} */
-function recordOf(value) {
+export function recordOf(value) {
   return value && typeof value === 'object' ? /** @type {Record<string, unknown>} */ (value) : {};
 }
 
 /**
- * The distinct successor ids an activity names.
+ * The distinct successor ids an activity names. Kept for the existing join diagnostic.
  *
  * @param {Record<string, unknown>} activity
  * @returns {string[]}
  */
-function successorsOf(activity) {
+export function successorsOf(activity) {
   /** @type {string[]} */
   let targets = [];
   if (Array.isArray(activity._next)) {
@@ -48,24 +27,30 @@ function successorsOf(activity) {
   return [...new Set(targets)];
 }
 
-/**
- * @type {import('@archally/semantic-checker').CustomRuleFunction}
- */
-export function activityForkWithoutGateway(_model, subject) {
-  const activities = recordOf(recordOf(subject).data).activities;
-  if (!Array.isArray(activities)) return { ok: true };
+/** Multiple stated choices with no gateway; exact duplicate routes count once. */
+export function activityForksWithoutGateway({ activities, ends }) {
+  const statedEnds = endsBySource(ends, { statedOnly: true });
 
   const forks = [];
-  for (const entry of activities) {
-    const activity = recordOf(entry);
-    const successors = successorsOf(activity);
-    if (successors.length < 2) continue;
-    const gateway = activity.gateway;
-    if (typeof gateway === 'string' && gateway) continue;
-    const id = typeof activity.id === 'string' && activity.id ? activity.id : String(activity.name ?? '?');
-    forks.push(`${id} -> ${successors.join(', ')}`);
+  for (const activity of activities) {
+    if (activity.status !== 'resolved' || activity.data.gateway) continue;
+    const successors = distinctSuccessorRoutes(activity.successors.filter(({ origin }) => origin === 'stated'));
+    const branches = successors.map(({ target, condition }) => condition ? `${target.id} (${condition})` : target.id);
+    for (const { data, path } of statedEnds.get(activity.id) ?? []) {
+      branches.push(`end ${data.name} (${path})`);
+    }
+    if (branches.length >= 2) forks.push({ id: activity.id, branches });
   }
+  return forks;
+}
+
+/** @type {import('@archally/semantic-checker').CustomRuleFunction} */
+export function activityForkWithoutGateway(_model, subject) {
+  const forks = activityForksWithoutGateway(processRouteInput(subject.data ?? {}));
   if (forks.length === 0) return { ok: true };
 
-  return { ok: false, context: { count: forks.length, forks: forks.join('; ') } };
+  return {
+    ok: false,
+    context: { count: forks.length, forks: forks.map(({ id, branches }) => `${id} -> ${branches.join(', ')}`).join('; ') },
+  };
 }

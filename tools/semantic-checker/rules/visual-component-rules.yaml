@@ -1,0 +1,62 @@
+engineVersion: "0.1"
+rules:
+  - id: visual-component-depends-on-cycle
+    severity: warn
+    description: Report one finding per dependency cycle's strongly connected component with two or more members.
+    find:
+      entity_type: VisualComponent
+    check:
+      custom:
+        module: ./visual-component-rules.mjs
+        export: visualComponentDependsOnCycle
+    message: 'Visual components depend on one another in a cycle: {members}.'
+  - id: action-component-not-on-screen
+    severity: warn
+    description: Check whether an action's component is placed directly or through containment on its screen.
+    find:
+      entity_type: UIAction
+    check:
+      custom:
+        module: ./visual-component-rules.mjs
+        export: actionComponentNotOnScreen
+    message: 'The action binds to component {component}, which has no placement on screen {screen}.'
+  - id: root-component-uses-slice-component
+    severity: warn
+    description: Report product-wide components that contain or depend on components declared in a slice.
+    find:
+      entity_type: VisualComponent
+    check:
+      custom:
+        module: ./visual-component-rules.mjs
+        export: rootComponentUsesSliceComponent
+    message: 'The product-wide component contains or depends on slice components: {targets}.'
+  - id: visual-component-unplaced
+    severity: warn
+    description: Report components with no direct or nested screen placement. Future components are exempt.
+    find:
+      entity_type: VisualComponent
+    check:
+      custom:
+        module: ./visual-component-rules.mjs
+        export: visualComponentUnplaced
+    message: 'The visual component has no direct or nested screen placement.'
+  - id: visual-component-contains-and-depends
+    severity: warn
+    description: Report targets that the same visual component both contains and depends on.
+    find:
+      entity_type: VisualComponent
+    check:
+      custom:
+        module: ./visual-component-rules.mjs
+        export: visualComponentContainsAndDepends
+    message: 'The visual component both contains and depends on: {targets}.'
+  - id: visual-component-promotion-candidate
+    severity: info
+    description: Suggest promotion when a slice component is placed on screens from at least two other slices.
+    find:
+      entity_type: VisualComponent
+    check:
+      custom:
+        module: ./visual-component-rules.mjs
+        export: visualComponentPromotionCandidate
+    message: 'Consider promoting the visual component. It is placed on screens in these other slices: {slices}.'

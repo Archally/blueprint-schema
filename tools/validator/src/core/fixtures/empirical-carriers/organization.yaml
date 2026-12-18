@@ -1,0 +1,33 @@
+version: "1.0.0"
+parties:
+  - id: PRT001
+    name: Shop Company
+    provenance:
+      basis: claimed
+      evidence:
+        - kind: documentation
+          source: Company register extract
+          summary: The register lists the company as the shop's operator.
+    departments:
+      - id: DPT001
+        name: Operations
+        provenance:
+          basis: claimed
+          certainty: probable
+          evidence:
+            - kind: interview
+              source: Operations lead interview
+              summary: Operations runs fulfilment and customer support.
+    teams:
+      - id: TM001
+        name: Checkout Team
+        provenance:
+          basis: inferred
+          certainty: probable
+          evidence:
+            - kind: codebase-analysis
+              source: CODEOWNERS
+              summary: The checkout directory is owned by one group.
+      # Older shape: a team with no provenance.
+      - id: TM002
+        name: Catalog Team

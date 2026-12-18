@@ -1,0 +1,31 @@
+version: "1.0.0"
+scope: orders
+goals:
+  - id: orders.GL001
+    statement: Customers finish checkout in under two minutes.
+    priority: high
+    goal_relations:
+      - target_goal: orders.GL002
+        kind: contributes_to
+        contribution: help
+        rationale: A shorter checkout removes one cause of abandoned baskets.
+        basis: measured
+        certainty: probable
+        evidence:
+          - kind: analytics
+            source: Funnel report, last quarter
+            summary: Baskets abandoned after two minutes in checkout are three times as common.
+  - id: orders.GL002
+    statement: Fewer baskets are abandoned.
+    priority: medium
+    goal_relations:
+      # Older shape: certainty and evidence, no basis.
+      - target_goal: orders.GL001
+        kind: contributes_to
+        contribution: help
+        rationale: Customers who come back often know the checkout already.
+        certainty: speculative
+        evidence:
+          - kind: interview
+            source: Returning customer interviews
+            summary: Three of five returning customers said they skip reading the checkout steps.

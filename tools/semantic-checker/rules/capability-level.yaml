@@ -1,0 +1,12 @@
+engineVersion: "0.1"
+rules:
+  - id: capability-level-disagrees
+    severity: warn
+    description: A capability or feature with a known hierarchy depth declares that depth as its level.
+    find:
+      entity_type: Capability
+    check:
+      custom:
+        module: ./capability-level.mjs
+        export: capabilityLevelDisagrees
+    message: 'Capability {capability} declares level {level} at hierarchy depth {depth}.'

@@ -1,0 +1,15 @@
+engineVersion: "0.1"
+rules:
+  - id: contract-counterpart-transport-mismatch
+    severity: warn
+    description: >-
+      A contract calls a resolved operation over a transport that none of its modeled providers
+      offers. The presence of at least one provider on another transport establishes the discrepancy.
+      An operation with explicitly external execution can have a provider outside the model.
+    find:
+      entity_type: Operation
+    check:
+      custom:
+        module: ./contract-counterpart-transport-mismatch.mjs
+        export: contractCounterpartTransportMismatch
+    message: 'Operation "{displayId}" ({name|''unnamed''}) is called by {callers} and its modeled providers are {providers}. Declare a provider on the calling transport if the call uses this operation.'

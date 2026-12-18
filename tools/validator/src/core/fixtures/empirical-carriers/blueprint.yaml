@@ -1,0 +1,33 @@
+version: "1.0.0"
+schemaVersion: "2.8.0"
+name: Empirical Carriers Shop
+description: >-
+  A small shop whose empirical claims state where they come from: personas, stories, use cases,
+  policies, domains, concerns and the organization carry provenance, and risks, assumptions,
+  capabilities, value streams and findings state their basis beside their certainty.
+domains:
+  - id: DMN001
+    name: Ordering
+    type: core-domain
+    provenance:
+      basis: claimed
+      certainty: probable
+      evidence:
+        - kind: workshop
+          source: Domain discovery workshop notes
+          summary: The product owner names ordering as the part that sets the shop apart.
+    subdomains:
+      - id: SDM001
+        name: checkout
+        type: core-domain
+        provenance:
+          basis: inferred
+          certainty: probable
+          evidence:
+            - kind: codebase-analysis
+              source: src/checkout/
+              summary: The checkout module holds its own pricing and payment code.
+  # Older shape: a domain with no provenance.
+  - id: DMN002
+    name: Catalog
+    type: supporting-domain

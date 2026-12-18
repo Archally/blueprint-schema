@@ -1,5 +1,5 @@
 /**
- * An inquiry that names one id in `affects.element_refs` and in a kind list beside it. The two
+ * A concern that names one id in `affects.element_refs` and in a kind list beside it. The two
  * mean the same and the model builder draws the pin once, from the kind list; the repeat is
  * reported so each id is named in one place. Compares the ids as written.
  */
@@ -17,19 +17,27 @@ export const KIND_LISTS = Object.freeze([
   'process_activity_refs',
 ]);
 
+export const CONCERN_AFFECTS_TYPES = Object.freeze({
+  Goal: 'goal_affects',
+  Risk: 'risk_affects',
+  Assumption: 'assumption_affects',
+  Inquiry: 'inquiry_affects',
+  Finding: 'finding_affects',
+});
+
 /** @param {unknown} value @returns {Record<string, unknown> | null} */
-function asRecord(value) {
+export function asRecord(value) {
   return value && typeof value === 'object' && !Array.isArray(value) ? /** @type {Record<string, unknown>} */ (value) : null;
 }
 
 /** @param {unknown} value @returns {string[]} */
-function strings(value) {
+export function strings(value) {
   return Array.isArray(value) ? value.filter((item) => typeof item === 'string' && item !== '') : [];
 }
 
 /** @param {any} subject */
-function affectsOf(subject) {
-  if (subject?.type !== 'Inquiry') return null;
+export function affectsOf(subject) {
+  if (!Object.hasOwn(CONCERN_AFFECTS_TYPES, subject?.type)) return null;
   return asRecord(asRecord(subject.data)?.affects);
 }
 

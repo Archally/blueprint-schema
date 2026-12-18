@@ -25,15 +25,11 @@
  * the order the model's files were read in.
  */
 
+import { isProviderRelation, PROVIDER_VERBS } from './provider-relations.mjs';
+export { PROVIDER_VERBS };
+
 /** How many distinct services must provide an operation before it is reported. */
 export const EXPOSED_BY_MANY_THRESHOLD = 3;
-
-/**
- * The contract verbs that make a service a provider of an operation.
- *
- * @type {readonly ['expose', 'send', 'provide']}
- */
-export const PROVIDER_VERBS = Object.freeze(/** @type {const} */ (['expose', 'send', 'provide']));
 
 /**
  * The distinct providers of each operation, for every operation with at least `minimum` of them.
@@ -78,9 +74,6 @@ const SERVICE = 'Service';
 const CONTRACT = 'Contract';
 const SHOWN_SERVICES = 8;
 
-/** The relation types the model graph draws for `PROVIDER_VERBS` (`expose` -> `contract_exposes`). */
-const PROVIDER_RELATION_TYPES = new Set(PROVIDER_VERBS.map((verb) => `contract_${verb}s`));
-
 const cache = new WeakMap();
 
 /**
@@ -110,7 +103,7 @@ function index(model) {
   /** @type {Array<{ operation: string, service: string }>} */
   const pairs = [];
   for (const relation of relations) {
-    if (!PROVIDER_RELATION_TYPES.has(relation.type)) continue;
+    if (!isProviderRelation(relation.type)) continue;
     const service = serviceByContract.get(relation.source);
     if (service) pairs.push({ operation: relation.target, service });
   }

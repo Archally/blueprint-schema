@@ -5,10 +5,8 @@ rules:
     description: Warns when an accepted decision names no decision maker in `participants.decision_makers`.
     find:
       entity_type: Decision
-    filter:
-      field_in:
-        data.status: [accepted]
     check:
-      any_non_empty:
-        - data.participants.decision_makers
+      custom:
+        module: ./decision-accepted-without-decision-maker.mjs
+        export: decisionAcceptedWithoutDecisionMaker
     message: 'Decision "{displayId}" ({name|''unnamed''}) is accepted. Name participants.decision_makers or change the status.'

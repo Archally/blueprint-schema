@@ -1,0 +1,14 @@
+engineVersion: "0.1"
+rules:
+  - id: roadmap-prerequisite-overlap
+    severity: warn
+    description: >-
+      A resolved prerequisite finishes after the dependent's known start or milestone target.
+      Applies to milestone dependencies and work-item depends_on. Equal bounds are allowed.
+    find:
+      entity_type_in: [Milestone, WorkItem]
+    check:
+      custom:
+        module: ./roadmap-prerequisite-overlap.mjs
+        export: roadmapPrerequisiteOverlap
+    message: 'Roadmap item "{displayId}" lists {prerequisites} at {path} as prerequisites whose finish is after its {start}.'
